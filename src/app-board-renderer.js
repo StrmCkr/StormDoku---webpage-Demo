@@ -43,7 +43,11 @@
 
     function render() {
       const gridView = getGridView();
-      boardContainerView.prepare(gridView);
+      // Keep the currently painted board in place while the replacement is
+      // assembled.  A worker search can cause a refresh at an inconvenient
+      // time; clearing first briefly exposes an empty/white board (and an
+      // exception during rendering would leave it empty permanently).
+      boardContainerView.prepare(gridView, { clear: gridView !== 'RC' });
       const highlights = getCurrentHighlights();
       if (gridView !== 'RC') {
         renderVantageBoard(gridView, highlights);
@@ -55,6 +59,7 @@
       const puzzle = getPuzzle();
       const variantSettings = getVariantSettings();
       const cand = getCandidates();
+      const nextBoard = documentRef.createDocumentFragment();
       for (let cell = 0; cell < 81; cell++) {
         const el = documentRef.createElement('div');
         const strongLinkPartition = boardCellView.decorate({
@@ -82,8 +87,9 @@
           });
           el.appendChild(marks);
         }
-        boardEl.appendChild(el);
+        nextBoard.appendChild(el);
       }
+      boardEl.replaceChildren(nextBoard);
       boardOverlayView.render({ highlights, activeStep: getActiveStep() });
     }
 

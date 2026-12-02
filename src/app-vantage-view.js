@@ -187,10 +187,27 @@
           if (isAlsDof) applyAlsColorVars(mark, highlights.alsDofStyleByAtom.get(atom));
           if (isAhsRecord) applyAhsColorVars(mark, highlights.ahsRecordColor);
           if (isAhsDof) applyAhsColorVars(mark, highlights.ahsDofRecordColor);
+          const symmetry = highlights.symmetryPreview;
+          const isSymmetryDigit = symmetry && app.symmetricalPlacement.markPreview(mark, symmetry, atom, isElim);
+          const isExocetDigit = highlights.exocetPreview && app.exocetSearch.markPreview(mark, highlights.exocetPreview, atom, isElim);
+          if (highlights.exocetPreview?.base.has(cell)) mark.classList.add('exocet-base-cell');
+          const exocetBaseShade = highlights.exocetPreview?.alsBaseShade?.get(cell);
+          if (exocetBaseShade) mark.classList.add('exocet-base-' + exocetBaseShade + '-cell');
+          if (highlights.exocetPreview?.targets.has(cell)) mark.classList.add('exocet-target-cell');
+          if (highlights.exocetPreview?.linkedAls?.has(cell)) mark.classList.add('exocet-base-cell');
+          if (highlights.exocetPreview?.linkedAhs?.has(cell)) mark.classList.add('ahs-record-cell');
+          if (isExocetDigit && highlights.exocetPreview?.condition4?.has(cell)) mark.classList.add('exocet-condition4-cell');
+          if (isExocetDigit && highlights.exocetPreview?.placements?.has(cell)) mark.classList.add('exocet-placement-cell');
+          if (highlights.exocetPreview?.uniqueness?.has(cell)) mark.classList.add('exocet-uniqueness-cell');
+            if (highlights.exocetPreview?.xRegion?.has(cell)) mark.classList.add('exocet-x-region-cell');
+            if (highlights.exocetPreview?.xGivens?.has(cell) && isExocetDigit) mark.classList.add('exocet-x-given-cell');
+          if (symmetry?.cells.has(cell) && (positionActive || isSymmetryDigit || isElim)) {
+            mark.classList.add('symmetry-proof-cell');
+          }
           if (selectedPlayerCell === cell) mark.classList.add('player-cell-selected');
           bindPlayerDigitElement(mark, cell, digit);
 
-          const hasOverlay = isElim || isFishVertex || isFishFin || isFishEndofin || isSubsetDigit
+          const hasOverlay = isElim || isSymmetryDigit || isExocetDigit || isFishVertex || isFishFin || isFishEndofin || isSubsetDigit
             || isChain || isChainXorEntry || isChainXorExit || isChainWeak || isChainAls || isAlsRecord
             || isAlsDof || isAhsRecord || isAhsDof || isChainStart || isChainEnd || strongLinkStart
             || strongLinkEnd || isHiddenGhost || isDigitFocus || isCandidateSizeFilter || isSimpleColoringDigit
@@ -205,6 +222,7 @@
     }
 
     if (highlights.isChain) renderVantageChainOverlay(highlights.chain);
+    for (const chain of highlights.symmetryPreview?.chains || []) renderVantageChainOverlay(chain);
     for (const hydraChain of highlights.hydraChains || []) {
       if (hydraChain !== highlights.chain) renderVantageChainOverlay(hydraChain);
     }

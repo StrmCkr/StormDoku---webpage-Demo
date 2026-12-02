@@ -37,6 +37,11 @@
           && highlights.patternDigits.has(digit)
           && highlights.vertices.has(cell)
           && cellHasCandidate(cell, digit);
+        const isVariantBlrDigit = highlights.variantXor
+          && highlights.variantXor.digit === digit
+          && (highlights.variantXorLeftCells.has(cell)
+            || highlights.variantXorRightCells.has(cell))
+          && cellHasCandidate(cell, digit);
         const isAlsDofClauseDigit = highlights.alsDofClauseDigit === digit
           && highlights.alsDofClauseCells.has(cell)
           && cellHasCandidate(cell, digit);
@@ -121,11 +126,16 @@
           && !(cand[cell] || []).includes(digit)
           && !isElim;
 
-        const chainDisplayDigit = isElim || isForcingOnDigit || isForcingOffDigit
+        const isSymmetryDigit = highlights.symmetryPreview
+          && app.symmetricalPlacement.markPreview(mark, highlights.symmetryPreview, atomKey, isElim);
+        const isExocetDigit = highlights.exocetPreview
+          && app.exocetSearch.markPreview(mark, highlights.exocetPreview, atomKey, isElim);
+        const chainDisplayDigit = isElim || isForcingOnDigit || isForcingOffDigit || isSymmetryDigit || isExocetDigit
           || ((hasCandidate || isChainExplanation || isSimpleColoringDigit)
             && (isFishDigit || isFishEndofinDigit || isChainDigit || isChainWeakDigit || isStrongLinkDigit
               || isAlsRecordDigit || isAlsDofDigit || isAhsRecordDigit || isAhsDofRecordDigit || isChainAhsDigit || isDigitFocus
               || isCandidateSizeFilter || isSimpleColoringDigit || isMultiColoringDigit || isThreeDMedusaDigit
+              || isVariantBlrDigit
               || isMslsDigit || isChromaticDigit || isExternalGuardDigit));
         mark.textContent = markFor(cell, digit) || (chainDisplayDigit ? digit : '');
         if (isDigitFocus) mark.classList.add('digit-focus', 'digit-focus-' + digit);
@@ -134,6 +144,12 @@
           applyCandidateSizeFilterStyle(mark, highlights.candidateSizeFilterStyle);
         }
         if (isSetDigit) mark.classList.add('set-digit');
+        if (isVariantBlrDigit && highlights.variantXorLeftCells.has(cell)) {
+          mark.classList.add('variant-blr-left-digit');
+        }
+        if (isVariantBlrDigit && highlights.variantXorRightCells.has(cell)) {
+          mark.classList.add('variant-blr-right-digit');
+        }
         if (isAlsDofClauseDigit) {
           mark.classList.add('als-dof-clause-digit');
           mark.title = 'N clause';

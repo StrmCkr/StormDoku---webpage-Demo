@@ -41,6 +41,7 @@
     // rings.  They have no ALS module wrapper, so identify them directly for
     // the chain overlay and paint their cells with the ALS palette.
     if (isBivalveVisualStep(step)) return true;
+    if (family === 'SL' && step.linkType != null) return linkType === alsConstant;
     return family === 'ALS'
       || typeName === 'ALS'
       || typeName.startsWith('ALS_')
@@ -49,6 +50,7 @@
 
   function isAhsVisualStep(step) {
     const family = step?.family || '';
+    if (family === 'SL') return false;
     const typeName = String(step?.linkTypeName || '').toUpperCase();
     return family === 'AHS' || typeName === 'AHS' || typeName.startsWith('AHS_');
   }
@@ -61,7 +63,8 @@
     return step?.view?.node?.raw?.xorConstruction?.kind === 'almost-fish';
   }
 
-  function resolvedWeakDigits(fromSide, toSide, fromDigit, toDigit) {
+  function resolvedWeakDigits(fromSide, toSide, fromDigit, toDigit, walked = false) {
+    if (walked) return { fromDigit, toDigit };
     if (fromDigit == null && toDigit == null
       && (fromSide?.digits || []).length === 1
       && (toSide?.digits || []).length === 1
@@ -219,10 +222,12 @@
   }
 
   function visibleChainEntrySide(step, isAlsVisualStep) {
+    if (step.walked) return step.entry;
     return isAlsVisualStep(step) ? moduleVisualSides(step).entry : step.entry;
   }
 
   function visibleChainExitSide(step, isAlsVisualStep) {
+    if (step.walked) return step.exit;
     return isAlsVisualStep(step) ? moduleVisualSides(step).exit : step.exit;
   }
 
@@ -263,7 +268,7 @@
         || (!exitExact && sideSees(current.entry, next.entry));
       const exitAligned = exitExact
         || (!entryExact && sideSees(current.exit, next.entry));
-      if (entryAligned && !exitAligned) {
+      if (!current.walked && entryAligned && !exitAligned) {
         display[index] = reverse(current);
         continue;
       }
@@ -277,7 +282,7 @@
         || (!nextExitExact && sideSees(current.exit, next.entry));
       const nextExitAligned = nextExitExact
         || (!nextEntryExact && sideSees(current.exit, next.exit));
-      if (!entryAligned && !exitAligned && nextExitAligned && !nextEntryAligned) {
+      if (!next.walked && !entryAligned && !exitAligned && nextExitAligned && !nextEntryAligned) {
         display[index + 1] = reverse(next);
       }
     }

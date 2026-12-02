@@ -6,7 +6,7 @@
       const cells = new Set();
       if (!ref) return cells;
       for (const cell of ref.cells || []) cells.add(cell);
-      for (const index of ref.indices) {
+      for (const index of ref.indices || []) {
         const house = ref.type === 'row' ? core.Rset[index] : ref.type === 'col' ? core.Cset[index] : ref.type === 'box' ? core.Bset[index]
           : ref.type === 'variant-sector' || ref.type === 'diagonal' || ref.type === 'anti-diagonal' ? core.UNITS[index] : null;
         for (const cell of house || []) cells.add(cell);

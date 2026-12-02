@@ -2,7 +2,7 @@
 (function installStrongLinkOverlayRenderer(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
-  function create({ boardEl, documentRef = global.document, drawSideDigitBoxes, closestAnchorPair, drawArc }) {
+  function create({ boardEl, documentRef = global.document, drawSideDigitBoxes, groupedAnchorPair, drawArc }) {
     function render(strongLink) {
       const svg = documentRef.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'chain-overlay strong-link-overlay');
@@ -14,10 +14,9 @@
         + (strongLink.forcing ? 'uniqueness-forcing-off-box' : 'strong-link-start-box'));
       drawSideDigitBoxes(svg, endSide, 'strong-link-side-box '
         + (strongLink.forcing ? 'uniqueness-forcing-on-box' : 'strong-link-end-box'));
-      const pair = closestAnchorPair(startSide, endSide);
+      const pair = groupedAnchorPair(startSide, endSide);
       if (pair) {
-        drawArc(svg, pair.from, pair.to, 'strong-link-arc', 5, -0.38);
-        drawArc(svg, pair.from, pair.to, 'strong-link-arc', 5, 0.38);
+        drawArc(svg, pair.from, pair.to, 'strong-link-arc', 5, [-0.38, 0.38]);
       }
       boardEl.appendChild(svg);
     }

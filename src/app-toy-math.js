@@ -323,10 +323,10 @@
     const records = []; let tested = 0;
     for (const transposed of [false, true]) for (const rowMap of rowMaps) for (const columnMap of columnMaps) {
       tested++;
-      const permutation = buildPermutation(rowMap, columnMap, transposed);
-      if (!preservesVariants(permutation)) continue;
       const mapping = buildDigitMap(values, rowMap, columnMap, transposed);
       if (!mapping) continue;
+      const permutation = buildPermutation(rowMap, columnMap, transposed);
+      if (!preservesVariants(permutation)) continue;
       records.push({ permutation, mapping, transposed, rowMap: [...rowMap], columnMap: [...columnMap] });
     }
     return { records, tested };
@@ -391,7 +391,9 @@
         const transformed = helpers.mapValues(source, record.permutation);
         let mapping = null;
         if (helpers.normalizedKey(transformed) === normalizedTargetKey) mapping = helpers.digitPatternMap(transformed, target);
-        if (mapping && helpers.verifyDigitMap(transformed, searchTarget, mapping)) familyMatches.push({ ...record, mapping });
+        if (mapping && helpers.verifyDigitMap(transformed, searchTarget, mapping)) familyMatches.push({ ...record, mapping,
+          label: app.toyCatalog.familyLabels[family] + ' · ' + record.name + ' · Class ' + record.M
+            + ' · ' + record.testedSequence });
       }
       matches.set(family, familyMatches);
     }
@@ -400,12 +402,17 @@
   function searchAutomorphisms(families, records, source, target, searchTarget, fullFamilySearch, helpers) {
     const named = findNamedAutomorphMatches(records, families, source, target, searchTarget, helpers);
     let completeMatches = []; let tested = named.tested;
+    let classification = null;
     if (fullFamilySearch) {
       const complete = helpers.complete(searchTarget);
-      tested = complete.tested; completeMatches = complete.records;
+      classification = app.toyCatalog.classifyComplete(complete.records, families);
+      tested = complete.tested; completeMatches = classification.records;
     }
     const namedTotal = [...named.matches.values()].reduce((sum, entries) => sum + entries.length, 0);
-    return { matches: named.matches, namedTested: named.tested, namedTotal, completeMatches, tested,
+    return { matches: classification?.matches || named.matches,
+      classTotal: classification?.classTotal, matchedFamilyCount: classification?.matchedFamilyCount,
+      unclassifiedTotal: classification?.unclassifiedTotal,
+      namedTested: named.tested, namedTotal, completeMatches, tested,
       total: fullFamilySearch ? completeMatches.length : namedTotal };
   }
   function structuralTargetCell(sourceRow, sourceColumn, rowMap, columnMap, transposed) {
@@ -422,7 +429,15 @@
     const mapping = new Int8Array(10); const reverse = new Int8Array(10);
     for (let row = 0; row < 9; row++) for (let col = 0; col < 9; col++) {
       const source = row * 9 + col; const target = structuralTargetCell(row, col, rowMap, columnMap, transposed);
-      const sourceDigits = cellDigits(values[source]); const targetDigits = cellDigits(values[target]);
+      const from = values[source]; const to = values[target];
+      if (typeof from === 'number' && typeof to === 'number' && from >= 0 && from <= 9 && to >= 0 && to <= 9
+        && Number.isInteger(from) && Number.isInteger(to)) {
+        if (Boolean(from) !== Boolean(to) || (mapping[from] && mapping[from] !== to)
+          || (reverse[to] && reverse[to] !== from)) return null;
+        if (from) { mapping[from] = to; reverse[to] = from; }
+        continue;
+      }
+      const sourceDigits = cellDigits(from); const targetDigits = cellDigits(to);
       if (sourceDigits.length !== targetDigits.length) return null;
       for (let index = 0; index < sourceDigits.length; index++) {
         const sourceDigit = sourceDigits[index]; const targetDigit = targetDigits[index];
@@ -445,4 +460,4 @@
     formatDigitMap, minimizerCellLabel, automorphismLabel, completeAutomorphismSearch, automorphSource,
     isCompleteSolution, countToySolutions, miniLexCanonicalize, findNamedAutomorphMatches, searchAutomorphisms,
     structuralTargetCell, structuralPermutation, structuralDigitMap };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

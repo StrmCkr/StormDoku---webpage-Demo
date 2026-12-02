@@ -66,6 +66,60 @@
     ]));
   }
 
+  // Hydra participants are built from public AIC results.  A public chain is
+  // not sufficient by itself: the chain must still have a candidate-placement
+  // witness after its actual link sides are reconstructed.  In particular,
+  // this prevents a partial/grouped link or a stale terminal projection from
+  // being promoted into a Hydra branch.
+  function verifyHydraAicChain(cand, chain, options = {}) {
+    if (!chain?.steps?.length || !Array.isArray(chain.eliminations)
+      || !chain.eliminations.length || typeof core.verifyMixedChainByPlacement !== 'function') {
+      return { ok: false, errors: ['Hydra AIC branch has no complete candidate-placement witness'] };
+    }
+
+    const linkSets = { strongSet: [], alsSet: [], ahsSet: [] };
+    const seen = new Set();
+    for (const step of chain.steps) {
+      const raw = step?.view?.node?.raw;
+      if (!raw || step?.view?.node?.family == null) {
+        return { ok: false, errors: ['Hydra AIC branch contains a missing link record'] };
+      }
+      const family = step.view.node.family;
+      const bucket = family === 'SL' ? linkSets.strongSet
+        : family === 'ALS' ? linkSets.alsSet
+          : family === 'AHS' ? linkSets.ahsSet : null;
+      if (!bucket) return { ok: false, errors: [`Hydra AIC branch uses unsupported family ${family}`] };
+      const key = `${family}:${raw.id}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        bucket.push(raw);
+      }
+    }
+
+    const report = core.verifyMixedChainByPlacement(cand, {
+      chains: [chain],
+      linkSets,
+    }, {
+      maxStates: Number.isInteger(options.maxStates) ? options.maxStates : 20000,
+      maxTotalStates: Number.isInteger(options.maxTotalStates) ? options.maxTotalStates : 50000,
+    });
+    const accepted = report.chains?.[0];
+    if (!accepted || accepted.eliminations.length !== chain.eliminations.length) {
+      return {
+        ok: false,
+        errors: report.rejectedChains?.[0]?.verification?.errors
+          || ['Hydra AIC branch eliminations are not independently witnessed'],
+      };
+    }
+    const expected = new Set(accepted.eliminations.map(eliminationKey));
+    const missing = chain.eliminations
+      .map(eliminationKey)
+      .filter(key => !expected.has(key));
+    return missing.length
+      ? { ok: false, errors: [`Hydra AIC branch has unwitnessed eliminations: ${missing.join(', ')}`] }
+      : { ok: true, errors: [] };
+  }
+
   function chainEndpointAllowsElimination(chain, cell, digit) {
     const steps = chain?.steps || [];
     if (!steps.length) return false;
@@ -98,6 +152,88 @@
       output.push({ ...item, cell, digit });
     }
     return output;
+  }
+
+  // Soundness guard for Hydra-only terminal projections.  The ordinary AIC
+  // branch is checked by the mixed-link verifier, but a projected atomic
+  // endpoint is an extra consequence assembled by Hydra.  Before exposing it
+  // as an elimination, make sure the current pencilmarks do not still admit
+  // that candidate in a complete Sudoku.  This is a pencilmark consistency
+  // check, not a solution lookup: it never reads or generates a completed
+  // grid for the deduction.
+  function candidateCompletionAllows(cand, forced = null, options = {}) {
+    // The application represents solved/given cells with an empty candidate
+    // list.  For this guard those cells are deliberately treated as unknown
+    // rather than contradictory; the guard is conservative and must never
+    // reject a valid Hydra merely because the original givens are not part of
+    // the worker's candidate payload.
+    const allDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const domains = (cand || []).map(values =>
+      values?.length ? [...values] : [...allDigits]);
+    if (domains.length !== 81) return null;
+    if (forced) {
+      const cell = Number(forced.cell);
+      const digit = Number(forced.digit);
+      if (!Number.isInteger(cell) || cell < 0 || cell >= 81
+        || !Number.isInteger(digit) || digit < 1 || digit > 9
+        || !domains[cell].includes(digit)) return false;
+      domains[cell] = [digit];
+    }
+    const rowUsed = Array.from({ length: 9 }, () => new Set());
+    const colUsed = Array.from({ length: 9 }, () => new Set());
+    const boxUsed = Array.from({ length: 9 }, () => new Set());
+    const assigned = new Int8Array(81);
+    for (let cell = 0; cell < 81; cell += 1) {
+      if (domains[cell].length !== 1) continue;
+      const digit = domains[cell][0];
+      const row = Math.floor(cell / 9);
+      const col = cell % 9;
+      const box = Math.floor(row / 3) * 3 + Math.floor(col / 3);
+      if (rowUsed[row].has(digit) || colUsed[col].has(digit) || boxUsed[box].has(digit)) return false;
+      assigned[cell] = digit;
+      rowUsed[row].add(digit);
+      colUsed[col].add(digit);
+      boxUsed[box].add(digit);
+    }
+    const maxNodes = Math.max(1000, Number(options.maxCandidateStates) || 50000);
+    let nodes = 0;
+    const search = () => {
+      if (++nodes > maxNodes) return null;
+      let bestCell = -1;
+      let bestValues = null;
+      for (let cell = 0; cell < 81; cell += 1) {
+        if (assigned[cell]) continue;
+        const row = Math.floor(cell / 9);
+        const col = cell % 9;
+        const box = Math.floor(row / 3) * 3 + Math.floor(col / 3);
+        const values = domains[cell].filter(digit =>
+          !rowUsed[row].has(digit) && !colUsed[col].has(digit) && !boxUsed[box].has(digit));
+        if (!values.length) return false;
+        if (!bestValues || values.length < bestValues.length) {
+          bestCell = cell;
+          bestValues = values;
+          if (values.length === 1) break;
+        }
+      }
+      if (bestCell < 0) return true;
+      const row = Math.floor(bestCell / 9);
+      const col = bestCell % 9;
+      const box = Math.floor(row / 3) * 3 + Math.floor(col / 3);
+      for (const digit of bestValues) {
+        assigned[bestCell] = digit;
+        rowUsed[row].add(digit);
+        colUsed[col].add(digit);
+        boxUsed[box].add(digit);
+        const result = search();
+        rowUsed[row].delete(digit);
+        colUsed[col].delete(digit);
+        boxUsed[box].delete(digit);
+        assigned[bestCell] = 0;
+        if (result !== false) return result;
+      }
+      return false;
+    };
+    return search();
   }
 
   // A Hydra participant is an existing ALS/AHS/ALC-compatible node plus a
@@ -275,12 +411,16 @@
       if (participant.chain && !branchBridges.length) return false;
       participant._hydraA = branchBridges;
       participant._hydraC = cBridges;
-      participant._hydraBoundaryEliminations = branchBridges.flatMap(bridge =>
-        hydraBoundaryEliminations(cand, participant, bridge));
-      participant.eliminations = mergeEliminations(
-        participant.eliminations,
-        participant._hydraBoundaryEliminations,
-      );
+      // Do not promote the complementary digits of a grouped LS endpoint
+      // into eliminations here.  That old projection treated every missing
+      // LS digit as false in every opposite endpoint cell.  The endpoint is
+      // conditional on the walked AIC, so this was stronger than the proof
+      // and could remove a real solution value (for example r1c5<>8 in the
+      // Hydra ALS-DOF regression).  Keep only eliminations carried by the
+      // verified participant chain; any future complementary rule must
+      // prove each endpoint cell separately.
+      participant._hydraBoundaryEliminations = [];
+      participant.eliminations = mergeEliminations(participant.eliminations);
       participant._hydraRccDigits = sortedUnique([
         ...branchBridges.map(bridge => bridge.digit),
         ...cBridges.map(bridge => bridge.digit),
@@ -438,6 +578,8 @@
     const bestByNodeAndElimination = new Map();
     for (const chain of chains || []) {
       if (!chain?.steps?.length || (!options.forChaining && !(chain.eliminations || []).length)) continue;
+      const chainVerification = verifyHydraAicChain(cand, chain, options);
+      if (!chainVerification.ok) continue;
       const nodeIds = new Set(chain.steps.filter(step => step.family === family).flatMap(step => {
         const link = linksById.get(String(step.linkId));
         return [
@@ -621,6 +763,11 @@
   function hydraChainEliminations(cand, record, options = {}) {
     const proof = hydraChainProof(cand, record, options);
     if (proof.canPlace(null) !== true) return [];
+    const candidateGridIsConsistent = candidateCompletionAllows(cand, null, options);
+    // An inconsistent pencilmark grid cannot certify a Hydra elimination:
+    // ordinary Sudoku completion would make every remaining candidate look
+    // impossible.  Leave the result out until the grid itself is consistent.
+    if (candidateGridIsConsistent !== true) return [];
     const verified = mergeEliminations(
       record.baseEliminations || record.eliminations,
       ...(record.hydraBranches || []).map(branch => branch.eliminations),
@@ -641,7 +788,13 @@
         for (const cell of core.peersOf(source)) {
           if (!(cand[cell] || []).includes(digit)) continue;
           const item = { cell, digit, reasons: ['HYDRA atomic endpoint'] };
-          if (proof.canPlace(item) === false) projected.push(item);
+          if (proof.canPlace(item) !== false) continue;
+          // A Hydra terminal projection must also be globally compatible with
+          // the current candidate grid.  If the candidate still occurs in any
+          // completion, it is not a legal elimination, even if the weaker
+          // endpoint projection above rejects it.
+          const completion = candidateCompletionAllows(cand, item, options);
+          if (completion === false) projected.push(item);
         }
       }
     }
@@ -674,7 +827,13 @@
       const branches = dofChainNodes(seed).flatMap(node => (byNode.get(String(node.id)) || [])
         .map(participant => dofChainBranch(node, participant, seed)).filter(Boolean));
       if (!branches.length) continue;
-      if (!core.verifyAlsDofNet(cand, { ...seed, eliminations: [] }, { ...options, structuralOnly: true }).ok) continue;
+      // A Hydra branch may add a conditional proof, but it may not launder
+      // eliminations from an invalid seed chain.  The old structural-only
+      // check deliberately replaced the seed eliminations with [], which
+      // allowed a bad terminal projection to reach the UI and be rejected
+      // only when the user applied it.  Verify the seed's own elimination
+      // witness before extending it with Hydra branches.
+      if (!core.verifyAlsDofNet(cand, seed, { ...options, structuralOnly: false }).ok) continue;
       const visit = (start, selected) => {
         if (results.length >= maxResults || combinations >= maxCombinations) return;
         if (selected.length) {
@@ -723,7 +882,10 @@
   function verifyHydraAlsDofChain(cand, record, options = {}) {
     const errors = [];
     const base = { ...record, hasHydra: false, eliminations: record.baseEliminations || [] };
-    const verification = core.verifyAlsDofNet(cand, base, { ...options, structuralOnly: true });
+    // Validate the underlying seed as well as the Hydra extension.  A
+    // conditional branch cannot make an already-invalid seed elimination
+    // valid.
+    const verification = core.verifyAlsDofNet(cand, base, { ...options, structuralOnly: false });
     errors.push(...verification.errors);
     if (!record.hydraBranches?.length) errors.push('Hydra DOF chain requires an AIC branch');
     for (const branch of record.hydraBranches || []) {
@@ -732,15 +894,17 @@
     }
     const proof = hydraChainProof(cand, record, options);
     if (proof.canPlace(null) !== true) errors.push('Hydra DOF chain has no complete placement witness');
-    const branchEliminations = new Set((record.hydraBranches || [])
-      .flatMap(branch => branch.eliminations || [])
-      .map(eliminationKey));
+    // Rebuild the same branch and terminal projection used by the finder.
+    // The previous verifier only trusted eliminations copied directly onto a
+    // branch, so valid terminal/endpoint projections were rejected even though
+    // hydraChainEliminations had already proved them.
+    const generated = hydraChainEliminations(cand, record, options);
+    const generatedKeys = new Set(generated.map(eliminationKey));
     const expectedEliminations = [];
     for (const item of record.eliminations || []) {
       const key = eliminationKey(item);
-      const branchOwned = branchEliminations.has(key);
       if (!(cand[item.cell] || []).includes(item.digit)
-        || (!branchOwned && proof.canPlace(item) !== false)) {
+        || !generatedKeys.has(key)) {
         errors.push(`no Hydra chain witness for elimination ${key}`);
       }
       else expectedEliminations.push(item);

@@ -2,7 +2,10 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 require('../src/search-worker-source');
 let response;
-const self = { postMessage(message) { response = message; } };
+const self = { postMessage(message) {
+  if (message.result) assert.ok(message.result.results.every(record => record.eliminations?.length || record.placements?.length), 'No empty BUG results');
+  response = message;
+} };
 vm.runInContext(globalThis.StormDokuSearchWorkerSource, vm.createContext({ self }));
 function search(grid, mode, variantSettings) {
   self.onmessage({ data: { id: 1, type: 'bug-' + mode, payload: { candidateGrid: grid, variantSettings } } });

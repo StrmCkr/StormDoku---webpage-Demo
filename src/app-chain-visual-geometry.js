@@ -80,7 +80,7 @@
     const anchors = [];
     for (const cell of side.cells || []) {
       for (const digit of digits) {
-        if (!sideDigits.includes(digit)) continue;
+        if (!sideDigits.includes(digit) || !(side.digitsByCell?.[cell] || sideDigits).includes(digit)) continue;
         if (existingOnly && !chainCandidateIsVisible(cell, digit)) continue;
         anchors.push(digitAnchor(cell, digit));
       }
@@ -157,26 +157,61 @@
     return { from: ordered.from, to: ordered.to, bend: magnitude * sign, lane };
   }
 
-  function arcPath(from, to, bend = 4, lane = 0) {
+  function quadraticPoint({ start, control, end }, t) {
+    return {
+      x: (1 - t) ** 2 * start.x + 2 * t * (1 - t) * control.x + t ** 2 * end.x,
+      y: (1 - t) ** 2 * start.y + 2 * t * (1 - t) * control.y + t ** 2 * end.y,
+    };
+  }
+
+  function arcCurve(from, to, bend = 4, lane = 0, scale = 1, shift = 0) {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const length = Math.hypot(dx, dy);
-    if (length < 0.01) {
-      const radius = 1.2 + Math.abs(lane);
-      return 'M ' + (from.x + radius) + ' ' + from.y + ' '
-        + 'C ' + (from.x + radius) + ' ' + (from.y - radius * 1.5) + ', ' + (from.x - radius) + ' ' + (from.y - radius * 1.5) + ', ' + (from.x - radius) + ' ' + from.y + ' '
-        + 'C ' + (from.x - radius) + ' ' + (from.y + radius * 1.5) + ', ' + (from.x + radius) + ' ' + (from.y + radius * 1.5) + ', ' + (from.x + radius) + ' ' + from.y;
-    }
+    if (length < 0.01) return null;
     const normalX = -dy / length;
     const normalY = dx / length;
-    const curve = Math.max(2.2, Math.min(7.5, length * 0.18)) * Math.sign(bend || 1);
-    const startX = from.x + normalX * lane;
-    const startY = from.y + normalY * lane;
-    const endX = to.x + normalX * lane;
-    const endY = to.y + normalY * lane;
-    const controlX = (from.x + to.x) / 2 + normalX * (curve + lane);
-    const controlY = (from.y + to.y) / 2 + normalY * (curve + lane);
-    return 'M ' + startX + ' ' + startY + ' Q ' + controlX + ' ' + controlY + ' ' + endX + ' ' + endY;
+    const control = arcControlPoint(from, to, Math.sign(bend || 1) * scale, lane);
+    control.x += dx * shift;
+    control.y += dy * shift;
+    const curve = {
+      start: { x: from.x + normalX * lane, y: from.y + normalY * lane },
+      control,
+      end: { x: to.x + normalX * lane, y: to.y + normalY * lane },
+      clipped: true,
+    };
+    if (!from.bubble && !to.bubble) return curve;
+    const pointAt = t => quadraticPoint(curve, t);
+    const first = bubbleExit(from.bubble, pointAt, 0, 1);
+    const last = bubbleExit(to.bubble, pointAt, 1, 0);
+    if (first === null || last === null || first >= last) return { ...curve, clipped: false };
+    const start = pointAt(first);
+    const tangent = {
+      x: (1 - first) * (control.x - curve.start.x) + first * (curve.end.x - control.x),
+      y: (1 - first) * (control.y - curve.start.y) + first * (curve.end.y - control.y),
+    };
+    return {
+      start,
+      control: {
+        x: start.x + tangent.x * (last - first),
+        y: start.y + tangent.y * (last - first),
+      },
+      end: pointAt(last),
+      clipped: true,
+    };
+  }
+
+  function quadraticPath({ start, control, end }) {
+    return 'M ' + start.x + ' ' + start.y + ' Q ' + control.x + ' ' + control.y + ' ' + end.x + ' ' + end.y;
+  }
+
+  function arcPath(from, to, bend = 4, lane = 0) {
+    const curve = arcCurve(from, to, bend, lane);
+    if (curve) return quadraticPath(curve);
+    const radius = 1.2 + Math.abs(lane);
+    return 'M ' + (from.x + radius) + ' ' + from.y + ' '
+      + 'C ' + (from.x + radius) + ' ' + (from.y - radius * 1.5) + ', ' + (from.x - radius) + ' ' + (from.y - radius * 1.5) + ', ' + (from.x - radius) + ' ' + from.y + ' '
+      + 'C ' + (from.x - radius) + ' ' + (from.y + radius * 1.5) + ', ' + (from.x + radius) + ' ' + (from.y + radius * 1.5) + ', ' + (from.x + radius) + ' ' + from.y;
   }
 
   function sideDigitGroups(side, sideAnchorsFn) {
@@ -208,6 +243,86 @@
       .filter(digit => digit != null);
   }
 
+  function turn(a, b, c) {
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  }
+
+  function groupedDigitBubble(anchors) {
+    const points = [...new Map(anchors.map(anchor => [anchor.cell, anchor])).values()]
+      .sort((a, b) => a.x - b.x || a.y - b.y);
+    if (points.length < 2) return null;
+    function halfHull(ordered) {
+      const hull = [];
+      for (const point of ordered) {
+        while (hull.length > 1 && turn(hull[hull.length - 2], hull[hull.length - 1], point) <= 0.0001) {
+          hull.pop();
+        }
+        hull.push(point);
+      }
+      return hull.slice(0, -1);
+    }
+    const hull = [...halfHull(points), ...halfHull([...points].reverse())];
+    const radius = Math.max(...points.map(point => point.markSize)) * 0.42 + 0.12;
+    return { hull, radius };
+  }
+
+  function bubblePath({ hull, radius }) {
+    const edges = hull.map((start, index) => {
+      const end = hull[(index + 1) % hull.length];
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      const x = (end.y - start.y) / length * radius;
+      const y = (start.x - end.x) / length * radius;
+      return { start: [start.x + x, start.y + y], end: [end.x + x, end.y + y] };
+    });
+    return 'M ' + edges[0].start.join(' ') + edges.map((edge, index) => {
+      const next = edges[(index + 1) % edges.length];
+      return ' L ' + edge.end.join(' ') + ' A ' + radius + ' ' + radius + ' 0 0 1 ' + next.start.join(' ');
+    }).join('') + ' Z';
+  }
+
+  function bubbleContains({ hull, radius }, point) {
+    if (hull.length > 2 && hull.every((start, index) =>
+      turn(start, hull[(index + 1) % hull.length], point) >= 0)) return true;
+    return hull.some((start, index) => {
+      const end = hull[(index + 1) % hull.length];
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy)
+        / (dx * dx + dy * dy)));
+      return Math.hypot(point.x - start.x - dx * t, point.y - start.y - dy * t) <= radius;
+    });
+  }
+
+  function bubbleExit(bubble, pointAt, start, end) {
+    if (!bubble) return start;
+    let inside = start;
+    for (let sample = 1; sample <= 32; sample += 1) {
+      let outside = start + (end - start) * sample / 32;
+      if (bubbleContains(bubble, pointAt(outside))) {
+        inside = outside;
+        continue;
+      }
+      for (let step = 0; step < 12; step += 1) {
+        const middle = (inside + outside) / 2;
+        if (bubbleContains(bubble, pointAt(middle))) inside = middle;
+        else outside = middle;
+      }
+      return outside;
+    }
+    return null;
+  }
+
+  function attachGroupedBubbles(pair, fromAnchors, toAnchors) {
+    if (!pair) return pair;
+    const fromBubble = groupedDigitBubble(fromAnchors(pair.from.digit));
+    const toBubble = groupedDigitBubble(toAnchors(pair.to.digit));
+    return {
+      ...pair,
+      from: fromBubble ? { ...pair.from, bubble: fromBubble } : pair.from,
+      to: toBubble ? { ...pair.to, bubble: toBubble } : pair.to,
+    };
+  }
+
   function boxEdgeAnchor(box, target, fallback) {
     const center = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
     const dx = target.x - center.x;
@@ -236,26 +351,9 @@
       existingOnly = false;
       pair = callbacks.closestAnchorPair(fromSide, toSide, forcedDigit, toDigit, false);
     }
-    if (!pair) return pair;
-
-    // A grouped strong link must terminate at the group boundary rather
-    // than at whichever member happens to be closest. Weak links already
-    // arrive here with an explicit digit; strong links need the same
-    // treatment when either side contains multiple cells for that digit.
-    const hasGroupedDigit = side => sideDigitGroups(side, callbacks.sideAnchors)
-      .some(anchors => new Set(anchors.map(anchor => anchor.cell)).size > 1);
-    if (forcedDigit == null && toDigit == null
-      && !hasGroupedDigit(fromSide) && !hasGroupedDigit(toSide)) return pair;
-
-    const fromDigit = forcedDigit == null ? pair.from.digit : forcedDigit;
-    const toDigitValue = toDigit == null ? pair.to.digit : toDigit;
-    const fromBox = digitBoundsFromAnchors(callbacks.sideAnchors(fromSide, fromDigit, existingOnly));
-    const toBox = digitBoundsFromAnchors(callbacks.sideAnchors(toSide, toDigitValue, existingOnly));
-    let from = pair.from;
-    let to = pair.to;
-    if (fromBox) from = boxEdgeAnchor(fromBox, to, from);
-    if (toBox) to = boxEdgeAnchor(toBox, from, to);
-    return { from, to };
+    return attachGroupedBubbles(pair,
+      digit => callbacks.sideAnchors(fromSide, digit, existingOnly),
+      digit => callbacks.sideAnchors(toSide, digit, existingOnly));
   }
 
   function crossDigitAnchorPair(fromSide, toSide, fromDigits, toDigits, sideAnchorsFn) {
@@ -308,10 +406,16 @@
     bendSignForArc,
     routeArc,
     arcPath,
+    arcCurve,
+    quadraticPath,
+    quadraticPoint,
     sideDigitGroups,
     digitBoundsFromAnchors,
     groupedSideDigits,
     boxEdgeAnchor,
+    groupedDigitBubble,
+    bubblePath,
+    attachGroupedBubbles,
     groupedAnchorPair,
     crossDigitAnchorPair,
     chainSectorFrameData,

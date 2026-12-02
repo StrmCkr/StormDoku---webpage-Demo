@@ -35,6 +35,68 @@ const reportedGrid = `
 1456 12567 1245 1567 14567 3 289 259 589
 3 56 8 56 9 2 1 4 7
 `.trim().split(/\s+/).map(value => [...value].map(Number));
+
+// This grid yields many AICs whose primary links also carry an ERI annotation.
+for (const file of ['app-chain-single-digit.js', 'app-chain-visual-model.js']) {
+  vm.runInContext(fs.readFileSync(require.resolve('../src/' + file), 'utf8'), context);
+}
+const aicCore = context.StormDoku;
+const { chainSingleDigit, chainVisualModel } = context.window.StormDokuApp;
+const singleDigit = chainSingleDigit.create({ core: aicCore });
+const aicReport = aicCore.findAicChains(reportedGrid.map(values => values.length === 1 ? [] : values), {
+  includeAls: false, maxDepth: 4, maxChains: 500,
+});
+const sourceLinks = new Map(aicCore.flattenStrongLinks(aicReport.linkSets.strongSet)
+  .map(link => [link.id, link]));
+const dualChains = aicReport.chains.filter(chain =>
+  chain.steps.some(step => step.secondaryTypes.includes('ERI')));
+assert.ok(dualChains.length > 0, 'Expected walked links with secondary ERI annotations');
+for (const chain of dualChains) {
+  const display = chainVisualModel.orientedDisplayChainSteps(chain.steps, aicCore.peersOf);
+  for (const [index, step] of chain.steps.entries()) {
+    const source = sourceLinks.get(step.linkId);
+    const forward = step.direction === 'F';
+    const entry = forward ? source.activeCells : source.linkedCells;
+    const exit = forward ? source.linkedCells : source.activeCells;
+    assert.equal(step.entry.cells.join(), entry.join());
+    assert.equal(step.exit.cells.join(), exit.join());
+    assert.equal(display[index].entry.cells.join(), entry.join());
+    assert.equal(display[index].exit.cells.join(), exit.join());
+    if (step.linkType !== aicCore.ERI) assert.ok(!step.linkTypeNames.includes('ERI'));
+  }
+  if (chain.steps.some(step => step.linkType !== aicCore.ERI)) {
+    assert.equal(singleDigit.isEriOnlyXChain(chain), false);
+  }
+}
+// Even an older report that lists ERI among the names must keep the
+// authoritative primary type for folder classification.
+const annotatedStep = {
+  family: 'SL', linkType: 1, linkTypeName: 'CELL_TO_GROUP', linkTypeNames: ['CELL_TO_GROUP', 'ERI'],
+  entry: { cells: [0], digits: [2] }, exit: { cells: [1, 2], digits: [2] },
+};
+assert.equal(singleDigit.chainEriCount({ steps: [annotatedStep] }), 0);
+assert.equal(singleDigit.emptyRectangleChain({
+  steps: [annotatedStep, { ...annotatedStep, linkType: 0 }],
+}), false);
+for (const family of ['ALS', 'AHS']) {
+  const annotation = family + '_RCC';
+  const subset = { cells: [0, 1, 2], digits: [2, 3, 4] };
+  const module = { entrySideSubset: subset, exitSideSubset: subset };
+  const ordinary = { ...annotatedStep, walked: true, module,
+    secondaryTypes: [annotation], linkTypeNames: ['CELL_TO_GROUP', annotation] };
+  assert.equal(chainVisualModel.isAlsVisualStep(ordinary, aicCore.ALS), false);
+  assert.equal(chainVisualModel.isAhsVisualStep(ordinary), false);
+  const walkedModule = { ...ordinary, family, linkTypeName: annotation };
+  assert.equal(chainVisualModel.visibleChainEntrySide(walkedModule, () => true), walkedModule.entry);
+  assert.equal(chainVisualModel.visibleChainExitSide(walkedModule, () => true), walkedModule.exit);
+  assert.equal(chainVisualModel.moduleVisualSides(walkedModule).entry, subset);
+}
+const leftWeak = { cells: [0], digits: [2, 3] };
+const rightWeak = { cells: [0], digits: [3, 4] };
+const walkedWeak = chainVisualModel.resolvedWeakDigits(leftWeak, rightWeak, 2, 4, true);
+assert.equal(walkedWeak.fromDigit, 2);
+assert.equal(walkedWeak.toDigit, 4);
+
 context.self.onmessage({ data: { id: 1, type: 'uniqueness-type-8',
   payload: { candidateGrid: reportedGrid } } });
 assert.ok(response?.result, response?.error);

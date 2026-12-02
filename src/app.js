@@ -70,6 +70,7 @@
     const toyAutomorphSearchEl = document.getElementById('toyAutomorphSearch');
     const toyAutomorphClearEl = document.getElementById('toyAutomorphClear');
     const toyAutomorphUseSolutionEl = document.getElementById('toyAutomorphUseSolution');
+    const symmetricalPlacementUseSolutionEl = document.getElementById('symmetricalPlacementUseSolution');
     const toyMinimizerSearchEl = document.getElementById('toyMinimizerSearch');
     const toyMinimizerReplaceEl = document.getElementById('toyMinimizerReplace');
     const toyMinimizerResultsEl = document.getElementById('toyMinimizerResults');
@@ -113,6 +114,7 @@
     const bugResultsEl = document.getElementById('bugResults');
     let bugReports = null;
     let reverseBugReports = null;
+    let qiuReports = null;
     let mugReports = null;
     const mugResultsEl = document.getElementById('mugResults');
     let pugReports = null;
@@ -365,6 +367,9 @@
     let cycle = 0;
     let lastInteractiveSearchError = null;
     let activeStep = null;
+    let syncSymmetricalPlacementSelection = null;
+    let symmetricalPlacementReportSource = null;
+    let exocetSearch = null;
     let lastRemoved = [];
     let promotionQueue = [];
     let logEntries = [];
@@ -536,7 +541,9 @@
     const variantCellClasses = appNamespace.variantControls.cellClasses;
     let playerAnalysisReset;
     function resetAnalysisAfterPlayerEdit() {
-      return playerAnalysisReset?.reset();
+      const result = playerAnalysisReset?.reset();
+      refreshSymmetricalPlacementReport();
+      return result;
     }
     const variantSettingsController = appNamespace.variantSettings.create({
       state: {
@@ -722,7 +729,7 @@
     const searchWorkerLifecycle = workerRuntime.createSearchWorkerLifecycle({
       state: appNamespace.workerState,
       diagnostics: appNamespace.searchDiagnostics,
-      workerPath: './src/search-worker.js?v=20261119-02',
+      workerPath: './src/search-worker.js?v=20261202-01',
       onProgressActivity: () => interactiveSearchProgress?.(),
     });
 
@@ -928,6 +935,7 @@
         get uniquenessReport() { return uniquenessReport; }, set uniquenessReport(value) { uniquenessReport = value; },
         get bugReports() { return bugReports; }, set bugReports(value) { bugReports = value; },
         get reverseBugReports() { return reverseBugReports; }, set reverseBugReports(value) { reverseBugReports = value; },
+        get qiuReports() { return qiuReports; }, set qiuReports(value) { qiuReports = value; },
         get mugReports() { return mugReports; }, set mugReports(value) { mugReports = value; },
         get pugReports() { return pugReports; }, set pugReports(value) { pugReports = value; },
         get uniquenessExtendedType1Report() { return uniquenessExtendedType1Report; }, set uniquenessExtendedType1Report(value) { uniquenessExtendedType1Report = value; },
@@ -1024,8 +1032,8 @@
           [ahsResultsEl, 'No HS / AHS build has been run.'],
           [ahsLinkResultsEl, 'No AHS link build has been run.'],
           [strongLinkResultsEl, ''],
-          [hiddenSubsetResultsEl, ''], [nakedSubsetResultsEl, ''],
-          [boxLineResultsEl, ''], [fishResultsEl, ''],
+          [hiddenSubsetResultsEl, 'No Hidden Subset search has been run.'], [nakedSubsetResultsEl, 'No Naked Subset search has been run.'],
+          [boxLineResultsEl, 'No Box - Line Reduction search has been run.'], [fishResultsEl, 'No Fish search has been run.'],
           [alsSearchResultsEl, 'No ALS search has been run.'],
           [alsDofResultsEl, 'No ALS-DOF net search has been run.'],
           [alsDofChainResultsEl, 'No ALS-DOF chain search has been run.'],
@@ -1045,6 +1053,7 @@
           [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
           [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
           [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
+          [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
           [uniquenessExtendedResultsEl, 'No Extended Unique Rectangle search has been run.'],
           [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
           [multiColoringResultsEl, 'No Multi-colouring search has been run.'],
@@ -1052,6 +1061,10 @@
           [threeDMedusaMultiResultsEl, 'No 3D-Medusa {Multi-colouring} search has been run.'],
         ]) {
           if (element) element.textContent = message;
+        }
+        for (const panel of document.querySelectorAll('[data-result-panel]')) {
+          panel.hidden = true;
+          panel.classList.remove('result-panel-visible');
         }
         if (chainOutputEl) chainOutputEl.textContent = '';
         if (illegalChainResultsEl) illegalChainResultsEl.replaceChildren();
@@ -1068,8 +1081,8 @@
           [ahsResultsEl, 'No HS / AHS build has been run.'],
           [ahsLinkResultsEl, 'No AHS link build has been run.'],
           [strongLinkResultsEl, ''],
-          [hiddenSubsetResultsEl, ''], [nakedSubsetResultsEl, ''],
-          [boxLineResultsEl, ''], [fishResultsEl, ''],
+          [hiddenSubsetResultsEl, 'No Hidden Subset search has been run.'], [nakedSubsetResultsEl, 'No Naked Subset search has been run.'],
+          [boxLineResultsEl, 'No Box - Line Reduction search has been run.'], [fishResultsEl, 'No Fish search has been run.'],
           [alsSearchResultsEl, 'No ALS search has been run.'],
           [alsDofResultsEl, 'No ALS-DOF net search has been run.'],
           [alsDofChainResultsEl, 'No ALS-DOF chain search has been run.'],
@@ -1089,6 +1102,7 @@
           [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
           [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
           [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
+          [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
           [uniquenessExtendedResultsEl, 'No Extended Unique Rectangle search has been run.'],
           [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
           [multiColoringResultsEl, 'No Multi-colouring search has been run.'],
@@ -1096,6 +1110,10 @@
           [threeDMedusaMultiResultsEl, 'No 3D-Medusa {Multi-colouring} search has been run.'],
         ]) {
           if (element) element.textContent = message;
+        }
+        for (const panel of document.querySelectorAll('[data-result-panel]')) {
+          panel.hidden = true;
+          panel.classList.remove('result-panel-visible');
         }
         if (chainOutputEl) chainOutputEl.textContent = '';
         if (illegalChainResultsEl) illegalChainResultsEl.replaceChildren();
@@ -1170,10 +1188,7 @@
     const renderToyAutomorphCatalog = () =>
       appNamespace.toyCatalog.renderAutomorphCatalog(document, getToyFamilyRecords());
 
-    const { isIdentityPermutation: toyIsIdentityPermutation } = appNamespace.toyMath;
-
-    const { cellDigits: toyCellDigits,
-      verifyDigitMap: toyVerifyDigitMap, digitPatternMap: toyDigitPatternMap } = appNamespace.toyMath;
+    const { cellDigits: toyCellDigits } = appNamespace.toyMath;
 
     const { automorphSource: toyAutomorphSourcePure } = appNamespace.toyMath;
     function toyAutomorphSource() {
@@ -1181,20 +1196,13 @@
     }
 
     const { digitNormalizeDetails: toyDigitNormalizeDetails,
-      normalizedValueKey: toyNormalizedValueKey,
       compareNumberArrays: toyCompareNumberArrays, cachedMiniLexLayoutMaps: toyMiniLexLayoutMaps,
       miniLexCanonicalize: toyMiniLexCanonicalize } = appNamespace.toyMath;
-
-    const { completeSearch: toyCompleteAutomorphismSearchPure } = appNamespace.toyCatalog;
-    function toyCompleteAutomorphismSearch(values) {
-      return toyCompleteAutomorphismSearchPure(values, toyPermutationPreservesActiveVariants);
-    }
 
     const { miniLexOrientedRows: toyMiniLexOrientedRows,
       miniLexRowMasks: toyMiniLexRowMasks, miniLexBestRowMaps: toyMiniLexBestRowMaps,
       formatDigitMap: toyFormatDigitMap, minimizerCellLabel: toyMinimizerCellLabel,
       automorphismLabel: toyCompleteAutomorphismLabel } = appNamespace.toyMath;
-    const { searchAutomorphisms: toySearchAutomorphisms } = appNamespace.toyMath;
     const { clear: clearToyMiniLexView, render: renderToyMiniLexView } = appNamespace.toyMiniLexView;
     const toyMiniLexViewElements = { summary: toyMiniLexSummaryEl, string: toyMiniLexStringEl, grid: toyMiniLexGridEl };
     let toyMiniLexController;
@@ -1263,18 +1271,10 @@
       getSource: toyAutomorphSource,
       usesSolution: () => Boolean(toyAutomorphUseSolutionEl?.checked),
       hasGridInformation: values => values.some(value => toyCellDigits(value).length),
-      buildMiniLex: buildToyMiniLex,
-      getFamilyRecords: getToyFamilyRecords,
-      searchAutomorphisms: toySearchAutomorphisms,
-      getSearchOptions: () => ({
-        normalizedKey: toyNormalizedValueKey,
-        mapValues: toyMapValues,
-        digitPatternMap: toyDigitPatternMap,
-        verifyDigitMap: toyVerifyDigitMap,
-        isIdentity: toyIsIdentityPermutation,
-        preserves: toyPermutationPreservesActiveVariants,
-        complete: toyCompleteAutomorphismSearch,
-      }),
+      searchInBackground: payload => runSearchWorker('toy-automorph', payload),
+      renderMiniLex: result => renderToyMiniLexView(toyMiniLexViewElements, result),
+      setBusy,
+      isEpochActive: epoch => busy && epoch === searchEpoch,
       renderSearch: result => appNamespace.toyAutomorphView.renderSearch(
         { results: toyAutomorphResultsEl },
         { ...result, completeLabel: toyCompleteAutomorphismLabel, formatMap: toyFormatDigitMap },
@@ -1717,6 +1717,7 @@
         multiColoringReport,
         threeDMedusaReport,
         simpleColoringReport,
+        selectedBoxLineStep,
         selectedThreeDMedusaMultiIndex,
         selectedMultiColoringIndex,
         selectedThreeDMedusaIndex,
@@ -1746,6 +1747,9 @@
     let boardRenderer;
     let renderCycle;
     function renderBoard() {
+      refreshSymmetricalPlacementReport();
+      exocetSearch?.refresh();
+      syncSymmetricalPlacementSelection?.(activeStep?.symmetryRecord || null);
       return boardRenderer.render();
     }
 
@@ -1795,6 +1799,7 @@
     }).highlightedEurekaText;
 
     const highlightedMoveStep = appNamespace.highlightedMove.create({
+      beforeResolve: () => { refreshSymmetricalPlacementReport(); exocetSearch?.refresh(); },
       getContext: () => ({
         activeStep,
         selectedAhsDofChainRecord,
@@ -1875,9 +1880,6 @@
       panelNavigationView.hideSolution();
     }
 
-    function showLoadWarning(message) {
-      panelNavigationView.showLoadWarning(message);
-    }
 
     const { eureka: chromaticGraphEureka, stepFromResult: chromaticStepFromResult,
       renderGraphReport: renderChromaticGraphView,
@@ -1934,14 +1936,49 @@
         extendedType3Menu: document.getElementById('uniquenessExtendedType3Menu'),
         results: uniquenessResultsEl,
         extendedResults: uniquenessExtendedResultsEl,
+        avoidableUrType1Button: document.getElementById('avoidableUrType1Build'),
+        avoidableUrType2Button: document.getElementById('avoidableUrType2Build'),
+        avoidableUrType3AlsButton: document.getElementById('avoidableUrType3AlsBuild'),
+        avoidableUrType3XzButton: document.getElementById('avoidableUrType3XzBuild'),
+        avoidableUrType3XyButton: document.getElementById('avoidableUrType3XyBuild'),
+        avoidableUrType3ChainButton: document.getElementById('avoidableUrType3ChainBuild'),
+        avoidableUrType4Button: document.getElementById('avoidableUrType4Build'),
+        avoidableUrType6Button: document.getElementById('avoidableUrType6Build'),
+        avoidableUrType7Button: document.getElementById('avoidableUrType7Build'),
+        avoidableUrType8Button: document.getElementById('avoidableUrType8Build'),
+        avoidableUrType9Button: document.getElementById('avoidableUrType9Build'),
+        avoidableUrType3MenuToggle: document.getElementById('avoidableUrType3MenuToggle'),
+        avoidableUrType3Menu: document.getElementById('avoidableUrType3Menu'),
+        avoidableUrResults: document.getElementById('avoidableUrResults'),
+        avoidableEurType1Button: document.getElementById('avoidableEurType1Build'),
+        avoidableEurType2Button: document.getElementById('avoidableEurType2Build'),
+        avoidableEurType3AlsButton: document.getElementById('avoidableEurType3AlsBuild'),
+        avoidableEurType3XzButton: document.getElementById('avoidableEurType3XzBuild'),
+        avoidableEurType3XyButton: document.getElementById('avoidableEurType3XyBuild'),
+        avoidableEurType3ChainButton: document.getElementById('avoidableEurType3ChainBuild'),
+        avoidableEurType3MenuToggle: document.getElementById('avoidableEurType3MenuToggle'),
+        avoidableEurType3Menu: document.getElementById('avoidableEurType3Menu'),
+        avoidableEurType4Button: document.getElementById('avoidableEurType4Build'),
+        avoidableEurType6Button: document.getElementById('avoidableEurType6Build'),
+        avoidableEurType7Button: document.getElementById('avoidableEurType7Build'),
+        avoidableEurType8Button: document.getElementById('avoidableEurType8Build'),
+        avoidableEurType9Button: document.getElementById('avoidableEurType9Build'),
+        avoidableEurResults: document.getElementById('avoidableEurResults'),
+        avoidableBugButton: document.getElementById('avoidableBugBuild'),
+        avoidableBugResults: document.getElementById('avoidableBugResults'),
+        qiuBuild: document.getElementById('qiuBuild'),
+        qiuResults: document.getElementById('qiuResults'),
       },
       state: {
         get candidates() { return cand; },
+        get grid() { return puzzle.map((digit, cell) => digit || promotedValues[cell] || 0); },
         get bugReports() { return bugReports; },
         get originalGivens() { return originalPuzzle; },
         get fixedGrid() { return puzzle; },
         get reverseBugReports() { return reverseBugReports; },
         set reverseBugReports(value) { reverseBugReports = value; },
+        get qiuReports() { return qiuReports; },
+        set qiuReports(value) { qiuReports = value; },
         get mugReports() { return mugReports; }, set mugReports(value) { mugReports = value; },
         get pugReports() { return pugReports; }, set pugReports(value) { pugReports = value; },
         set bugReports(value) { bugReports = value; },
@@ -2025,6 +2062,7 @@
         set selectedType3Family(value) { selectedUniquenessType3Family = value; },
         get activeType() { return selectedUniquenessType; },
         set activeType(value) { selectedUniquenessType = value; },
+        get activeStep() { return activeStep; },
         set activeStep(value) { activeStep = value; },
       },
       actions: {
@@ -3590,6 +3628,8 @@
         clearToyMinimizerResults,
         setManualMode,
         resetAnalysisAfterPlayerEdit,
+        resetSymmetricalPlacementReport,
+        resetExocetReport: () => exocetSearch?.reset(),
         closeSolutionPanel: () => {
           if (solutionStepsPanelEl) solutionStepsPanelEl.open = false;
         },
@@ -3675,6 +3715,7 @@
       get uniquenessReport() { return uniquenessReport; },
       get bugReports() { return bugReports; }, set bugReports(value) { bugReports = value; },
       get reverseBugReports() { return reverseBugReports; }, set reverseBugReports(value) { reverseBugReports = value; },
+      get qiuReports() { return qiuReports; }, set qiuReports(value) { qiuReports = value; },
       get mugReports() { return mugReports; }, set mugReports(value) { mugReports = value; },
       get pugReports() { return pugReports; }, set pugReports(value) { pugReports = value; },
       set uniquenessReport(value) { uniquenessReport = value; },
@@ -3867,7 +3908,39 @@
         uniquenessExtended: uniquenessExtendedResultsEl,
       },
     });
-    const clearSearchResultsAfterApply = searchResultReset.clearAfterApply;
+    function clearSymmetricalPlacementPreview() {
+      if (!activeStep?.symmetryPreview) return false;
+      activeStep = null;
+      return true;
+    }
+    function resetSymmetricalPlacementReport() {
+      clearSymmetricalPlacementPreview();
+      symmetricalPlacementReportSource = null;
+      syncSymmetricalPlacementSelection = null;
+      document.getElementById('symmetricalPlacementResults').textContent = 'No Symmetrical Placement search has been run.';
+    }
+    function clearSearchResultsAfterApply(method) {
+      searchResultReset.clearAfterApply(method);
+      refreshSymmetricalPlacementReport();
+    }
+    function refreshSymmetricalPlacementReport() {
+      if (!symmetricalPlacementReportSource) {
+        if (activeStep?.symmetryRecord) activeStep = { ...activeStep, symmetryApplicable: false,
+          placements: [], elim: { items: [] } };
+        return;
+      }
+      const tool = appNamespace.symmetricalPlacement;
+      const grid = puzzle.map((digit, cell) => digit || promotedValues[cell] || 0);
+      const state = tool.reportCompatibility(symmetricalPlacementReportSource, originalPuzzle, grid, cand, variantSettings);
+      if (!state.samePuzzle) { resetSymmetricalPlacementReport(); return; }
+      syncSymmetricalPlacementSelection?.setReportState?.(state);
+      if (activeStep?.symmetryRecord) {
+        const source = activeStep.symmetrySource;
+        activeStep = tool.actionStep(activeStep.symmetryRecord, cand, grid,
+          activeStep.desc, state.applicable && source === symmetricalPlacementReportSource);
+        activeStep.symmetrySource = source;
+      }
+    }
 
     const interactiveProfile = appNamespace.interactiveProfile.create({
       generationTechniqueProfile,
@@ -4000,6 +4073,114 @@
       },
     });
     function runPomCheck() { return pomSearch.run(); }
+
+    exocetSearch = appNamespace.exocetSearch.create({
+      core,
+      getContext: () => ({ givens: originalPuzzle, grid: puzzle.map((digit, cell) => digit || promotedValues[cell] || 0),
+        candidates: cand, variants: variantSettings, busy, activeStep,
+        includeUniqueness: document.getElementById('exocetUniqueness').checked,
+        exocetSettings: {
+          minAlsDof: document.getElementById('exocetAlsDofMin').value,
+          maxAlsDof: document.getElementById('exocetAlsDofMax').value,
+          maxAls: document.getElementById('exocetMaxAls').value,
+          primaryAhs: document.getElementById('exocetPrimaryAhs')?.value,
+          minAhsDof: document.getElementById('exocetAhsDofMin')?.value,
+          maxAhsDof: document.getElementById('exocetAhsDofMax')?.value,
+          minExtraAhsDof: document.getElementById('exocetExtraAhsDofMin')?.value,
+          maxExtraAhsDof: document.getElementById('exocetExtraAhsDofMax')?.value,
+          minInverseAhsDof: document.getElementById('exocetInverseAhsDofMin')?.value,
+          maxInverseAhsDof: document.getElementById('exocetInverseAhsDofMax')?.value,
+          minInverseExtraAlsDof: document.getElementById('exocetInverseExtraAlsDofMin')?.value,
+          maxInverseExtraAlsDof: document.getElementById('exocetInverseExtraAlsDofMax')?.value,
+          minAhs: document.getElementById('exocetMinAhs').value,
+          maxAhs: document.getElementById('exocetMaxAhs').value,
+        } }),
+      elements: { results: document.getElementById('exocetResults') },
+      actions: { setActiveStep: step => { activeStep = step; }, clearSelection: () => highlightedMoveSelection.clear({ refresh: false }),
+        renderBoard, renderActions: renderSolutionActions, focusMap, setStatus, setBusy, scheduleSearch, runSearchWorker,
+        openReportPanel, isSearchCancelled },
+    });
+    for (const button of document.querySelectorAll('[data-exocet-search]')) {
+      appNamespace.pomEvents.install(button, () => exocetSearch.run(button.dataset.exocetSearch));
+    }
+    document.getElementById('exocetUniqueness').addEventListener('change', () => {
+      exocetSearch.reset(); renderBoard(); renderSolutionActions();
+    });
+
+    function runSymmetricalPlacement() {
+      if (busy) return;
+      if (clearSymmetricalPlacementPreview()) {
+        renderBoard();
+        renderSolutionActions();
+      }
+      const results = document.getElementById('symmetricalPlacementResults');
+      syncSymmetricalPlacementSelection = null;
+      symmetricalPlacementReportSource = null;
+      const givens = [...originalPuzzle];
+      const grid = puzzle.map((digit, cell) => digit || promotedValues[cell] || 0);
+      const candidates = core.cloneCandidates(cand);
+      const variants = { ...variantSettings };
+      const useSolution = symmetricalPlacementUseSolutionEl.checked;
+      const solvedGrid = useSolution && appNamespace.toyMath.isCompleteSolution(solution) ? [...solution] : null;
+      openReportPanel(results);
+      if (useSolution && !solvedGrid) {
+        results.textContent = 'No completed solution is available for automorphism discovery.';
+        return;
+      }
+      const token = setBusy(true);
+      results.textContent = solvedGrid ? 'Discovering automorphisms, then checking current candidates…'
+        : 'Checking the original givens for automorphisms…';
+      scheduleSearch(() => {
+        try {
+          if (useSolution !== symmetricalPlacementUseSolutionEl.checked) return;
+          const symmetryTool = appNamespace.symmetricalPlacement;
+          const showResults = records => {
+            symmetricalPlacementReportSource = symmetryTool.captureReport(givens, grid, candidates, variants);
+            syncSymmetricalPlacementSelection = symmetryTool.renderResults(
+              results, records, core, (record, desc, orbitIndex, scroll = true) => {
+                if (busy) return;
+                highlightedMoveSelection.clear({ refresh: false });
+                const currentGrid = puzzle.map((digit, cell) => digit || promotedValues[cell] || 0);
+                const state = symmetryTool.reportCompatibility(symmetricalPlacementReportSource,
+                  originalPuzzle, currentGrid, cand, variantSettings);
+                activeStep = symmetryTool.actionStep(record, cand, currentGrid, desc, state.applicable, orbitIndex);
+                activeStep.symmetrySource = symmetricalPlacementReportSource;
+                renderBoard();
+                renderSolutionActions();
+                if (scroll) focusMap();
+                setStatus(record.name + ' result highlighted.'
+                  + (state.applicable ? '' : ' Run Search again before applying it.'), state.applicable ? 'ok' : 'warn');
+              },
+            );
+          };
+          if (solvedGrid && (givens.some((digit, cell) => digit && digit !== solvedGrid[cell])
+            || grid.some((digit, cell) => digit && digit !== solvedGrid[cell]))) {
+            results.textContent = 'The completed solution does not match this puzzle.';
+            return;
+          }
+          const discovery = solvedGrid ? symmetryTool.discoverMappings(givens, solvedGrid, core, variants) : null;
+          if (discovery?.invalidMappingSource) {
+            results.textContent = 'The symmetry mapping source does not match this puzzle’s unique solution.';
+            return;
+          }
+          const report = discovery?.requiresUnique ? discovery
+            : symmetryTool.find(givens, grid, candidates, core, variants, { verifiedMappings: discovery?.symmetries });
+          if (report.requiresUnique) {
+            results.textContent = 'Symmetrical Placement requires a unique solution to the original givens.';
+          } else if (!report.symmetries.length) {
+            results.textContent = grid.every(Boolean) ? 'The grid is complete.'
+              : 'No applicable verified symmetry mapping.';
+          } else {
+            showResults(report.results);
+          }
+        } catch (error) {
+          results.textContent = 'Could not complete the Symmetrical Placement search.';
+          console.error(error);
+        } finally {
+          setBusy(false, token);
+        }
+      }, 20);
+    }
 
     const runAlsBuild = appNamespace.alsBuild.create({
       elements: {
@@ -4789,25 +4970,25 @@
         get solution() { return solution; },
         set solution(value) { solution = value; },
       },
-      elements: { input: inputEl },
+      elements: {
+        input: inputEl,
+        warningDialog: document.getElementById('puzzleLoadDialog'),
+        warningText: document.getElementById('puzzleLoadWarning'),
+      },
       actions: {
         syncVariantSettingsFromControls,
         getVariantSettings: () => variantSettings,
         cancelActiveSearches,
-        leaveHistoryPreview,
-        resetAnalysisAfterPlayerEdit,
-        render,
         setBusy,
         setStatus,
         scheduleSearch,
         runCoreSearch,
         resetCandidates,
-        showLoadWarning,
         hideSolution,
         isSearchCancelled,
       },
     });
-    function loadPuzzle() { return puzzleLoader.load(); }
+    function loadPuzzle(options) { return puzzleLoader.load(options); }
 
     appNamespace.basicEvents.install({
       generate: document.getElementById('generate'),
@@ -4831,6 +5012,15 @@
       resetCandidates,
     });
     appNamespace.pomEvents.install(document.getElementById('pomCheck'), runPomCheck);
+    appNamespace.pomEvents.install(document.getElementById('symmetricalPlacementSearch'), runSymmetricalPlacement);
+    symmetricalPlacementUseSolutionEl.addEventListener('change', () => {
+      const hadPreview = clearSymmetricalPlacementPreview();
+      resetSymmetricalPlacementReport();
+      if (hadPreview) {
+        renderBoard();
+        renderSolutionActions();
+      }
+    });
     appNamespace.alsEvents.install(alsBuildEl, runAlsBuild);
     appNamespace.alsLinkEvents.install(alsLinkBuildEl, runAlsLinkBuild);
     appNamespace.ahsEvents.install(ahsBuildEl, runAhsBuild);
@@ -4900,6 +5090,21 @@
     appNamespace.alsDofEvents.install(alsDofBuildEl, runAlsDofBuild);
     appNamespace.alsDofChainEvents.install(alsDofChainBuildEl, runAlsDofChainBuild);
     appNamespace.alsHydraEvents.install(alsHydraBuildEl, runAlsHydraBuild);
+
+    // Keep the ALS/AHS folders compact until their specific search is requested.
+    // The main folder message remains visible; clicking a secondary search reveals
+    // only that search's own result section.
+    const revealResultPanel = (button, panel) => {
+      if (button && panel) button.addEventListener('click', () => {
+        panel.hidden = false;
+        panel.classList.add('result-panel-visible');
+      });
+    };
+    revealResultPanel(alsDofBuildEl, document.querySelector('[data-result-panel="als-dof"]'));
+    revealResultPanel(alsDofChainBuildEl, document.querySelector('[data-result-panel="als-dof-chain"]'));
+    revealResultPanel(alsHydraBuildEl, document.querySelector('[data-result-panel="als-hydra"]'));
+    revealResultPanel(ahsDofBuildEl, document.querySelector('[data-result-panel="ahs-dof"]'));
+    revealResultPanel(ahsDofChainBuildEl, document.querySelector('[data-result-panel="ahs-dof-chain"]'));
     appNamespace.toyEvents.install({
       transformButtons: document.querySelectorAll('[data-toy-transform]'),
       transformMapper: toyTransformationMapper,
@@ -5118,11 +5323,32 @@
         get report() { return boxLineReport; },
         get selectedIndex() { return selectedBoxLineIndex; },
         set selectedIndex(value) { selectedBoxLineIndex = value; },
+        set selectedMslsIndex(value) { selectedMslsIndex = value; },
+        set selectedSimpleColoringIndex(value) { selectedSimpleColoringIndex = value; },
+        set selectedThreeDMedusaIndex(value) { selectedThreeDMedusaIndex = value; },
+        set selectedThreeDMedusaMultiIndex(value) { selectedThreeDMedusaMultiIndex = value; },
+        set selectedMultiColoringIndex(value) { selectedMultiColoringIndex = value; },
+        set selectedChromaticGraphIndex(value) { selectedChromaticGraphIndex = value; },
+        set selectedChromaticAlsGraphIndex(value) { selectedChromaticAlsGraphIndex = value; },
         set selectedAlsId(value) { selectedAlsId = value; },
         set selectedAhsId(value) { selectedAhsId = value; },
+        set selectedAlsDof(value) { selectedAlsDof = value; },
+        set selectedAlsDofIndex(value) { selectedAlsDofIndex = value; },
+        set selectedAlsDofSource(value) { selectedAlsDofSource = value; },
+        set selectedAlsHydraIndex(value) { selectedAlsHydraIndex = value; },
+        set selectedHydraFamily(value) { selectedHydraFamily = value; },
+        set selectedAhsDof(value) { selectedAhsDof = value; },
+        set selectedAhsDofNetIndex(value) { selectedAhsDofNetIndex = value; },
+        set selectedAhsDofChainIndex(value) { selectedAhsDofChainIndex = value; },
+        set selectedStrongLinkType(value) { selectedStrongLinkType = value; },
+        set selectedStrongLinkIndex(value) { selectedStrongLinkIndex = value; },
+        set selectedFishCategory(value) { selectedFishCategory = value; },
+        set selectedFishSize(value) { selectedFishSize = value; },
         set selectedChainIndex(value) { selectedChainIndex = value; },
         set selectedFishKey(value) { selectedFishKey = value; },
+        set selectedNakedSubsetSize(value) { selectedNakedSubsetSize = value; },
         set selectedNakedSubsetKey(value) { selectedNakedSubsetKey = value; },
+        set selectedHiddenSubsetSize(value) { selectedHiddenSubsetSize = value; },
         set selectedHiddenSubsetKey(value) { selectedHiddenSubsetKey = value; },
         set activeStep(value) { activeStep = value; },
         set lastRemoved(value) { lastRemoved = value; },
@@ -5347,9 +5573,7 @@
     const linkedInput = linkState.linkedPuzzleInput();
     if (linkedInput !== null) {
       inputEl.value = linkedInput;
-      // A linked grid follows the same validation, uniqueness, and 729-state
-      // loading path as the Load button.
-      setTimeout(() => loadPuzzle(), 20);
+      setTimeout(() => loadPuzzle({ fromLink: true }), 20);
     } else {
       // Paint the empty board first, then generate the default Any puzzle in the worker.
       setTimeout(() => generatePuzzle(), 20);

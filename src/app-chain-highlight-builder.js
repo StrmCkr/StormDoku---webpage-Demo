@@ -88,7 +88,8 @@
                   }
                 }
               } else {
-                const resolved = resolvedWeakDigits(fromSide, toSide, weakFromDigit, weakToDigit);
+                const resolved = resolvedWeakDigits(fromSide, toSide, weakFromDigit, weakToDigit,
+                  step.walked && displaySteps[index - 1].walked);
                 addWeakDigitMarks(weakMarks, fromSide, resolved.fromDigit, false);
                 addWeakDigitMarks(weakMarks, toSide, resolved.toDigit, false);
                 const pair = groupedAnchorPair(

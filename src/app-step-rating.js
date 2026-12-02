@@ -94,7 +94,10 @@
         };
       }
     
-      if (tech === 'pointing' || tech === 'claiming' || tech === 'non-consecutive-line' || tech === 'non-consecutive-eri' || tech === 'non-consecutive-als' || tech === 'non-consecutive-als-dof' || tech === 'non-consecutive-als-dof-peer') {
+      if (tech === 'pointing' || tech === 'claiming' || tech === 'box-line-fish'
+        || tech === 'variant-peer-envelope' || tech === 'variant-windoku-xor' || tech === 'variant-window-xor'
+        || tech === 'non-consecutive-line' || tech === 'non-consecutive-eri' || tech === 'non-consecutive-als'
+        || tech === 'non-consecutive-als-dof' || tech === 'non-consecutive-als-dof-peer') {
         return {
           ...ratingDefinition('Extremely Easy', 1, 'Box - Line Reduction'),
           hardestMove: step.desc || '',

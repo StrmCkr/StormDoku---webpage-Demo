@@ -57,6 +57,10 @@
     const chromaticCoreCells = new Set(chromaticRecord?.coreCells || []);
     const chromaticGuardians = new Set(chromaticRecord?.guardians || []);
     const chromaticDigits = new Set(chromaticRecord?.digits || []);
+    const variantXor = activeStep?.variantXor || null;
+    const variantXorLeftCells = new Set(variantXor?.leftCells || []);
+    const variantXorRightCells = new Set(variantXor?.rightCells || []);
+    const variantXorEnvelopeCells = new Set(variantXor?.envelopeCells || []);
     const candidateSizeFilterCells = new Set();
     if (activeCandidateSizeFilters.size) {
       for (let cell = 0; cell < 81; cell++) {
@@ -76,9 +80,9 @@
     const fishPeersOfBaseIntersection = new Set(activeStep?.peersOfBaseIntersection || []);
     const fishDoubleCover = new Set(activeStep?.overcovered || []);
     const fishTripleCover = new Set(activeStep?.triCovered || []);
-    const isFish = ['fish', 'pointing', 'claiming', 'non-consecutive-line', 'non-consecutive-eri']
+    const isFish = ['fish', 'pointing', 'claiming', 'box-line-fish', 'non-consecutive-line', 'non-consecutive-eri']
       .includes(activeStep?.tech);
-    const isSubset = !!activeStep && activeStep.tech !== 'chain' && !isFish && !chromaticRecord;
+    const isSubset = !!activeStep && activeStep.tech !== 'chain' && !activeStep.symmetryPreview && !activeStep.exocetPreview && !isFish && !chromaticRecord && !variantXor;
     const isHiddenSubset = !!activeStep && activeStep.tech.startsWith('hidden-');
     return {
       removedMarks,
@@ -103,6 +107,10 @@
       chromaticCoreCells,
       chromaticGuardians,
       chromaticDigits,
+      variantXor,
+      variantXorLeftCells,
+      variantXorRightCells,
+      variantXorEnvelopeCells,
       candidateSizeFilterCells,
       baseCells,
       coverCells,
@@ -192,9 +200,8 @@
     const alsExclusionMarks = new Set();
     const uniquenessRccMarks = new Set();
     for (const link of uniquenessRccLinks) {
-      for (const cell of [...(link.leftCells || []), ...(link.rightCells || [])]) {
-        uniquenessRccMarks.add(atomKeyFn(cell, link.digit));
-      }
+      for (const cell of link.leftCells || []) uniquenessRccMarks.add(atomKeyFn(cell, link.digit));
+      for (const cell of link.rightCells || []) uniquenessRccMarks.add(atomKeyFn(cell, link.toDigit ?? link.digit));
     }
     const uniquenessEliminationColorsByAtom = new Map();
     for (const [index, eliminations] of uniquenessEliminationsByAls.entries()) {

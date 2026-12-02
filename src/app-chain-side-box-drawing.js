@@ -1,6 +1,14 @@
-/* Shared SVG digit-group boxes for chain overlays. */
+/* Shared SVG digit outlines for chain overlays. */
 (function installChainSideBoxDrawing(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
+
+  function drawDigitBubble(svg, bubble, className, documentRef) {
+    const path = documentRef.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', app.chainVisualGeometry.bubblePath(bubble));
+    path.setAttribute('class', className);
+    svg.appendChild(path);
+    return path;
+  }
 
   function create({
     documentRef = global.document,
@@ -12,6 +20,11 @@
     function drawSideDigitBoxes(svg, side, className, color = null, onlyDigits = null) {
       for (const anchors of sideDigitGroups(side)) {
         if (onlyDigits && !onlyDigits.includes(anchors[0]?.digit)) continue;
+        const bubble = app.chainVisualGeometry.groupedDigitBubble(anchors);
+        if (bubble) {
+          applyAlsColorVars(drawDigitBubble(svg, bubble, className, documentRef), color);
+          continue;
+        }
         const box = digitBoundsFromAnchors(anchors, true);
         if (!box) continue;
         const rect = documentRef.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -35,5 +48,5 @@
     return { drawSideDigitBoxes, drawGroupedEndpointBox };
   }
 
-  app.chainSideBoxDrawing = { create };
+  app.chainSideBoxDrawing = { create, drawDigitBubble };
 })(window);

@@ -3,11 +3,21 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
   function create({ core, state, elements, actions }) {
-    function load() {
+    function confirmKeep(message) {
+      const { warningDialog, warningText } = elements;
+      warningText.textContent = `${message} Keep the grid for inspection or discard it to keep your current board.`;
+      warningDialog.returnValue = 'discard';
+      return new Promise(resolve => {
+        warningDialog.showModal();
+        warningDialog.addEventListener('close', () => resolve(warningDialog.returnValue === 'keep'), { once: true });
+      });
+    }
+
+    function load({ fromLink = false } = {}) {
+      if (elements.warningDialog.open) return;
       actions.syncVariantSettingsFromControls();
       core.configureVariants(actions.getVariantSettings());
       actions.cancelActiveSearches('Search cancelled by puzzle reload.');
-      actions.leaveHistoryPreview();
       const input = elements.input.value;
       const grid = core.decode(input);
       const parsed729 = grid ? null : core.parse729Data(input);
@@ -21,36 +31,31 @@
       }
 
       const loadedGrid = parsed729 ? parsed729.grid : grid;
-      state.generationToken += 1;
-      // Clear old logic as soon as a valid replacement grid is accepted;
-      // uniqueness checking happens asynchronously below.
-      actions.resetAnalysisAfterPlayerEdit();
-      actions.render();
+      const loadToken = ++state.generationToken;
       const searchToken = actions.setBusy(true);
       actions.setStatus('Checking puzzle uniqueness...');
 
       actions.scheduleSearch(async () => {
         try {
           const dlxResult = await actions.runCoreSearch('solveDlx', loadedGrid, 2);
-          if (dlxResult.count === 0) {
-            if (parsed729) {
-              installGrid(loadedGrid, null);
-              actions.resetCandidates('Loaded 729 candidate data. No DLX solution was found.', parsed729.candidates);
-              actions.showLoadWarning('The 729 candidate data has no DLX solution. The candidate grid was loaded for inspection.');
-              return;
+          if (loadToken !== state.generationToken) return;
+          if (dlxResult.count !== 1) {
+            const warning = dlxResult.count === 0
+              ? 'This grid contains errors and has no solution under the active rules.'
+              : 'This grid has multiple solutions under the active rules.';
+            if (!fromLink) {
+              actions.setBusy(false, searchToken);
+              const keep = await confirmKeep(warning);
+              if (loadToken !== state.generationToken) return;
+              if (!keep) {
+                actions.setStatus('Grid discarded. Current board kept.', 'warn');
+                return;
+              }
             }
-            actions.setStatus('That puzzle has no solution.', 'warn');
-            return;
-          }
-
-          if (dlxResult.count > 1) {
-            if (parsed729) {
-              installGrid(loadedGrid, null);
-              actions.resetCandidates('Loaded 729 candidate data. DLX found multiple solutions.', parsed729.candidates);
-              actions.showLoadWarning('The 729 candidate data has multiple DLX solutions. The candidate grid was loaded for inspection.');
-              return;
-            }
-            actions.setStatus('That puzzle has more than one solution.', 'warn');
+            installGrid(loadedGrid, null);
+            actions.hideSolution();
+            actions.resetCandidates('Loaded grid for inspection.', parsed729?.candidates || null);
+            actions.setStatus(`Loaded grid for inspection. ${warning}`, 'warn');
             return;
           }
 

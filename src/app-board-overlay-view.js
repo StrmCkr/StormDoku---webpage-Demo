@@ -7,6 +7,7 @@
     function render({ highlights, activeStep }) {
       if (highlights.isSubset) renderSectorFrames(activeStep?.base);
       if (highlights.isChain) renderChainOverlay(highlights.chain);
+      for (const chain of highlights.symmetryPreview?.chains || []) renderChainOverlay(chain);
       for (const hydraChain of highlights.hydraChains || []) {
         if (hydraChain !== highlights.chain) renderChainOverlay(hydraChain);
       }

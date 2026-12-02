@@ -3,7 +3,7 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
   function create({ state, leaveHistoryPreview, render, setStatus }) {
-    function clear() {
+    function clear({ refresh = true } = {}) {
       leaveHistoryPreview();
       for (const key of [
         'selectedAlsId', 'selectedAhsId', 'selectedChainIndex', 'selectedAlsDof',
@@ -16,8 +16,10 @@
       ]) state[key] = null;
       state.selectedAlsDofSource = 'net';
       state.lastRemoved = [];
-      render();
-      setStatus('Highlighted move cleared.', 'ok');
+      if (refresh) {
+        render();
+        setStatus('Highlighted move cleared.', 'ok');
+      }
     }
 
     return { clear };

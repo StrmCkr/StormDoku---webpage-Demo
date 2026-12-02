@@ -7,7 +7,7 @@
     isModuleVisualStep, isAlmostFishVisualStep, drawAlmostFishOverlay,
     drawSideDigitBoxes, drawGroupedEndpointBox, visibleChainExitSide,
     visibleChainEntrySide, drawChainSectorFrames, digitAnchor, drawArc,
-    sideAnchors, digitBoundsFromAnchors, resolvedWeakDigits,
+    resolvedWeakDigits,
     moduleVisualSides, crossDigitAnchorPair, groupedAnchorPair,
     drawStrongConnection,
   }) {
@@ -19,9 +19,11 @@
       weakToDigit = weakFromDigit,
       allowMissing = false,
       forcing = false,
+      walked = false,
+      lane = 0,
     ) {
       ({ fromDigit: weakFromDigit, toDigit: weakToDigit } = resolvedWeakDigits(
-        fromSide, toSide, weakFromDigit, weakToDigit,
+        fromSide, toSide, weakFromDigit, weakToDigit, walked,
       ));
       const pair = groupedAnchorPair(
         fromSide,
@@ -31,24 +33,14 @@
         allowMissing,
       );
       if (!pair) return;
-      for (const [side, digit, anchor] of [
-        [fromSide, weakFromDigit, pair.from],
-        [toSide, weakToDigit, pair.to],
+      for (const [anchor, className] of [
+        [pair.from, forcing ? 'uniqueness-forcing-on-box' : 'strong-link-start-box'],
+        [pair.to, forcing ? 'uniqueness-forcing-off-box' : 'strong-link-start-box'],
       ]) {
-        if (digit == null) continue;
-        const box = digitBoundsFromAnchors(sideAnchors(side, digit, !allowMissing));
-        if (!box) continue;
-        const rect = documentRef.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        for (const [name, value] of Object.entries({x: box.left, y: box.top,
-          width: Math.max(.9, box.right - box.left), height: Math.max(.9, box.bottom - box.top), rx: .2})) rect.setAttribute(name, String(value));
-        rect.setAttribute('class', 'strong-link-side-box ' + (forcing
-          ? side === fromSide ? 'uniqueness-forcing-on-box' : 'uniqueness-forcing-off-box'
-          : 'strong-link-start-box'));
-        svg.appendChild(rect);
-        anchor.x = (box.left + box.right) / 2;
-        anchor.y = (box.top + box.bottom) / 2;
+        if (anchor.bubble) app.chainSideBoxDrawing.drawDigitBubble(svg, anchor.bubble,
+          'strong-link-side-box ' + className, documentRef);
       }
-      drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5, 0);
+      drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5, lane);
     }
 
     function drawWeakConnections(svg, fromSide, toSide, weakDigits = []) {
@@ -61,9 +53,8 @@
 
       const center = (digits.length - 1) / 2;
       for (let index = 0; index < digits.length; index += 1) {
-        const pair = groupedAnchorPair(fromSide, toSide, digits[index]);
-        if (!pair) continue;
-        drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5, (index - center) * 1.1);
+        drawWeakConnection(svg, fromSide, toSide, digits[index], digits[index],
+          false, false, true, (index - center) * 1.1);
       }
     }
 
@@ -188,7 +179,8 @@
           const drewDirectAlc = chain?.alcXz && steps.length === 2
             && drawDirectAlcContacts(svg, chain, fromSide, toSide);
           if (!drewDirectAlc) {
-            drawWeakConnection(svg, fromSide, toSide, weakFromDigit, weakToDigit, true);
+            drawWeakConnection(svg, fromSide, toSide, weakFromDigit, weakToDigit, true, false,
+              step.walked && steps[index - 1].walked);
           }
         }
         if (isModuleVisualStep(step) && step.module?.common) {
@@ -213,7 +205,8 @@
         if (!(chain?.alcXz && steps.length === 2)) {
           drawWeakConnection(svg, ringFrom, ringTo,
             chain.ringWeakFromDigit ?? chain.ringWeakDigit,
-            chain.ringWeakToDigit ?? chain.ringWeakDigit);
+            chain.ringWeakToDigit ?? chain.ringWeakDigit, false, false,
+            steps[steps.length - 1].walked && steps[0].walked);
         }
       }
       boardEl.appendChild(svg);
@@ -228,10 +221,11 @@
       svg.setAttribute('viewBox', '0 0 100 100');
       svg.setAttribute('aria-hidden', 'true');
       for (const link of usable) {
+        const toDigit = link.toDigit ?? link.digit;
         drawWeakConnection(svg,
           { cells: link.leftCells, digits: [link.digit] },
-          { cells: link.rightCells, digits: [link.digit] },
-          link.digit, link.digit, false, link.forcing === true);
+          { cells: link.rightCells, digits: [toDigit] },
+          link.digit, toDigit, false, link.forcing === true);
       }
       boardEl.appendChild(svg);
     }

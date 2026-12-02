@@ -10,6 +10,7 @@
   const LOCAL_WEAK = 0;
   const SECTOR_WEAK = 1;
   const WEAK_TYPE_NAMES = ['LOCAL', 'SECTOR'];
+  const implicationBuildCache = new WeakMap();
 
   function asNumbers(values) {
     if (!values) return [];
@@ -532,19 +533,9 @@
 
   function normaliseLink(link, family, index) {
     const id = link.id ?? index;
-    // RCC/node labels are annotations, not replacements for the ordinary
-    // strong-link type. Keep them in secondaryTypes for UI and diagnostics,
-    // but do not let them masquerade as the link's structural name.
-    const structuralSecondaryTypes = (Array.isArray(link.secondaryTypes)
-      ? link.secondaryTypes
-      : [])
-      .filter(name => !['ALS', 'ALS_RCC', 'AHS_RCC', 'ALS_NODE', 'AHS_NODE'].includes(
-        String(name || '').toUpperCase(),
-      ));
-    const linkTypeNames = [...new Set([
-      link.linkTypeName || family,
-      ...structuralSecondaryTypes,
-    ])];
+    // The primary name belongs to the gate in this inventory. Public steps
+    // carry secondary annotations separately.
+    const linkTypeNames = [link.linkTypeName || family];
     const node = {
       raw: link,
       family,
@@ -613,30 +604,13 @@
     const direction = reverse
       ? (view.forward ? 'R' : 'F')
       : view.direction;
-    const isEriVariant = view.node.family === 'SL'
-      && (view.node.linkType === core.ERI
-        || view.node.linkTypeName === 'ERI'
-        || (view.node.linkTypeNames || []).includes('ERI'));
-    const semanticSide = side => isEriVariant
-      ? `ERI|${side.digits.join('')}|${side.cells.join(',')}`
-      : sideKey(side);
-
-    if (isEriVariant) {
-      return [
-        view.node.family,
-        core.ERI,
-        'ERI',
-        [semanticSide(entry), semanticSide(exit)].sort().join('<>'),
-      ].join('>');
-    }
-
     return [
       view.node.family,
-      isEriVariant ? core.ERI : view.node.linkType,
-      isEriVariant ? 'ERI' : view.node.linkTypeName,
+      view.node.linkType,
+      view.node.linkTypeName,
       direction,
-      semanticSide(entry),
-      semanticSide(exit),
+      sideKey(entry),
+      sideKey(exit),
     ].join('>');
   }
 
@@ -1894,7 +1868,7 @@
       const left = steps[index].view;
       const right = steps[(index + 1) % steps.length].view;
       const weak = index + 1 < steps.length
-        ? (alcMixedConnection(cand, left, right) || directConnection(left, right, cand))
+        ? steps[index + 1].weakConnection
         : ringWeak;
       if (weak?.alc) {
         // The mixed edge is only the NAND connector between two XOR nodes.
@@ -1929,18 +1903,11 @@
     const sides = [];
     for (const step of steps) {
       const node = step.view.node;
-      if (node.family !== 'SL') continue;
-      const construction = node.raw?.secondaryTypes?.includes('ERI')
-        ? node.raw?.secondaryXorConstruction
-        : node.raw?.xorConstruction || node.raw?.secondaryXorConstruction;
-      const hasEriConstruction = node.linkType === core.ERI
-        || node.raw?.secondaryTypes?.includes('ERI')
-        || node.secondaryTypes?.includes('ERI');
-      if (!hasEriConstruction) continue;
+      if (node.family !== 'SL' || node.linkType !== core.ERI) continue;
+      const construction = node.raw?.xorConstruction;
       if (construction?.intersectionCell == null) continue;
-      // The ERI annotation on a Cell↔Group link identifies the grouped
-      // XOR side explicitly. That side is the transversal surface; the
-      // ordinary link boundary is not a replacement for it.
+      // A secondary ERI annotation can describe different sides from the
+      // actual Cell↔Group link. Only use the construction the ring walked.
       for (const cells of [construction.activeCells, construction.linkedCells]) {
         sides.push({
           cells: [...(cells || [])].sort((a, b) => a - b),
@@ -2078,23 +2045,6 @@
     // ALC bridge edges are NAND connectors only. The outer XOR edges below
     // provide the eliminations.
 
-    // Evaluate the newly introduced terminal against every earlier node, not
-    // only against its adjacent predecessor.  Type 1, Type 2, and OR-edge
-    // consequences can be caused by an internal pair of nodes (including the
-    // second/second-to-last pair).  Older pairs are already in
-    // `current.eliminations`; only these new terminal pairs need work here.
-    // This preserves the complete proof without repeating the whole O(n²)
-    // junction pass at every extension.
-    for (let leftIndex = 0; leftIndex < steps.length - 2; leftIndex++) {
-      const left = steps[leftIndex].view;
-      const right = terminal;
-      const terminalWeak = alcMixedConnection(cand, left, right)
-        || directConnection(left, right, cand);
-      if (terminalWeak && !terminalWeak.alc && !terminalWeak.modular) {
-        computeWeakLinkEliminations(cand, left, right, terminalWeak, out);
-      }
-    }
-
     if (allAls) {
       // Module and XY triggers belong to the newly reached ALS node, while the
       // XY test receives the path because it needs all three ALS modules.
@@ -2184,7 +2134,7 @@
         const nextIndex = (index + 1) % steps.length;
         const right = steps[nextIndex].view;
         const weak = index + 1 < steps.length
-          ? directConnection(left, right, cand)
+          ? steps[index + 1].weakConnection
           : ringWeak;
         computeLockedWeak(cand, left, right, weak, out);
         if (evenRing) computeEvenRingCellularWeak(cand, left, right, weak, out);
@@ -2251,25 +2201,8 @@
   function publicStep(step) {
     const module = orientedModule(step.view);
     const raw = step.view.node.raw;
-    const secondaryEri = step.view.node.family === 'SL'
-      && Array.isArray(raw.secondaryTypes)
-      && raw.secondaryTypes.includes('ERI')
-      && raw.secondaryXorConstruction;
     const entry = publicSide(step.view.entry);
     const exit = publicSide(step.view.exit);
-    if (secondaryEri) {
-      const construction = raw.secondaryXorConstruction;
-      const entryCells = step.view.forward
-        ? construction.activeCells
-        : construction.linkedCells;
-      const exitCells = step.view.forward
-        ? construction.linkedCells
-        : construction.activeCells;
-      if (entryCells?.length && exitCells?.length) {
-        entry.cells = [...entryCells];
-        exit.cells = [...exitCells];
-      }
-    }
     const secondaryTypes = [
       ...(Array.isArray(raw.secondaryTypes) ? raw.secondaryTypes : []),
       ...(isGroupedAhsNodeStep({
@@ -2295,6 +2228,7 @@
           .filter(id => id != null),
       } : {}),
       direction: step.view.direction,
+      walked: true,
       entrySide: step.view.entry.name,
       exitSide: step.view.exit.name,
       entry,
@@ -2459,11 +2393,8 @@
       && sharedOriginKind(steps) !== 'B') {
       return 'Skyscraper';
     }
-    const hasEri = steps.some(step => {
-      const names = [step.linkTypeName, ...(step.linkTypeNames || [])]
-        .map(name => String(name || '').toUpperCase());
-      return step.linkType === core.ERI || names.includes('ERI');
-    });
+    const hasEri = steps.some(step => strongLinkTypeNumber(step) === core.ERI
+      || step.secondaryTypes?.includes('ERI'));
     if (hasEri) return 'Empty Rectangle';
     if (steps.every((step) => step.linkType === 0 || step.linkType === 1)
       && hasRow && hasCol) return '2-String Kite';
@@ -2493,10 +2424,8 @@
 
   function strongLinkTypeNumber(step) {
     if (Number.isInteger(step.linkType)) return step.linkType;
-    const names = [step.linkTypeName, ...(step.linkTypeNames || [])]
-      .map(name => String(name || '').toUpperCase());
-    return ['BILOCAL', 'CELL_TO_GROUP', 'GROUP_TO_GROUP', 'ERI'].findIndex(name =>
-      names.includes(name));
+    return ['BILOCAL', 'CELL_TO_GROUP', 'GROUP_TO_GROUP', 'ERI']
+      .indexOf(String(step.linkTypeName || '').toUpperCase());
   }
 
   function classifyAllEriChain(steps) {
@@ -2560,9 +2489,7 @@
   }
 
   function isAlsRccStep(step) {
-    const names = [step.linkTypeName, ...(step.linkTypeNames || [])]
-      .map(name => String(name || '').toUpperCase());
-    return names.includes('ALS_RCC');
+    return step.family === 'ALS' && step.linkTypeName === 'ALS_RCC';
   }
 
   function isAhsRccStep(step) {
@@ -2586,14 +2513,10 @@
   }
 
   function isOrdinaryStrongLinkStep(step) {
-    const names = [step.linkTypeName, ...(step.linkTypeNames || [])]
-      .map(name => String(name || '').toUpperCase());
     return step.family === 'SL'
       && step.linkType >= 0
       && step.linkType <= 3
-      && !isBivalveStep(step)
-      && !names.includes('ALS')
-      && !names.includes('ALS_RCC');
+      && !isBivalveStep(step);
   }
 
   function transportAlsNodeCount(steps) {
@@ -2960,7 +2883,9 @@
     const firstEntry = side(steps[0], 'entry');
     const lastExit = side(steps[steps.length - 1], 'exit');
     if (!firstEntry?.cells?.length || !lastExit?.cells?.length) return steps;
-    if (cellsKey(firstEntry.cells) !== cellsKey(lastExit.cells)) return steps;
+    const first = steps[0].view;
+    const last = steps[steps.length - 1].view;
+    if (first?.node.graphId !== last?.node.graphId || sideKey(firstEntry) !== sideKey(lastExit)) return steps;
     return steps.slice(0, -1);
   }
 
@@ -3289,9 +3214,7 @@
     if (!nodes.every(node => node.family === 'SL')) return null;
     if (chainDigits(steps).length !== 1) return null;
 
-    const isEriStep = node => node.linkType === core.ERI
-      || node.linkTypeName === 'ERI'
-      || (node.linkTypeNames || []).includes('ERI');
+    const isEriStep = node => strongLinkTypeNumber(node) === core.ERI;
     const eriCount = nodes.filter(isEriStep).length;
     if (eriCount !== 1) return null;
 
@@ -3507,8 +3430,25 @@
   function findAicChains(cand, options = {}) {
     const opts = normaliseOptions({ ...options, candidateGrid: cand });
     opts.onProgress?.({ stage: 'inventory' });
-    const inventory = buildLinkInventory(cand, opts);
-    const graph = buildChainGraph(inventory.links, opts.onProgress);
+    const cacheKey = JSON.stringify({
+      includeAls: opts.includeAls,
+      includeAhs: opts.includeAhs,
+      strongLinkTypes: opts.strongLinkTypes,
+      maxAlsLinks: opts.maxAlsLinks,
+      maxAhsLinks: opts.maxAhsLinks,
+    });
+    let cached = implicationBuildCache.get(cand);
+    if (!cached) {
+      cached = new Map();
+      implicationBuildCache.set(cand, cached);
+    }
+    let built = cached.get(cacheKey);
+    if (!built) {
+      const inventory = buildLinkInventory(cand, opts);
+      built = { inventory, graph: buildChainGraph(inventory.links, opts.onProgress) };
+      cached.set(cacheKey, built);
+    }
+    const { inventory, graph } = built;
     const chainsByKey = new Map();
     const alsBranches = new Map();
     const stats = {
@@ -3704,6 +3644,7 @@
             ...current.steps,
             {
               view: edge.target,
+              weakConnection: edge,
               weakIn: edge.weakType,
               weakDigit: edge.digit,
               weakFromDigit: edge.fromDigit ?? edge.digit,
@@ -3719,10 +3660,14 @@
           if (opts.collectAlsBranches && alsBranches.size < opts.maxAlsBranches) {
             const key = canonicalPathKey(nextSteps, false);
             if (!alsBranches.has(key)) {
+              // Keep structural calculations on the internal walker steps.
+              // `publicStep()` deliberately removes `.view`, so passing the
+              // public copy to `logicalDepth()` makes ALS-Hydra fail with
+              // "view is undefined" while collecting continuations.
               const steps = nextSteps.map(publicStep);
               alsBranches.set(key, {
                 length: nextDepth,
-                structureName: classifyChain(steps, false, null, logicalDepth(steps)),
+                structureName: classifyChain(steps, false, null, nextDepth),
                 isRing: false,
                 steps,
                 eliminations: openElims,
@@ -3851,6 +3796,248 @@
       ...(opts.collectAlsBranches ? { alsBranches: [...alsBranches.values()] } : {}),
       stats,
       linkSets: inventory.source,
+    };
+  }
+
+  // Targeted implication walks used by uniqueness arguments.  The ordinary
+  // AIC search only keeps paths that already produce a normal AIC elimination.
+  // A guardian walk is different: its first node is an assumed ON candidate,
+  // and the useful result is often the later XOR contradiction at the other
+  // guardian.  Keep the same link inventory and connection rules, but allow
+  // the walk to terminate at a requested guardian without requiring a generic
+  // AIC result in the middle.
+  function findImplicationPaths(cand, options = {}) {
+    const opts = normaliseOptions({
+      ...options,
+      candidateGrid: cand,
+      includeStrong: true,
+      includeAls: options.includeAls ?? true,
+    });
+    const inventory = buildLinkInventory(cand, opts);
+    const graph = buildChainGraph(inventory.links, opts.onProgress);
+    const atomKey = item => `${Number(item.cell)}:${Number(item.digit)}`;
+    const decodeAtom = key => {
+      const [cell, digit] = String(key).split(':').map(Number);
+      return { cell, digit };
+    };
+    const starts = (options.startAtoms || [])
+      .map(item => ({ cell: Number(item.cell), digit: Number(item.digit) }))
+      .filter(item => Number.isInteger(item.cell) && Number.isInteger(item.digit));
+    const targets = (options.targetAtoms || [])
+      .map(item => ({ cell: Number(item.cell), digit: Number(item.digit) }))
+      .filter(item => Number.isInteger(item.cell) && Number.isInteger(item.digit));
+    const targetKeys = new Set(targets.map(atomKey));
+    const maxStates = Number.isInteger(options.maxStates) ? Math.max(100, options.maxStates) : 6000;
+    const maxDepth = Number.isInteger(options.maxDepth) ? Math.max(1, options.maxDepth) : 10;
+    const paths = [];
+    const stats = { statesVisited: 0, transitionsChecked: 0, transitionsAccepted: 0 };
+
+    const sideContains = (side, item) => {
+      if (!side || !side.digits.includes(item.digit)) return false;
+      if (side.conveyance === 'CELLS') return side.cells.includes(item.cell);
+      return (side.potentialElimByDigit[item.digit] || []).includes(item.cell);
+    };
+    const initialWeak = (item, side) => {
+      if (sideContains(side, item)) return true;
+      // Same-cell digit conflicts are the other ordinary weak-link form.
+      return side.cells.includes(item.cell)
+        && side.digits.some(digit => digit !== item.digit && (cand[item.cell] || []).includes(digit));
+    };
+    const terminalWeak = (side, item) => sideContains(side, item);
+
+    const pushPath = (source, state, terminal) => {
+      const atoms = [{ ...source, on: true }];
+      const representative = side => {
+        const digit = side.digits[0];
+        const cell = side.cells.find(value => (cand[value] || []).includes(digit));
+        return Number.isInteger(cell) && Number.isInteger(digit)
+          ? { cell, digit }
+          : null;
+      };
+      for (const step of state.steps) {
+        const entry = representative(step.view.entry);
+        const exit = representative(step.view.exit);
+        if (entry) atoms.push({ ...entry, on: false });
+        if (exit) atoms.push({ ...exit, on: true });
+      }
+      atoms.push({ ...terminal, on: false });
+      const compact = [];
+      for (const item of atoms) {
+        const previous = compact[compact.length - 1];
+        if (previous && previous.cell === item.cell && previous.digit === item.digit
+          && previous.on === item.on) continue;
+        compact.push(item);
+      }
+      paths.push({ source, target: terminal, steps: state.steps.map(publicStep), atoms: compact });
+    };
+
+    for (const source of starts) {
+      if (paths.length >= (options.maxPaths || 20)) break;
+      const queue = [];
+      for (const view of graph.views) {
+        if (!initialWeak(source, view.entry)) continue;
+        queue.push({ view, steps: [{ view, weakIn: null, weakDigit: null }], visited: new Set([view.node.graphId]) });
+      }
+      while (queue.length && stats.statesVisited < maxStates && paths.length < (options.maxPaths || 20)) {
+        const state = queue.shift();
+        stats.statesVisited += 1;
+        if (state.steps.length > maxDepth) continue;
+        for (const target of targets) {
+          if (terminalWeak(state.view.exit, target)) {
+            pushPath(source, state, target);
+            break;
+          }
+        }
+        if (paths.length && options.firstPathOnly) break;
+        if (state.steps.length >= maxDepth) continue;
+        for (const edge of expandFrom(state.view, graph, stats, opts)) {
+          if (state.visited.has(edge.target.node.graphId)) continue;
+          stats.transitionsAccepted += 1;
+          const nextSteps = [...state.steps, {
+            view: edge.target,
+            weakIn: edge.weakType,
+            weakDigit: edge.digit,
+            weakFromDigit: edge.fromDigit ?? edge.digit,
+            weakToDigit: edge.toDigit ?? edge.digit,
+            weakSectors: [...(edge.sectors || [])],
+          }];
+          const visited = new Set(state.visited);
+          visited.add(edge.target.node.graphId);
+          queue.push({ view: edge.target, steps: nextSteps, visited });
+        }
+      }
+    }
+    return { paths, stats, linkSets: inventory.source };
+  }
+
+  // An ON group means at least one of its positions is true. A weak
+  // inference can switch off another group only if every pair conflicts.
+  function createGuardianLinkWalker(cand, options = {}) {
+    const gates = new Map();
+    const groups = new Map();
+    const side = (cells, digit) => {
+      const positions = asNumbers(cells).filter(cell => cand[cell]?.includes(digit));
+      if (!positions.length) return null;
+      const key = digit + ':' + positions.join(',');
+      if (!groups.has(key)) groups.set(key, { key, cell: positions[0], cells: positions, digit });
+      return groups.get(key);
+    };
+    const addGate = (off, on, linkType, als) => {
+      if (!off || !on || off === on) return;
+      const key = off.cell * 10 + off.digit;
+      if (!gates.has(key)) gates.set(key, new Map());
+      const moduleKey = als ? als.cells.join(',') + ':' + als.digits.join(',') : '';
+      gates.get(key).set(off.key + '>' + on.key + '|' + moduleKey, { off, on, linkType, als });
+    };
+    const strongLinkTypes = options.strongLinkTypes ?? [0, 1, 2, 3, 4];
+    const links = core.buildStrongLinks(cand, { strongLinkTypes });
+    for (const link of flattenLinkSet(links, core.flattenStrongLinks)) {
+      if (!strongLinkTypes.includes(link.linkType)
+        || link.startingDigits?.length !== 1 || link.linkDigits?.length !== 1) continue;
+      const left = side(link.activeCells, link.startingDigits[0]);
+      const right = side(link.linkedCells, link.linkDigits[0]);
+      addGate(left, right, link.linkType);
+      addGate(right, left, link.linkType);
+    }
+    if (options.includeAls !== false && core.alsConstructor) {
+      for (const als of core.alsConstructor(cand, { maxSizeDOF: 8, maxSizeFox: 8 })) {
+        if (als.alsDOF !== 1 || als.alsAllCells.length < 2
+          || als.alsDigits.length !== als.alsAllCells.length + 1
+          || als.alsAllCells.some(cell => cand[cell].length < 2)) continue;
+        const endpoints = als.alsDigits.map(digit => side(als.alsAllCells, digit));
+        for (const off of endpoints) for (const on of endpoints) {
+          // With one digit absent, the other digits all occupy the ALS.
+          addGate(off, on, core.ALS_RCC ?? 5, { cells: als.alsAllCells, digits: als.alsDigits });
+        }
+      }
+    }
+    const peers = cand.map((_, cell) => new Set(core.peersOf(cell)));
+    const conflicts = (left, right) => left.cells.every(a => right.cells.every(b =>
+      a === b ? left.digit !== right.digit : left.digit === right.digit && peers[a].has(b)));
+    const continuation = new Map();
+    const nextGates = on => {
+      if (continuation.has(on.key)) return continuation.get(on.key);
+      const next = [];
+      const possible = [
+        ...[...peers[on.cell]].map(cell => cell * 10 + on.digit),
+        ...cand[on.cell].filter(digit => digit !== on.digit).map(digit => on.cell * 10 + digit),
+      ];
+      for (const key of possible) for (const gate of gates.get(key)?.values() || []) {
+        if (conflicts(on, gate.off)) next.push(gate);
+      }
+      next.sort((a, b) => a.off.cells.length - b.off.cells.length);
+      continuation.set(on.key, next);
+      return next;
+    };
+    return (source, targets, maxDepth, { targetOn = false, scope = null } = {}) => {
+      const root = side([source.cell], source.digit);
+      if (!root) return [];
+      const endpoints = targets.map(({ cell, cells, digit }) => ({
+        target: side(cells || [cell], digit), endings: [],
+      }));
+      const outside = cells => scope && cells.some(cell => !scope.has(cell));
+      const start = { on: root, depth: 0, leftScope: !!outside(root.cells), incoming: [] };
+      const visitKey = (on, leftScope) => on.key + (leftScope ? '|outside' : '');
+      const visited = new Map([[visitKey(root, start.leftScope), start]]);
+      let layer = [start];
+      for (let depth = 1; depth <= maxDepth && layer.length; depth += 1) {
+        const next = [];
+        for (const from of layer) for (const gate of nextGates(from.on)) {
+          // A ring implication must keep its own assumption alive.
+          if (targetOn && (gate.on === root || conflicts(gate.on, root)
+            || (gate.off.digit === root.digit && gate.off.cells.includes(root.cell)))) continue;
+          const leftScope = from.leftScope || !!outside(gate.off.cells)
+            || !!outside(gate.on.cells) || !!outside(gate.als?.cells || []);
+          const key = visitKey(gate.on, leftScope);
+          let state = visited.get(key);
+          if (!state) {
+            state = { on: gate.on, depth, leftScope, incoming: [] };
+            visited.set(key, state);
+            next.push(state);
+          }
+          if (state.depth === depth) state.incoming.push({ from, gate });
+        }
+        for (const endpoint of endpoints) {
+          if (endpoint.target && !endpoint.endings.length) {
+            endpoint.endings = next.filter(({ on, leftScope }) => (!scope || leftScope)
+              && (targetOn
+                ? on.digit === endpoint.target.digit && isSubsetOf(on.cells, endpoint.target.cells)
+                : conflicts(on, endpoint.target)));
+          }
+        }
+        if (endpoints.every(endpoint => endpoint.endings.length)) break;
+        layer = next;
+      }
+      function* pathsTo(state) {
+        if (state === start) {
+          yield [{ ...root, on: true }];
+          return;
+        }
+        for (const { from, gate } of state.incoming) {
+          for (const prefix of pathsTo(from)) yield [
+            ...prefix, { ...gate.off, on: false },
+            { ...gate.on, on: true, linkType: gate.linkType, als: gate.als },
+          ];
+        }
+      }
+      const maxPathsPerGuardian = 8;
+      return endpoints.map(({ target, endings }) => {
+        const paths = [];
+        const routes = endings.map(pathsTo);
+        // Take one route from each ending before taking further routes
+        // through the same ending.
+        while (routes.length && paths.length < maxPathsPerGuardian) {
+          for (let index = 0; index < routes.length && paths.length < maxPathsPerGuardian;) {
+            const route = routes[index].next();
+            if (route.done) routes.splice(index, 1);
+            else {
+              paths.push(targetOn ? route.value : [...route.value, { ...target, on: false }]);
+              index += 1;
+            }
+          }
+        }
+        return paths;
+      });
     };
   }
 
@@ -3983,7 +4170,7 @@
         || (!exitExact && sideSees(current.entry, next.entry));
       const exitAligned = exitExact
         || (!entryExact && sideSees(current.exit, next.entry));
-      if (entryAligned && !exitAligned) {
+      if (!current.walked && entryAligned && !exitAligned) {
         display[index] = reverse(current);
         continue;
       }
@@ -3996,7 +4183,7 @@
         || (!nextExitExact && sideSees(current.exit, next.entry));
       const nextExitAligned = nextExitExact
         || (!nextEntryExact && sideSees(current.exit, next.exit));
-      if (!entryAligned && !exitAligned && nextExitAligned && !nextEntryAligned) {
+      if (!next.walked && !entryAligned && !exitAligned && nextExitAligned && !nextEntryAligned) {
         display[index + 1] = reverse(next);
       }
     }
@@ -4318,6 +4505,7 @@
       const firstEntry = chain.steps[0]?.entry;
       const lastStep = chain.steps[chain.steps.length - 1];
       const hasExplicitClosure = chain.isRing
+        && !lastStep?.walked
         && firstEntry
         && lastStep?.exit
         && sameEurekaLocation(firstEntry, lastStep.exit);
@@ -4502,6 +4690,8 @@
   core.verifyMixedChainByPlacement = verifyMixedChainByPlacement;
   core.findAicChains = findAicChains;
   core.findChains = findAicChains;
+  core.findImplicationPaths = findImplicationPaths;
+  core.createGuardianLinkWalker = createGuardianLinkWalker;
   core.formatChainVerbose = formatChainVerbose;
   core.formatChainEureka = formatChainEureka;
   core.formatChain = formatChainEureka;

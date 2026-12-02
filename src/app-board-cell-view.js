@@ -22,6 +22,25 @@
         if (highlights.chromaticCoreCells.has(cell)) el.classList.add('chromatic-core-cell');
         if (highlights.chromaticGuardians.has(cell)) el.classList.add('chromatic-guardian-cell');
       }
+      if (highlights.symmetryPreview?.cells.has(cell)) el.classList.add('symmetry-proof-cell');
+      if (highlights.variantXorLeftCells?.has(cell)) el.classList.add('variant-blr-left-cell');
+      if (highlights.variantXorRightCells?.has(cell)) el.classList.add('variant-blr-right-cell');
+      if (highlights.exocetPreview?.base.has(cell)) el.classList.add('exocet-base-cell');
+      const exocetBaseShade = highlights.exocetPreview?.alsBaseShade?.get(cell);
+      if (exocetBaseShade) el.classList.add('exocet-base-' + exocetBaseShade + '-cell');
+      if (highlights.exocetPreview?.targets.has(cell)) el.classList.add('exocet-target-cell');
+      if (highlights.exocetPreview?.groupedTargets?.has(cell)) el.classList.add('exocet-grouped-target-cell');
+      if (highlights.exocetPreview?.linkedAls?.has(cell)) el.classList.add('exocet-base-cell');
+      if (highlights.exocetPreview?.linkedAhs?.has(cell)) el.classList.add('ahs-record-cell');
+      if (highlights.exocetPreview?.cross.has(cell)) el.classList.add('exocet-cross-cell');
+      if (highlights.exocetPreview?.condition4?.has(cell)) el.classList.add('exocet-condition4-cell');
+      if (highlights.exocetPreview?.placements?.has(cell)) el.classList.add('exocet-placement-cell');
+      if (highlights.exocetPreview?.uniqueness?.has(cell)) el.classList.add('exocet-uniqueness-cell');
+      if (highlights.exocetPreview?.xRegion?.has(cell)) el.classList.add('exocet-x-region-cell');
+      if (highlights.exocetPreview?.xGivens?.has(cell)) el.classList.add('exocet-x-given-cell');
+      const symmetryOrder = highlights.symmetryPreview?.order.get(cell);
+      if (symmetryOrder) el.setAttribute('data-symmetry-order', String(symmetryOrder));
+      else el.removeAttribute('data-symmetry-order');
       if (highlights.isFish && highlights.fishCells.has(cell)) el.classList.add('fish-intersection');
       if (highlights.isMsls && highlights.mslsBaseCells.has(cell)) el.classList.add('msls-base');
       if (highlights.isMsls && highlights.mslsCoverCells.has(cell)) el.classList.add('msls-cover');

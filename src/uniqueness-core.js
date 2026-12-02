@@ -329,6 +329,664 @@
     };
   }
 
+  // Avoidable UR Type 1.  Current solved values are not treated as original
+  // givens: they are the partial state that may be exchanged by the two
+  // deadly completions.  Only the original givens are immutable.
+  function findAvoidableUniquenessType1(candidateGrid, grid = [], givens = [], options = {}) {
+    const candidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const add = (cells, floor, ceiling, digits, exception, proof) => {
+      if (cells.some(cell => original.has(cell))) return;
+      if (!Number.isInteger(exception) || !candidates[exception].includes(digits[0])) return;
+      const key = JSON.stringify([cells.sort((a, b) => a - b), digits, exception]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      results.push({
+        tech: 'uniqueness-avoidable-type-1',
+        classification: 'Avoidable Unique Rectangle Type 1.1',
+        type: 'avoidable-1', cells: cells.slice(), floor, ceiling, digits,
+        exception, proof,
+        eliminations: [{ cell: exception, digit: digits[0] }],
+        support: cells.map(cell => ({ cell, digit: grid[cell] || digits[0] })),
+      });
+    };
+    const validRectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2
+        ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = validRectangle(r1, r2, c1, c2);
+        if (!cells) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]],
+          [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]],
+          [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || !roof.some(cell => grid[cell])) continue;
+          if (floor.some(cell => original.has(cell)) || roof.some(cell => original.has(cell))) continue;
+          const [aCell, bCell] = floor, [cCell, dCell] = roof;
+          const a = grid[aCell], b = grid[bCell];
+          if (!a || !b || a === b) continue;
+          const checks = [[cCell, dCell, a, b], [dCell, cCell, a, b]];
+          for (const [solvedCell, exception, extra, solvedDigit] of checks) {
+            if (grid[solvedCell] !== solvedDigit || grid[exception]) continue;
+            const values = candidates[exception];
+            if (!values.includes(extra) || values.includes(solvedDigit)
+              || !values.some(digit => digit !== a && digit !== b)) continue;
+            add(cells, floor, roof, [extra, solvedDigit], exception, {
+              solvedCell, solvedDigit, alternate: extra,
+              statement: 'the alternate value would complete the two interchangeable completions',
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 1.1', results };
+  }
+
+  function findAvoidableUniquenessType2And5(candidateGrid, grid = [], givens = [], options = {}) {
+    const candidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const peerSets = Array.from({ length: 81 }, (_, cell) => new Set(core.peersOf(cell)));
+    const results = [], seen = new Set();
+    const validRectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      const boxes = new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3)));
+      return boxes.size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = validRectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]],
+          [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]],
+          [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const a = grid[floor[0]], b = grid[floor[1]];
+          if (!a || !b || a === b) continue;
+          for (const [cCell, dCell] of [[roof[0], roof[1]], [roof[1], roof[0]]]) {
+            const cValues = candidates[cCell], dValues = candidates[dCell];
+            const shared = [...new Set(cValues.filter(digit => dValues.includes(digit)))].filter(digit => digit !== a && digit !== b);
+            if (cValues.length !== 2 || dValues.length !== 2 || shared.length !== 1) continue;
+            const extra = shared[0];
+            if (!cValues.includes(b) || !cValues.includes(extra) || !dValues.includes(a) || !dValues.includes(extra)) continue;
+            const eliminations = [...peerSets[cCell]].filter(cell => peerSets[dCell].has(cell)
+              && !cells.includes(cell) && candidates[cell].includes(extra)).map(cell => ({ cell, digit: extra }));
+            if (!eliminations.length) continue;
+            const type = peerSets[cCell].has(dCell) ? 2 : 5;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), floor, cCell, dCell, extra, eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({
+              tech: 'uniqueness-avoidable-type-' + type,
+              classification: 'Avoidable Unique Rectangle Type ' + type + '.1',
+              type: 'avoidable-' + type, cells: cells.slice(), floor, ceiling: roof,
+              digits: [a, b], extraDigit: extra, zCells: [cCell, dCell],
+              proof: { statement: 'the shared ceiling digit must occur in the partial construct',
+                sharedDigit: extra, ceiling: [cCell, dCell] },
+              eliminations, support: [cCell, dCell].flatMap(cell => candidates[cell].map(digit => ({ cell, digit }))),
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 2 | 5', results };
+  }
+
+  function findAvoidableUniquenessType3(candidateGrid, grid = [], givens = [], options = {}) {
+    const candidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const combinations = (items, count, start = 0, chosen = [], output = []) => {
+      if (chosen.length === count) { output.push(chosen.slice()); return output; }
+      for (let index = start; index <= items.length - (count - chosen.length); index += 1)
+        combinations(items, count, index + 1, [...chosen, items[index]], output);
+      return output;
+    };
+    const validRectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = validRectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]],
+          [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]],
+          [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const a = grid[floor[0]], b = grid[floor[1]];
+          if (!a || !b || a === b) continue;
+          for (const [cCell, dCell] of [[roof[0], roof[1]], [roof[1], roof[0]]]) {
+            const cValues = candidates[cCell], dValues = candidates[dCell];
+            if (!cValues.includes(b) || !dValues.includes(a) || cValues.includes(a) || dValues.includes(b)) continue;
+            const x = cValues.filter(digit => digit !== b), y = dValues.filter(digit => digit !== a);
+            const extras = [...new Set([...x, ...y])].sort((left, right) => left - right);
+            if (extras.length < 2 || !x.length || !y.length) continue;
+            for (const unit of core.UNITS.filter(house => house.includes(cCell) && house.includes(dCell))) {
+              const eligible = unit.filter(cell => !cells.includes(cell) && candidates[cell].length
+                && candidates[cell].every(digit => extras.includes(digit)));
+              const subsetSize = extras.length - 1;
+              if (eligible.length < subsetSize) continue;
+              for (const subset of combinations(eligible, subsetSize)) {
+                const chosen = new Set(subset);
+                const eliminations = unit.filter(cell => !cells.includes(cell) && !chosen.has(cell))
+                  .flatMap(cell => candidates[cell].filter(digit => extras.includes(digit)).map(digit => ({ cell, digit })));
+                if (!eliminations.length) continue;
+                const key = JSON.stringify([cells.slice().sort((u, v) => u - v), cCell, dCell, unit, extras, eliminations]);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                results.push({
+                  tech: 'uniqueness-avoidable-type-3', classification: 'Avoidable Unique Rectangle Type 3.1', type: 'avoidable-3',
+                  cells: cells.slice(), floor, ceiling: roof, digits: [a, b], plusCells: [cCell, dCell], plusDigits: extras,
+                  subsetCells: subset, subsetHouse: unit,
+                  proof: { statement: 'the ceiling extras form a pseudo-cell and a naked subset', cCell, dCell },
+                  eliminations, support: [cCell, dCell, ...subset].flatMap(cell => candidates[cell].map(digit => ({ cell, digit }))),
+                });
+              }
+            }
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 3', results };
+  }
+
+  function findAvoidableUniquenessType3Als(candidateGrid, grid = [], givens = [], options = {}) {
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const results = [], seen = new Set();
+    const matches = (left, right) => left.length === right.length && left.every(cell => right.includes(cell));
+    const addForRectangle = (cells, floor, roof, a, b) => {
+      if (cells.some(cell => original.has(cell))) return;
+      const virtual = baseCandidates.map(values => values.slice());
+      virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+      const alsList = core.alsConstructor(virtual, { maxSizeDOF: 8, maxSizeFox: 8, searchLimit: true });
+      const suffix = options.variant === 'xz' ? 'Xz' : options.variant === 'xy' ? 'Xy' : options.variant === 'chain' ? 'AlsChain' : '';
+      const finder = suffix ? core['findUniquenessType3' + suffix] : core.findUniquenessType3;
+      const report = finder(virtual, { alsList, maxResults: options.maxResults || 400 });
+      for (const record of report.results || []) {
+        if (!matches(record.cells || [], cells)) continue;
+        const key = JSON.stringify([record.cells.slice().sort((x, y) => x - y), record.alsCells, record.rccDigits, record.eliminations]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push({ ...record,
+          tech: 'uniqueness-avoidable-type-3-' + (options.variant || 'als'),
+          classification: 'Avoidable Unique Rectangle Type 3.1' + (options.variant ? ' ALS-' + options.variant.toUpperCase() : ' - ALS'),
+          type: 'avoidable-3-' + (options.variant || 'als'), avoidable: true,
+          floor, ceiling: roof, originalCells: cells.slice(),
+          proof: { statement: 'the partial construct is completed with the two interchangeable floor states', floor, roof },
+        });
+      }
+    };
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      const boxes = new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3)));
+      return boxes.size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const a = grid[floor[0]], b = grid[floor[1]];
+          if (a && b && a !== b) addForRectangle(cells, floor, roof, a, b);
+        }
+      }
+    return { mode: 'Avoidable UR Type 3 ' + (options.variant ? options.variant.toUpperCase() : 'ALS'), results };
+  }
+
+  function findAvoidableUniquenessType4(candidateGrid, grid = [], givens = [], options = {}) {
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const a = grid[floor[0]], b = grid[floor[1]];
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+          const report = core.findUniquenessType4(virtual, { maxResults: 400 });
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.lockedDigit, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record, tech: 'uniqueness-avoidable-type-4', classification: 'Avoidable Unique Rectangle Type 4.1',
+              type: 'avoidable-4', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
+              proof: { statement: 'the partial construct preserves the sector lock', floor, roof } });
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 4', results };
+  }
+
+  function findAvoidableUniquenessType6(candidateGrid, grid = [], givens = [], options = {}) {
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) => [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const a = grid[floor[0]], b = grid[floor[1]];
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+          const report = core.findUniquenessType6(virtual, { maxResults: 400 });
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.lockedDigit, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record, tech: 'uniqueness-avoidable-type-6', classification: 'Avoidable Unique Rectangle Type 6.1',
+              type: 'avoidable-6', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
+              proof: { statement: 'the partial construct preserves the restricted-fish condition', floor, roof } });
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 6', results };
+  }
+
+  function findAvoidableUniquenessType7(candidateGrid, grid = [], givens = [], options = {}) {
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) => [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const a = grid[floor[0]], b = grid[floor[1]];
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+          const report = core.findUniquenessType7(virtual, { maxResults: 400 });
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.internalLinks, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record, tech: 'uniqueness-avoidable-type-7', classification: 'Avoidable Unique Rectangle Type 7.1',
+              type: 'avoidable-7', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
+              proof: { statement: 'the partial construct preserves the internal strong-link proof', floor, roof } });
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 7', results };
+  }
+
+  function findAvoidableUniquenessType8(candidateGrid, grid = [], givens = [], options = {}) {
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) => [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, roof] of orientations) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const a = grid[floor[0]], b = grid[floor[1]];
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+          const report = core.findUniquenessType8(virtual, { maxResults: 400 });
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.guardDigits, record.guardianCells, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record, tech: 'uniqueness-avoidable-type-8', classification: 'Avoidable Unique Rectangle Type 8.1',
+              type: 'avoidable-8', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
+              proof: { statement: 'the partial construct preserves the external guardian proof', floor, roof } });
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 8', results };
+  }
+
+  // Avoidable eUR Type 1: temporarily restore one solved, non-given cell as
+  // a bivalve and reuse the verified extended Type 1 formation search.  The
+  // restored value is only a partial-state assumption; original givens are
+  // never admitted into the construct.
+  function findAvoidableExtendedUniquenessType1(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const report = findExtendedUniquenessType1(virtual, options);
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.digits, record.exception, cell]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record,
+            tech: 'uniqueness-avoidable-extended-type-1',
+            classification: 'Avoidable Extended Unique Rectangle Type 1.1',
+            type: 'avoidable-extended-1', avoidable: true,
+            floor: [cell], originalCells: record.cells.slice(),
+            proof: { statement: 'the solved non-given cell may be restored as a bivalve without changing the original givens',
+              restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] },
+          });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 1.1', results };
+  }
+
+  function findAvoidableUniquenessType9(candidateGrid, grid = [], givens = [], options = {}) {
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const results = [], seen = new Set();
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+        if (new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size !== 2
+          || cells.some(cell => original.has(cell))) continue;
+        for (const [floor, roof] of [[[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]]]) {
+          if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
+          const [a, b] = floor.map(cell => grid[cell]);
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+          const report = core.findUniquenessType9(virtual, { ...options, maxResults: 400 });
+          for (const record of report.results || []) {
+            if (record.cells?.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.digits, record.eliminations]);
+            if (seen.has(key) || !record.eliminations?.length) continue;
+            seen.add(key);
+            results.push({ ...record, tech: 'uniqueness-avoidable-type-9', classification: 'Avoidable Unique Rectangle Type 9.1',
+              type: 'avoidable-9', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
+              proof: { statement: 'the partial construct preserves the open-chain or guardian-ring proof', floor, roof } });
+          }
+        }
+      }
+    return { mode: 'Avoidable UR Type 9', results };
+  }
+
+  function findAvoidableExtendedUniquenessType2And5(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const report = findExtendedUniquenessType2And5(virtual, options);
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.type, record.digits, record.extraDigit, record.eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record,
+            tech: 'uniqueness-avoidable-extended-type-' + record.type,
+            classification: 'Avoidable Extended Unique Rectangle Type ' + record.type + '.1',
+            type: 'avoidable-extended-' + record.type, avoidable: true,
+            floor: [cell], originalCells: record.cells.slice(),
+            proof: { statement: 'the partial construct preserves the extended shared-escape proof',
+              restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] },
+          });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 2 | 5', results };
+  }
+
+  function findAvoidableExtendedUniquenessType3Als(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const variant = options.variant || 'als';
+    const suffix = variant === 'xz' ? 'Xz' : variant === 'xy' ? 'Xy' : variant === 'chain' ? 'AlsChain' : '';
+    const finderName = suffix ? 'findUniquenessType3' + suffix : 'findUniquenessType3';
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const alsList = core.alsConstructor(virtual, { maxSizeDOF: 8, maxSizeFox: 8, searchLimit: true });
+        const report = core[finderName](virtual, { ...options, alsList, extended: true, maxResults: options.maxResults || 300 });
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.alsCells, record.rccDigits, record.eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record,
+            tech: 'uniqueness-avoidable-extended-type-3-' + variant,
+            classification: 'Avoidable Extended Unique Rectangle Type 3.1' + (variant === 'als' ? ' - ALS' : ' ALS-' + variant.toUpperCase()),
+            type: 'avoidable-extended-3-' + variant, avoidable: true,
+            floor: [cell], originalCells: record.cells.slice(),
+            proof: { statement: 'the partial extended construct preserves the ALS proof',
+              restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] },
+          });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 3 ' + (variant === 'als' ? 'ALS' : 'ALS-' + variant.toUpperCase()), results };
+  }
+
+  function findAvoidableExtendedUniquenessType4(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const report = findExtendedUniquenessType4(virtual, options);
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.lockedDigit, record.eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record,
+            tech: 'uniqueness-avoidable-extended-type-4',
+            classification: 'Avoidable Extended Unique Rectangle Type 4.1',
+            type: 'avoidable-extended-4', avoidable: true,
+            floor: [cell], originalCells: record.cells.slice(),
+            proof: { statement: 'the partial extended construct preserves the sector-lock proof',
+              restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] },
+          });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 4', results };
+  }
+
+  function findAvoidableExtendedUniquenessType6(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const report = findExtendedUniquenessType6(virtual, options);
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.lockedDigit, record.eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record,
+            tech: 'uniqueness-avoidable-extended-type-6',
+            classification: 'Avoidable Extended Unique Rectangle Type 6.1',
+            type: 'avoidable-extended-6', avoidable: true,
+            floor: [cell], originalCells: record.cells.slice(),
+            proof: { statement: 'the partial extended construct preserves the restricted-fish proof',
+              restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] },
+          });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 6', results };
+  }
+
+  function findAvoidableExtendedUniquenessType7(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const report = findExtendedUniquenessType7(virtual, options);
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record, tech: 'uniqueness-avoidable-extended-type-7', classification: 'Avoidable Extended Unique Rectangle Type 7.1', type: 'avoidable-extended-7', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the internal strong-link proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 7', results };
+  }
+
+  function findAvoidableExtendedUniquenessType8(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const report = findExtendedUniquenessType8(virtual, options);
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record, tech: 'uniqueness-avoidable-extended-type-8', classification: 'Avoidable Extended Unique Rectangle Type 8.1', type: 'avoidable-extended-8', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the external-guardian proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 8', results };
+  }
+
+  function findAvoidableExtendedUniquenessType9(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    for (let cell = 0; cell < 81; cell += 1) {
+      const value = grid[cell];
+      if (!value || original.has(cell)) continue;
+      for (let partner = 1; partner <= 9; partner += 1) {
+        if (partner === value) continue;
+        const virtual = baseCandidates.map(values => values.slice());
+        virtual[cell] = [Math.min(value, partner), Math.max(value, partner)];
+        const report = findUniquenessType9(virtual, { ...options, extended: true });
+        for (const record of report.results || []) {
+          if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
+          if (!record.eliminations?.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({ ...record, tech: 'uniqueness-avoidable-extended-type-9', classification: 'Avoidable Extended Unique Rectangle Type 9.1', type: 'avoidable-extended-9', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the open-chain or guardian-ring proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
+        }
+      }
+    }
+    return { mode: 'Avoidable eUR Type 9', results };
+  }
+
   // Extended Type 1 uses a duplicated two-row trade.  For 2m cells, the
   // m columns carry m distinct bivalue edges, each repeated in both rows.
   // Those edges must form one cycle over the m base digits.  Five exact
@@ -3246,6 +3904,8 @@
     }
     const depthLimit = Math.min(24, Math.max(3, Number(options.maxDepth) || 12));
     const reach = new Map();
+    let walkGuardianLinks;
+    const walkedGuardianProofs = new Map();
     function traceFrom(source) {
       if (reach.has(source)) return reach.get(source);
       const start = literal(source, true);
@@ -3320,10 +3980,72 @@
           witnesses, eliminations,
         };
       }
-      const ringPaths = traces.map((entries, side) => entries.map(trace =>
+      const basicRingPaths = traces.map((entries, side) => entries.map(trace =>
         groups[1 - side].map(target => trace.pathTo(literal(target, true)))
           .find(path => path && leavesScope(path))));
-      const ring = ringPaths.every(paths => paths.every(Boolean));
+      const ringPathOptions = basicRingPaths.map(paths => paths.map(path => path ? [path] : []));
+      if (options.enableFullGuardianLinks !== false) {
+        const scopeKey = [...scope].sort((a, b) => a - b).join(',');
+        const pathKey = path => path.map(item => [
+          item.digit, item.cells || [item.cell], item.on, item.als?.cells,
+        ].join(':')).join('|');
+        for (const [side, guardian] of guardians.entries()) {
+          const opposite = guardians[1 - side];
+          for (const [index, cell] of guardian.cells.entries()) {
+            walkGuardianLinks ??= core.createGuardianLinkWalker?.(candidates, options);
+            const key = `on:${atom(cell, guardian.digit)}:${groups[1 - side].join(',')}:${scopeKey}`;
+            if (!walkedGuardianProofs.has(key)) {
+              walkedGuardianProofs.set(key, walkGuardianLinks?.(
+                { cell, digit: guardian.digit }, [opposite], Math.floor(depthLimit / 2),
+                { targetOn: true, scope },
+              )?.[0] || []);
+            }
+            const paths = ringPathOptions[side][index];
+            const seen = new Set(paths.map(pathKey));
+            for (const path of walkedGuardianProofs.get(key)) {
+              const signature = pathKey(path);
+              if (seen.has(signature)) continue;
+              seen.add(signature);
+              paths.push(path);
+            }
+            if (!paths.length) break;
+          }
+          if (ringPathOptions[side].some(paths => !paths.length)) break;
+        }
+      }
+      const ring = ringPathOptions.every(cases => cases.every(paths => paths.length));
+      const ringPaths = ring ? ringPathOptions.map(cases => cases.map(paths => paths[0])) : [];
+      // External Type 9 forcing starts from an arbitrary candidate outside
+      // the UR, not necessarily from one of the two guardian cells.  If that
+      // candidate is ON and the normal XOR walk ends with the opposite
+      // guardian OFF, the external candidate is the invalid one.
+      if (!ring && options.enableFullGuardianLinks !== false) {
+        const eliminations = [];
+        const witnesses = [];
+        for (const [side, guardian] of guardians.entries()) {
+          const opposite = guardians[1 - side];
+          const targets = opposite.cells.map(cell => ({ cell, digit: opposite.digit }));
+          for (const [cell, values] of candidates.entries()) {
+            const digit = guardian.digit;
+            if (cells.includes(cell) || values.length < 2 || !values.includes(digit)
+              || !guardian.cells.every(other => core.peersOf(cell).includes(other))) continue;
+            walkGuardianLinks ??= core.createGuardianLinkWalker?.(candidates, options);
+            const key = atom(cell, digit) + ':' + groups[1 - side].join(',');
+            if (!walkedGuardianProofs.has(key)) {
+              walkedGuardianProofs.set(key,
+                walkGuardianLinks?.({ cell, digit }, targets, Math.floor(depthLimit / 2)));
+            }
+            const pathsByGuardian = walkedGuardianProofs.get(key);
+            if (!pathsByGuardian?.length || !pathsByGuardian.every(paths => paths.length)) continue;
+            eliminations.push({ cell, digit });
+            witnesses.push({ cell, digit, paths: pathsByGuardian.flat(), directGuardians: guardian.cells });
+          }
+        }
+        if (eliminations.length) return {
+          ring: false, twoWay: false, forcedGuardians: [], ringPaths: [],
+          witnesses, eliminations, externalForcing: true,
+        };
+      }
       const eliminations = [];
       const witnesses = [];
       for (const target of atoms) {
@@ -3339,6 +4061,28 @@
         eliminations.push({ cell, digit });
         witnesses.push({ cell, digit, paths });
       }
+      if (ring) {
+        // Once a guardian group is true, a candidate is off if every member
+        // case and every selectable route from that group turns it off.
+        const known = new Set(eliminations.map(item => atom(item.cell, item.digit)));
+        for (const cases of ringPathOptions) {
+          const branches = cases.flat();
+          const offSets = branches.map(path => new Set(path.filter(item => !item.on)
+            .flatMap(item => (item.cells || [item.cell]).map(cell => atom(cell, item.digit)))));
+          for (const target of offSets[0]) {
+            if (known.has(target) || !offSets.every(off => off.has(target))) continue;
+            const cell = Math.floor(target / 10);
+            const digit = target % 10;
+            if (candidates[cell].length < 2 || !candidates[cell].includes(digit)) continue;
+            known.add(target);
+            eliminations.push({ cell, digit });
+            witnesses.push({ cell, digit, paths: branches });
+          }
+        }
+        // A closed proof without a candidate removal is not an applicable move.
+        if (!eliminations.length) return;
+        return { ring, forcedGuardians: guardians, ringPaths, ringPathOptions, witnesses, eliminations };
+      }
       // Reverse presentation is only allowed for candidates already proven
       // by the normal Type 9 elimination pass.  Intermediate AIC nodes are
       // not independent eliminations and must never become new starts.
@@ -3351,7 +4095,10 @@
         const trace = traceFrom(target);
         const paths = groups.flatMap(group => group.map(guardian =>
           trace.pathTo(literal(guardian, false))))
-          .filter(path => path && path.length > 2 && leavesScope(path.slice(0, -1)));
+          .filter(path => path && path.length > 2 && leavesScope(path.slice(0, -1))
+            // A same-digit start-to-same-guardian walk is not the Type 9
+            // opposite-guardian premise; it is merely a normal implication.
+            && path[path.length - 1].digit !== targetDigit);
         if (paths.length) reverseWitnesses.push({ cell: targetCell, digit: targetDigit, paths });
       }
       const reverseGroups = [];
@@ -3378,9 +4125,9 @@
             path: representative.paths.slice().sort((a, b) => a.length - b.length)[0] });
         }
       }
-      if (!ring && !eliminations.length) return;
+      if (!eliminations.length) return;
       return {
-        ring, forcedGuardians: ring ? guardians : [], ringPaths: ring ? ringPaths : [],
+        ring: false, forcedGuardians: [], ringPaths: [],
         witnesses, reverseWitnesses, reverseGroups, eliminations,
       };
     }
@@ -3499,6 +4246,25 @@
   core.createGuardianAic = createGuardianAic;
   core.findUniquenessType9 = findUniquenessType9;
   core.findUniquenessType1 = findUniquenessType1;
+  core.findAvoidableUniquenessType1 = findAvoidableUniquenessType1;
+  core.findAvoidableUniquenessType2And5 = findAvoidableUniquenessType2And5;
+  core.findAvoidableUniquenessType3 = findAvoidableUniquenessType3;
+  core.findAvoidableUniquenessType3Als = (candidateGrid, grid, givens, options = {}) =>
+    findAvoidableUniquenessType3Als(candidateGrid, grid, givens, options);
+  core.findAvoidableUniquenessType4 = findAvoidableUniquenessType4;
+  core.findAvoidableUniquenessType6 = findAvoidableUniquenessType6;
+  core.findAvoidableUniquenessType7 = findAvoidableUniquenessType7;
+  core.findAvoidableUniquenessType8 = findAvoidableUniquenessType8;
+  core.findAvoidableExtendedUniquenessType1 = findAvoidableExtendedUniquenessType1;
+  core.findAvoidableUniquenessType9 = findAvoidableUniquenessType9;
+  core.findAvoidableExtendedUniquenessType2And5 = findAvoidableExtendedUniquenessType2And5;
+  core.findAvoidableExtendedUniquenessType3Als = (candidateGrid, grid, givens, options = {}) =>
+    findAvoidableExtendedUniquenessType3Als(candidateGrid, grid, givens, options);
+  core.findAvoidableExtendedUniquenessType4 = findAvoidableExtendedUniquenessType4;
+  core.findAvoidableExtendedUniquenessType6 = findAvoidableExtendedUniquenessType6;
+  core.findAvoidableExtendedUniquenessType7 = findAvoidableExtendedUniquenessType7;
+  core.findAvoidableExtendedUniquenessType8 = findAvoidableExtendedUniquenessType8;
+  core.findAvoidableExtendedUniquenessType9 = findAvoidableExtendedUniquenessType9;
   core.findExtendedUniquenessType1 = findExtendedUniquenessType1;
   core.findUniquenessType2 = findUniquenessType2;
   core.findUniquenessType2And5 = findUniquenessType2And5;

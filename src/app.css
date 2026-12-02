@@ -76,15 +76,22 @@
 
     .settings-dock-actions {
       display: grid;
-      gap: 6px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
     }
 
     .settings-dock button {
       width: 100%;
       min-width: 0;
-      padding: 6px 8px;
-      font-size: 13px;
-      line-height: 1.15;
+      padding: 4px 6px;
+      font-size: 12px;
+      line-height: 1.1;
+    }
+
+    .settings-dock-player-actions {
+      display: grid;
+      gap: 4px;
+      margin-top: 4px;
     }
 
     .settings-popover-holder {
@@ -152,7 +159,8 @@
       gap: 6px;
     }
 
-    .ocr-dialog {
+    .ocr-dialog,
+    .puzzle-load-dialog {
       width: min(560px, calc(100vw - 28px));
       max-width: 560px;
       padding: 0;
@@ -163,17 +171,20 @@
       box-shadow: 0 18px 50px rgba(0, 0, 0, .36);
     }
 
-    .ocr-dialog::backdrop {
+    .ocr-dialog::backdrop,
+    .puzzle-load-dialog::backdrop {
       background: rgba(15, 23, 42, .58);
     }
 
-    .ocr-dialog-body {
+    .ocr-dialog-body,
+    .puzzle-load-dialog-body {
       display: grid;
       gap: 10px;
       padding: 16px;
     }
 
-    .ocr-dialog h2 {
+    .ocr-dialog h2,
+    .puzzle-load-dialog h2 {
       margin: 0;
       font-size: 16px;
     }
@@ -196,7 +207,12 @@
       resize: vertical;
     }
 
-    .ocr-actions {
+    .puzzle-load-dialog p {
+      margin: 0;
+    }
+
+    .ocr-actions,
+    .puzzle-load-actions {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
@@ -1814,6 +1830,70 @@
       background: rgba(254, 202, 202, .62);
     }
 
+    .cell.symmetry-proof-cell,
+    .vantage-position.symmetry-proof-cell,
+    .symmetry-preview-key .symmetry-proof-cell {
+      outline: 2px solid #8b5cf6;
+      outline-offset: -3px;
+    }
+
+    .symmetry-preview-key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 0;
+      font-size: 12px;
+    }
+
+    .symmetry-orbit-select {
+      max-width: 100%;
+      margin-top: 4px;
+    }
+
+    .cell.symmetry-proof-cell[data-symmetry-order]::after {
+      content: attr(data-symmetry-order);
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      padding: 0 3px;
+      border-radius: 3px;
+      background: #5b21b6;
+      color: white;
+      font-size: 10px;
+      line-height: 12px;
+      pointer-events: none;
+    }
+
+    .symmetry-preview-key span {
+      padding: 3px 6px;
+      border-radius: 4px;
+    }
+
+    .mark.symmetry-keep-digit,
+    .vantage-position.symmetry-keep-digit,
+    .symmetry-preview-key .symmetry-keep-digit {
+      color: #1e3a8a;
+      background: #bfdbfe;
+      box-shadow: inset 0 0 0 1px #2563eb;
+      border-radius: 4px;
+    }
+
+    .mark.symmetry-place-digit,
+    .vantage-position.symmetry-place-digit,
+    .symmetry-preview-key .symmetry-place-digit {
+      color: #14532d;
+      background: #bbf7d0;
+      box-shadow: inset 0 0 0 2px #15803d;
+      border-radius: 4px;
+      font-weight: 900;
+    }
+
+    .symmetry-preview-key .symmetry-remove-key {
+      color: #991b1b;
+      background: #fee2e2;
+      text-decoration: line-through;
+    }
+
     .cell.msls-base.msls-cover {
       background: #86efac;
     }
@@ -1821,6 +1901,30 @@
     .cell.subset-vertex {
       outline: 3px solid #9b5de5;
       outline-offset: -4px;
+    }
+
+    .cell.variant-blr-left-cell {
+      background: rgba(59, 130, 246, .18);
+      outline: 3px solid #2563eb;
+      outline-offset: -4px;
+    }
+
+    .cell.variant-blr-right-cell {
+      background: rgba(249, 115, 22, .18);
+      outline: 3px solid #ea580c;
+      outline-offset: -4px;
+    }
+
+    .mark.variant-blr-left-digit {
+      color: #1d4ed8;
+      background: #bfdbfe;
+      font-weight: 900;
+    }
+
+    .mark.variant-blr-right-digit {
+      color: #c2410c;
+      background: #fed7aa;
+      font-weight: 900;
     }
 
     .mark.als-dof-clause-digit {
@@ -2929,16 +3033,39 @@
       font-weight: 800;
     }
 
-    .toy-automorph-source-toggle {
-      display: inline-flex !important;
+    label.toy-automorph-source-toggle {
+      display: inline-flex;
       align-items: center;
-      gap: 4px;
-      min-height: 26px;
-      padding: 4px 6px;
+      align-self: center;
+      gap: 5px;
+      min-height: 24px;
+      padding: 3px 6px;
       border: 1px solid var(--gunmetal-line);
       border-radius: 4px;
       background: rgba(255, 255, 255, .08);
+      color: var(--gunmetal-ink);
+      font-size: 12px;
+      line-height: 1.2;
+      text-transform: none;
       white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .toy-automorph-source-toggle input[type="checkbox"] {
+      flex: 0 0 14px;
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      padding: 0;
+      accent-color: var(--blue);
+      cursor: inherit;
+    }
+
+    #symmetricalPlacementSourceNote {
+      color: var(--gunmetal-ink);
+      font-size: 12px;
+      line-height: 1.4;
+      margin: 6px 0;
     }
 
     .toy-minimizer-toolbar {
@@ -3547,6 +3674,134 @@
       gap: 6px;
     }
 
+    .exocet-button-groups {
+      display: grid;
+      gap: 8px;
+      margin-top: 4px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+
+    .exocet-button-page {
+      min-width: 0;
+      margin: 0;
+      padding: 2px 6px 5px;
+      border: 1px solid var(--gunmetal-line, var(--line));
+      border-radius: 5px;
+      background: var(--gunmetal-solid, transparent);
+    }
+
+    .exocet-button-page > legend {
+      width: auto;
+      margin: 0 auto;
+      padding: 0 5px;
+      text-align: center;
+    }
+
+    .exocet-family-tab {
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 1px 6px 2px;
+      background: transparent;
+      color: var(--muted-text, #94a3b8);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .exocet-family-tab.selected {
+      border-bottom-color: var(--blue, #60a5fa);
+      color: var(--ink, #f8fafc);
+    }
+
+    .exocet-family-tab:focus-visible {
+      outline: 2px solid var(--blue, #60a5fa);
+      outline-offset: 1px;
+    }
+
+    .exocet-button-page[hidden] {
+      display: none;
+    }
+
+    .exocet-button-group {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .exocet-button-group-label {
+      min-width: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted-text, #64748b);
+      letter-spacing: .02em;
+    }
+
+    /* Champagne's five searches are one compact control row. Keep the
+       buttons together so the primary Exocet family reads as one set. */
+    .exocet-button-group[aria-label="Champagne Exocet searches"] {
+      min-width: 0;
+      overflow: visible;
+    }
+
+    .exocet-button-group[aria-label="Champagne Exocet searches"]
+      .exocet-button-group-label {
+      min-width: 0;
+    }
+
+    .exocet-button-group[aria-label="Champagne Exocet searches"]
+      .uniqueness-action-row {
+      flex-wrap: nowrap;
+      gap: 4px;
+      min-width: max-content;
+    }
+
+    .exocet-button-group[aria-label="David P Bird Exocet searches"] {
+      min-width: 0;
+    }
+
+    .exocet-button-group[aria-label="David P Bird Exocet searches"]
+      .uniqueness-action-row {
+      min-width: 0;
+    }
+
+    .exocet-button-group[aria-label="Champagne Exocet searches"]
+      .search-action {
+      white-space: nowrap;
+      padding-inline: 6px;
+      font-size: 11px;
+    }
+
+    #exocetPanel > summary > h2 {
+      flex: 0 0 auto;
+      font-size: 15px;
+    }
+
+    #exocetPanel > summary {
+      display: grid;
+      grid-template-columns: minmax(178px, auto) minmax(0, 1fr) 22px;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #exocetPanel > summary .exocet-button-groups {
+      grid-column: 2;
+      margin-top: 0;
+    }
+
+    #exocetPanel > summary::after {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    /* Keep the top-level folder controls aligned at the far right. */
+    #toysPanel > summary::after,
+    #retiredLegacyPanel > summary::after,
+    #uniquenessPanel > summary::after {
+      margin-left: auto;
+    }
+
     .uniqueness-actions .search-action {
       margin: 0;
       padding: 5px 8px;
@@ -3570,6 +3825,12 @@
 
     .uniqueness-type3-menu[hidden] {
       display: none;
+    }
+
+    /* Secondary ALS/AHS result sections stay out of the empty-state view until
+       their own search is requested. */
+    [data-result-panel]:not(.result-panel-visible) {
+      display: none !important;
     }
 
     .pom-panel summary .search-stop {
@@ -4108,16 +4369,20 @@
       font-weight: 900;
     }
 
-    .chain-subcategory[open] summary {
+    .chain-subcategory[open] > summary {
       border-bottom: 1px solid var(--line);
     }
 
-    .chain-subcategory[open] summary::before {
+    .chain-subcategory[open] > summary::before {
       content: "-";
     }
 
     .chain-subcategory .chain-list {
       padding: 7px !important;
+    }
+
+    .exocet-result-folder {
+      margin: 6px;
     }
 
     .chain-result {
@@ -4130,6 +4395,88 @@
       font-size: 12px;
       line-height: 1.4;
       white-space: normal;
+    }
+
+    /* BLR rows are real selectable controls, including the Windoku XOR
+       variants. Keep them above the surrounding report container so a click
+       always reaches the result and can drive the board highlight. */
+    #boxLineResults .box-line-result {
+      display: block;
+      pointer-events: auto;
+      position: relative;
+      cursor: pointer;
+      z-index: 1;
+    }
+
+    #boxLineResults .box-line-result.selected {
+      outline: 2px solid var(--blue);
+      outline-offset: -2px;
+    }
+
+    .symmetry-result {
+      display: grid;
+      gap: 6px;
+      white-space: normal;
+    }
+
+    .symmetry-result-line,
+    .symmetry-result-section {
+      display: block;
+    }
+
+    .symmetry-result-line {
+      margin: 3px 0;
+      line-height: 1.45;
+    }
+
+    .symmetry-result-heading {
+      display: block;
+      font-family: inherit;
+      font-weight: 700;
+      color: inherit;
+      margin-bottom: 6px;
+    }
+
+    .symmetry-result-label,
+    .symmetry-proof-title {
+      display: block;
+      font-family: inherit;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .symmetry-result-value,
+    .symmetry-proof-text {
+      display: block;
+      font-family: inherit;
+      color: inherit;
+      overflow-wrap: anywhere;
+    }
+
+    .symmetry-result-section {
+      display: grid;
+      gap: 4px;
+      padding-top: 2px;
+    }
+
+    .symmetry-proof-section {
+      border-left: 2px solid var(--line);
+      padding-left: 8px;
+      display: grid;
+      gap: 2px;
+      margin-top: 6px;
+    }
+
+    .symmetry-proof-list {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 2px;
+    }
+
+    .symmetry-result-final {
+      border-top: 1px solid var(--line);
+      padding-top: 6px;
     }
 
     /* Chromatic result rows use the same compact button sizing as the other
@@ -4484,6 +4831,65 @@
         max-width: 100%;
       }
     }
+
+    .exocet-base-cell {
+      --exocet-base-fill: #d8b4fe;
+      --exocet-base-stroke: #a855f7;
+      box-shadow: inset 0 0 0 3px var(--exocet-base-stroke);
+    }
+    .exocet-base-1-cell { --exocet-base-stroke: #7c3aed; }
+    .exocet-base-2-cell { --exocet-base-stroke: #a040ad; }
+    .exocet-base-3-cell { --exocet-base-stroke: #5d50a3; }
+    .exocet-base-4-cell { --exocet-base-stroke: #853886; }
+    .exocet-base-5-cell { --exocet-base-stroke: #5f306d; }
+    .exocet-uniqueness-cell { box-shadow: inset 0 0 0 3px #ec4899; }
+    .exocet-x-region-cell { box-shadow: inset 0 0 0 1px #e48a00; }
+    .exocet-x-given-cell { background-image: linear-gradient(#ffcf6b88, #ffcf6b88); box-shadow: inset 0 0 0 3px #ff9f1c; }
+    .exocet-x-given-digit { background: #ffcf6b; color: #3d2300; outline: 1px solid #a55e00; border-radius: 3px; }
+    .exocet-uniqueness-digit { background: #f9a8d4; color: #501136; border-radius: 3px; }
+    .exocet-target-cell { box-shadow: inset 0 0 0 3px #00a9b7; }
+    .exocet-grouped-target-cell { box-shadow: inset 0 0 0 3px #008477; }
+    .exocet-cross-cell { background-image: linear-gradient(#55baff40, #55baff40); }
+    .exocet-base-digit { background: #d8b4fe; color: #241139; border-radius: 3px; }
+    .exocet-base-1-digit { background: #c4b5fd; color: #241139; border-radius: 3px; }
+    .exocet-base-2-digit { background: #e6b0ec; color: #241139; border-radius: 3px; }
+    .exocet-base-3-digit { background: #a7a1de; color: #241139; border-radius: 3px; }
+    .exocet-base-4-digit { background: #c67bbb; color: #241139; border-radius: 3px; }
+    .exocet-base-5-digit { background: #ba8be8; color: #241139; border-radius: 3px; }
+    .exocet-base-digit { --exocet-base-fill: #d8b4fe; }
+    .exocet-base-1-cell, .exocet-base-1-digit { --exocet-base-fill: #c4b5fd; }
+    .exocet-base-2-cell, .exocet-base-2-digit { --exocet-base-fill: #e6b0ec; }
+    .exocet-base-3-cell, .exocet-base-3-digit { --exocet-base-fill: #a7a1de; }
+    .exocet-base-4-cell, .exocet-base-4-digit { --exocet-base-fill: #c67bbb; }
+    .exocet-base-5-cell, .exocet-base-5-digit { --exocet-base-fill: #ba8be8; }
+    .cell.exocet-base-cell { background: var(--exocet-base-fill); }
+    .cell.exocet-base-cell.ahs-record-cell {
+      background: linear-gradient(135deg, var(--exocet-base-fill) 50%,
+        var(--ahs-record-bg, rgba(147, 197, 253, .24)) 50%), var(--panel);
+      box-shadow: inset 0 0 0 3px var(--exocet-base-stroke);
+    }
+    .mark.exocet-base-cover-digit, .vantage-position.exocet-base-cover-digit {
+      background-image: linear-gradient(135deg, var(--exocet-base-fill) 50%, #bfdbfe 50%);
+    }
+    .exocet-target-digit { background: #5eead4; color: #073e3a; border-radius: 3px; }
+    .exocet-locked-digit { background: #fde68a; color: #573b04; border-radius: 3px; }
+    .exocet-mirror-digit { background: #c4f34b; color: #193000; box-shadow: inset 0 0 0 1px #658b13; border-radius: 3px; }
+    .exocet-cross-digit { background: #55baff; color: #05284a; box-shadow: inset 0 0 0 1px #176da9; border-radius: 3px; }
+    .exocet-template-digit { background: #bac8cf; color: #233b46; outline: 1px solid #718b97; border-radius: 3px; }
+    .exocet-condition4-cell { background-image: linear-gradient(#c4f34b55, #c4f34b55); }
+    #exocetKey .exocet-placement-digit,
+    .mark.exocet-placement-digit,
+    .vantage-position.exocet-placement-digit {
+      background: #86efac;
+      color: #14532d;
+      outline: 1px solid #15803d;
+      border-radius: 3px;
+    }
+    .mark.exocet-placement-digit,
+    .vantage-position.exocet-placement-digit {
+      font-weight: 900;
+    }
+    .exocet-spoiler-digit { background: #ffb454; color: #432000; outline: 1px solid #f07800; border-radius: 3px; }
 
     @media (max-width: 520px) {
       header,

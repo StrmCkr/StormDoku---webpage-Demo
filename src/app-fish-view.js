@@ -5,7 +5,10 @@
   function create({ documentRef = global.document, core, getSelectedCategory, getSelectedSize, getSelectedKey, onSelect }) {
     function render(report, container) {
       container.textContent = '';
-      if (!report) return;
+      if (!report) {
+        container.textContent = 'No Fish search has been run.';
+        return;
+      }
 
       const categories = ['Basic', 'Franken', 'Mutant'];
       const groups = categories.map(category => report.filter(fish => fish.category === category));

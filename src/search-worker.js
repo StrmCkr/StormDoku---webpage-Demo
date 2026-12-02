@@ -4,32 +4,39 @@
  * the page and returns structured-cloneable search results to the UI thread.
  */
 importScripts(
-  './browser-core.js?v=20261119-02',
-  './set-tools-core.js?v=20261119-02',
-  './pom-core.js?v=20261119-02',
-  './als-core.js?v=20261119-02',
-  './als-dof-core.js?v=20261119-02',
-  './hydra-core.js?v=20261119-02',
-  './als-link-core.js?v=20261119-02',
-  './ahs-core.js?v=20261119-02',
-  './ahs-link-core.js?v=20261119-02',
-  './subset-report-core.js?v=20261119-02',
-  './mini-sectors-core.js?v=20261119-02',
-  './strong-link-core.js?v=20261119-02',
-  './chain-core.js?v=20261119-02',
-  './alc-core.js?v=20261119-02',
-  './ahs-xy-core.js?v=20261119-02',
-  './ahs-dof-core.js?v=20261119-02',
-  './msls-core.js?v=20261119-02',
-  './chromatic-core.js?v=20261119-02',
-  './chromatic-als-core.js?v=20261119-02',
-  './uniqueness-core.js?v=20261119-02',
-  './bug-core.js?v=20261119-02',
-  './mug-core.js?v=20261119-02',
-  './bug-types-core.js?v=20261119-02',
-  './reverse-bug-core.js?v=20261119-02',
-  './reverse-bug-lite-core.js?v=20261119-02',
-  './reverse-bug-types-core.js?v=20261119-02',
+  './browser-core.js?v=20261202-01',
+  './set-tools-core.js?v=20261202-01',
+  './pom-core.js?v=20261202-01',
+  './als-core.js?v=20261202-01',
+  './als-dof-core.js?v=20261202-01',
+  './hydra-core.js?v=20261202-01',
+  './als-link-core.js?v=20261202-01',
+  './ahs-core.js?v=20261202-01',
+  './ahs-link-core.js?v=20261202-01',
+  './subset-report-core.js?v=20261202-01',
+  './mini-sectors-core.js?v=20261202-01',
+  './strong-link-core.js?v=20261202-01',
+  './chain-core.js?v=20261202-01',
+  './alc-core.js?v=20261202-01',
+  './ahs-xy-core.js?v=20261202-01',
+  './ahs-dof-core.js?v=20261202-01',
+  './msls-core.js?v=20261202-01',
+  './chromatic-core.js?v=20261202-01',
+  './chromatic-als-core.js?v=20261202-01',
+  './uniqueness-core.js?v=20261202-01',
+  './bug-core.js?v=20261202-01',
+  './mug-core.js?v=20261202-01',
+  './bug-types-core.js?v=20261202-01',
+  './reverse-bug-core.js?v=20261202-01',
+  './reverse-bug-lite-core.js?v=20261202-01',
+  './reverse-bug-types-core.js?v=20261202-01',
+  './qiu-deadly-pattern-core.js?v=20261202-01',
+  './app-toy-math.js?v=20261202-01',
+  './app-toy-catalog.js?v=20261202-01',
+  './app-toy-compatibility.js?v=20261202-01',
+  './exocet-core.js?v=20261202-01',
+  './exocet-alc-dof-test-core.js?v=20261202-01',
+  './exocet-msls-core.js?v=20261202-01',
 );
 
 const core = globalThis.StormDoku;
@@ -736,6 +743,30 @@ function runAlcDof(payload, onProgress = null) {
     : report;
 }
 
+function runToyAutomorph(payload, onProgress) {
+  const { toyMath: math, toyCatalog: catalog, toyCompatibility: compatibility } = globalThis.StormDokuApp;
+  const { comparison, familyNames, fullFamilySearch, variantSettings = {} } = payload;
+  onProgress({ stage: 'canonicalizing' });
+  const { columnMaps } = math.cachedMiniLexLayoutMaps();
+  const best = math.miniLexCanonicalize(comparison.source, columnMaps, math.permutations([0, 1, 2]), {
+    orientedRows: math.miniLexOrientedRows, rowMasks: math.miniLexRowMasks,
+    bestRowMaps: math.miniLexBestRowMaps, compare: math.compareNumberArrays, normalize: math.digitNormalizeDetails,
+  });
+  if (!best) return { miniLex: null, search: null };
+  const miniLex = { key: best.key, values: best.values,
+    label: best.orientation ? 'Transpose + full structural search' : 'Full structural search',
+    sourceMode: comparison.mode, transformation: best.transformation };
+  onProgress({ stage: 'automorphisms' });
+  const preserves = permutation => compatibility.preservesActiveVariants(permutation, core, variantSettings);
+  const search = math.searchAutomorphisms(familyNames, catalog.getRecords(), comparison.source,
+    comparison.target, best.values, fullFamilySearch, {
+      normalizedKey: math.normalizedValueKey, mapValues: math.mapValues, digitPatternMap: math.digitPatternMap,
+      verifyDigitMap: math.verifyDigitMap, isIdentity: math.isIdentityPermutation, preserves,
+      complete: values => catalog.completeSearch(values, preserves),
+    });
+  return { miniLex, search };
+}
+
 function runMsls(payload) {
   const options=payload.options || {};
   return options.model === 'MS-AHS' && typeof core.findMsAhs === 'function'
@@ -747,7 +778,7 @@ const coreSearchMethods = new Set([
   'pomCheck', 'alsConstructor', 'buildAlsLinks', 'ahsConstructor',
   'buildAhsLinks', 'buildStrongLinks', 'buildSimpleColoring',
   'buildThreeDMedusa', 'buildMultiColoring', 'buildThreeDMedusaMultiColoring',
-  'findBoxLineReports', 'findGenericSubsetReports', 'findAicChains', 'findAhsXyChains',
+  'findBoxLineReports', 'findGenericSubsetReports', 'findAicChains', 'findImplicationPaths', 'findAhsXyChains',
   'findAhsMixedChains', 'generate', 'solveDlx',
 ]);
 
@@ -791,12 +822,63 @@ self.onmessage = event => {
     };
     onProgress({ stage: 'start' });
     let result;
-    if (type === 'simple') result = runSimple(payload || {}, onProgress);
+    if (type === 'toy-automorph') result = runToyAutomorph(payload || {}, onProgress);
+    else if (type === 'exocet') result = core.exocet.find(payload.candidateGrid, payload.grid, {
+      mode: payload.mode, includeUniqueness: payload.includeUniqueness === true, variantSettings: payload.variantSettings,
+      plainVariant: payload.plainVariant,
+      inverseVariant: payload.inverseVariant,
+      givens: payload.givens,
+      includePom: payload.includePom,
+      includeLinkedTemplateFootprint: payload.includeLinkedTemplateFootprint === true,
+      includeLinkedTemplateNetworks: payload.includeLinkedTemplateNetworks === true,
+      maxLinkedAls: payload.maxLinkedAls,
+      minLinkedAlsDof: payload.minLinkedAlsDof,
+      maxLinkedAlsDof: payload.maxLinkedAlsDof,
+      minLinkedAhs: payload.minLinkedAhs,
+      maxLinkedAhs: payload.maxLinkedAhs,
+      primaryLinkedAhs: payload.primaryLinkedAhs,
+      minLinkedAhsDof: payload.minLinkedAhsDof,
+      maxLinkedAhsDof: payload.maxLinkedAhsDof,
+      minLinkedExtraAhsDof: payload.minLinkedExtraAhsDof,
+      maxLinkedExtraAhsDof: payload.maxLinkedExtraAhsDof,
+      maxInverseAls: payload.maxInverseAls,
+      minInverseAlsDof: payload.minInverseAlsDof,
+      maxInverseAlsDof: payload.maxInverseAlsDof,
+      minInverseAhs: payload.minInverseAhs,
+      maxInverseAhs: payload.maxInverseAhs,
+      minInverseAhsDof: payload.minInverseAhsDof,
+      maxInverseAhsDof: payload.maxInverseAhsDof,
+      minInverseExtraAlsDof: payload.minInverseExtraAlsDof,
+      maxInverseExtraAlsDof: payload.maxInverseExtraAlsDof,
+      maxLinkedBaseChecks: payload.maxLinkedBaseChecks,
+      maxLinkedAhsChecks: payload.maxLinkedAhsChecks,
+    });
+    else if (type === 'exocet-alc-dof-test') result = core.exocetAlcDofTest.compareConstruct(
+      payload.candidateGrid,
+      payload.oracle,
+      payload.options || {},
+    );
+    else if (type === 'exocet-alc-dof-collections-test') result = core.exocetAlcDofTest.findDofCollections(
+      payload.candidateGrid,
+      payload.options || {},
+    );
+    else if (type === 'simple') result = runSimple(payload || {}, onProgress);
     else if (type === 'bug-1' || type === 'bug-n' || type === 'bug-lite') {
-      result = core.findBug(payload.candidateGrid, { mode: type.slice(4), onProgress });
+      result = core.findBug(payload.candidateGrid, { mode: type.slice(4), maxN: payload.maxN, maxStates: payload.maxStates, onProgress });
     }
     else if (type.startsWith('bug-type-')) {
-      result = core.findBugType(payload.candidateGrid, { type: type.slice(9), onProgress });
+      result = core.findBugType(payload.candidateGrid, {
+        type: type.slice(9), enableFullGuardianLinks: payload.enableFullGuardianLinks,
+        maxN: payload.maxN, maxStates: payload.maxStates, onProgress,
+      });
+    }
+    else if (type === 'avoidable-bug') {
+      result = core.findAvoidableBug(payload.candidateGrid, payload.grid, payload.givens || payload.originalGivens, {
+        type: payload.avoidableType,
+        maxFloorCells: payload.maxFloorCells,
+        maxSubsets: payload.maxSubsets,
+        onProgress,
+      });
     }
     else if (type === 'mug-type-1') {
       result = core.findMugType1(payload.candidateGrid, { onProgress });
@@ -820,9 +902,20 @@ self.onmessage = event => {
         originalGivens: payload.originalGivens, fixedGrid: payload.fixedGrid, onProgress,
       });
     }
+    else if (type.startsWith('qiu-deadly-pattern-')) {
+      result = core.findQiuDeadlyPattern(payload.candidateGrid, {
+        mode: type.slice('qiu-deadly-pattern-'.length),
+        grid: payload.grid,
+        givens: payload.givens,
+        patterns: payload.patterns,
+        maxStates: payload.maxStates,
+        onProgress,
+      });
+    }
     else if (['2,5', '3', '3-xz', '3-xy', '3-chain', '4', '6', '7', '8', '9'].some(mode => type === 'reverse-bug-type-' + mode)) {
       result = core.findReverseBugType(payload.candidateGrid, {
         type: type.slice('reverse-bug-type-'.length),
+        enableFullGuardianLinks: payload.enableFullGuardianLinks,
         originalGivens: payload.originalGivens, fixedGrid: payload.fixedGrid, onProgress,
       });
     }
@@ -846,6 +939,63 @@ self.onmessage = event => {
     else if (type === 'chromatic') result = globalThis.StormChromaticCore.find(payload.candidateGrid, payload.options);
     else if (type === 'chromatic-als') result = globalThis.StormChromaticAlsCore.find(payload.candidateGrid, payload.options);
     else if (type === 'uniqueness') result = core.findUniquenessType1(payload.candidateGrid, { onProgress });
+    else if (type === 'avoidable-uniqueness-type-1') {
+      result = core.findAvoidableUniquenessType1(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-2-5') {
+      result = core.findAvoidableUniquenessType2And5(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-3') {
+      result = core.findAvoidableUniquenessType3(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-3-als' || type === 'avoidable-uniqueness-type-3-xz'
+      || type === 'avoidable-uniqueness-type-3-xy' || type === 'avoidable-uniqueness-type-3-chain') {
+      const suffix = type.slice('avoidable-uniqueness-type-3-'.length);
+      result = core.findAvoidableUniquenessType3Als(payload.candidateGrid, payload.grid, payload.givens,
+        { variant: suffix === 'als' ? null : suffix, onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-4') {
+      result = core.findAvoidableUniquenessType4(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-6') {
+      result = core.findAvoidableUniquenessType6(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-7') {
+      result = core.findAvoidableUniquenessType7(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-8') {
+      result = core.findAvoidableUniquenessType8(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-1') {
+      result = core.findAvoidableExtendedUniquenessType1(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-uniqueness-type-9') {
+      result = core.findAvoidableUniquenessType9(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-2-5') {
+      result = core.findAvoidableExtendedUniquenessType2And5(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-3-als' || type === 'avoidable-extended-uniqueness-type-3-xz'
+      || type === 'avoidable-extended-uniqueness-type-3-xy' || type === 'avoidable-extended-uniqueness-type-3-chain') {
+      const suffix = type.slice('avoidable-extended-uniqueness-type-3-'.length);
+      result = core.findAvoidableExtendedUniquenessType3Als(payload.candidateGrid, payload.grid, payload.givens,
+        { variant: suffix === 'als' ? 'als' : suffix, onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-4') {
+      result = core.findAvoidableExtendedUniquenessType4(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-6') {
+      result = core.findAvoidableExtendedUniquenessType6(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-7') {
+      result = core.findAvoidableExtendedUniquenessType7(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-8') {
+      result = core.findAvoidableExtendedUniquenessType8(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-extended-uniqueness-type-9') {
+      result = core.findAvoidableExtendedUniquenessType9(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
     else if (type === 'uniqueness-extended-type-1') {
       result = core.findExtendedUniquenessType1(payload.candidateGrid, { onProgress });
     }
@@ -863,9 +1013,9 @@ self.onmessage = event => {
     else if (type === 'uniqueness-type-7') result = core.findUniquenessType7(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-extended-type-7') result = core.findExtendedUniquenessType7(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-type-8') result = core.findUniquenessType8(payload.candidateGrid, { onProgress });
-    else if (type === 'uniqueness-type-9') result = core.findUniquenessType9(payload.candidateGrid, { onProgress });
+    else if (type === 'uniqueness-type-9') result = core.findUniquenessType9(payload.candidateGrid, { ...payload, onProgress });
     else if (type === 'uniqueness-extended-type-9') {
-      result = core.findUniquenessType9(payload.candidateGrid, { extended: true, onProgress });
+      result = core.findUniquenessType9(payload.candidateGrid, { ...payload, extended: true, onProgress });
     }
     else if (type === 'uniqueness-extended-type-8') result = core.findExtendedUniquenessType8(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-extended-type-3') {

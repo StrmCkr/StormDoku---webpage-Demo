@@ -27,6 +27,7 @@
             toSide,
             step.weakFromDigit ?? step.weakDigit,
             step.weakToDigit ?? step.weakDigit,
+            step.walked && steps[index - 1].walked,
           );
         }
         if (isAlsVisualStep(step) && step.module?.common) {
@@ -48,6 +49,7 @@
           visibleChainEntrySide(steps[0]),
           chain.ringWeakFromDigit ?? chain.ringWeakDigit,
           chain.ringWeakToDigit ?? chain.ringWeakDigit,
+          steps[steps.length - 1].walked && steps[0].walked,
         );
       }
       boardEl.appendChild(svg);
@@ -64,8 +66,7 @@
       drawVantageSideBoxes(svg, endSide, 'strong-link-side-box strong-link-end-box');
       const pair = vantageClosestAnchorPair(startSide, endSide);
       if (pair) {
-        drawArc(svg, pair.from, pair.to, 'strong-link-arc', 5, -.22);
-        drawArc(svg, pair.from, pair.to, 'strong-link-arc', 5, .22);
+        drawArc(svg, pair.from, pair.to, 'strong-link-arc', 5, [-.22, .22]);
       }
       boardEl.appendChild(svg);
     }

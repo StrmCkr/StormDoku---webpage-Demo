@@ -1,21 +1,57 @@
 (function installBugSearch(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
-  function create({ elements, state, actions, core, reverse = false, mug = false, pug = false }) {
+  function create({ elements, state, actions, core, reverse = false, mug = false, pug = false, avoidable = false, qiu = false }) {
     const grave = mug || pug;
-    const title = pug ? 'Permeable Universal Grave' : mug ? 'Multivalve Universal Grave'
+    const title = qiu ? "Qiu's Deadly Pattern" : avoidable ? 'Avoidable Bivalve Universal Grave' : pug ? 'Permeable Universal Grave' : mug ? 'Multivalve Universal Grave'
       : reverse ? 'Reverse-BUG' : 'Bivalve Universal Grave';
-    const gridKey = () => JSON.stringify(reverse
-      ? [state.candidates, state.originalGivens, state.fixedGrid] : state.candidates);
+    const gridKey = () => JSON.stringify(qiu ? [state.candidates, state.grid] : avoidable
+      ? [state.candidates, state.grid, state.originalGivens]
+      : reverse
+        ? [state.candidates, state.originalGivens, state.fixedGrid] : state.candidates);
     let renderedReports;
     let renderedGridKey;
-    function step(record) {
+    let renderedProof;
+    const isType9 = record => /^(?:bug|reverse-bug|mug|pug)-type-9$/.test(record.tech);
+    const qiuBranches = record => record.fourCellQiu ? record.branches || [] : [];
+    function qiuBranchText(record, branch) {
+      const assumption = core.cellName(branch.seat) + '=' + record.forkDigit;
+      if (branch.stateTransition) return assumption + ' · {' + record.digits.join('') + '} Qiu trade';
+      const locks = branch.witnesses.map(witness =>
+        '{' + witness.digits.join('') + '} at ' + core.cellGroupName(witness.cells));
+      return assumption + ' · ' + [...new Set(locks)].join(' and ');
+    }
+    function qiuStep(record, proofIndex) {
+      const branch = qiuBranches(record)[proofIndex];
+      const highlights = record.highlights || {};
+      const witnesses = branch?.witnesses || [];
+      const vertices = [...new Set(branch
+        ? [branch.seat, ...(branch.stateTransition
+          ? [...(highlights.base || []), ...(highlights.support || [])]
+          : witnesses.flatMap(witness => witness.cells))]
+        : [...(highlights.base || []), ...(highlights.support || []), ...(highlights.companions || []),
+          ...(record.assumption ? [record.assumption.cell] : [])])];
+      const digits = branch && !branch.stateTransition
+        ? [...new Set(witnesses.flatMap(witness => witness.digits))] : record.digits || [];
+      const assumptionAtoms = branch ? [branch.seat + ':' + record.forkDigit] : [];
+      const cells = vertices.length ? vertices : record.cells;
+      return {
+        tech: record.tech, name: record.name, structureName: record.name,
+        desc: record.name + ': ' + (record.proof || core.cellGroupName(cells))
+          + ' => ' + core.formatRemovals(record.eliminations),
+        elim: { items: core.eliminationItems({ items: record.eliminations }, state.candidates) },
+        at: cells, vertices: cells, digits,
+        uniquenessForcingOnAtoms: assumptionAtoms,
+        qiuRecord: record, qiuProofIndex: branch ? proofIndex : null,
+      };
+    }
+    function step(record, proofIndex = 0) {
       // Older worker records used the rejected label "pattern". Keep the
       // visible report vocabulary stable even when one of those records is
       // returned from a cached worker/session.
-      const displayName = String(record.name || '').replace(/\bpattern\b/gi, 'construct');
-      if (record.tech === 'bug-type-9' || record.tech === 'reverse-bug-type-9'
-        || record.tech === 'mug-type-9' || record.tech === 'pug-type-9') {
-        return app.uniquenessSearch.type9Step(record, state.candidates, core);
+      const displayName = qiu ? record.name : String(record.name || '').replace(/\bpattern\b/gi, 'construct');
+      if (qiu) return qiuStep(record, proofIndex);
+      if (isType9(record)) {
+        return app.uniquenessSearch.type9Step(record, state.candidates, core, proofIndex);
       }
       if (record.forcingPlacements && !record.guardianPair) {
         const proof = app.uniquenessSearch.type8ForcingProof(record, core);
@@ -68,6 +104,15 @@
       const alsRecords = record.alsRecords?.map(als => ({
         ...als, alsAllCells: [...als.alsAllCells], alsDigits: [...als.alsDigits],
       }));
+      const avoidableFloor = record.avoidable
+        ? (record.floor || record.proof?.floor || []) : [];
+      const avoidablePairs = record.avoidable
+        ? (record.restoredPairs || record.proof?.restoredPairs || []) : [];
+      const avoidableProof = record.avoidable && avoidableFloor.length
+        ? '; restored floor ' + core.cellGroupName(avoidableFloor)
+          + (avoidablePairs.length ? '; restored Bivalves ' + avoidablePairs.map(item =>
+            core.cellName(item.cell) + ' {' + item.pair.join('') + '}').join(', ') : '')
+        : '';
       return {
         tech: record.tech, name: displayName, structureName: displayName,
         desc: displayName + ': ' + (grave ? '(' + record.digits.join('') + ') ' : 'Bivalve construct ')
@@ -82,9 +127,10 @@
           + (alsRecords?.length ? '; ALS {' + alsRecords.map(als =>
             core.cellGroupName(als.alsAllCells) + ' {' + als.alsDigits.join('') + '}').join(' + ') + '}' : '')
           + (record.rccDigits?.length ? '; RCC {' + record.rccDigits.join('') + '}' : '')
+          + avoidableProof
           + ' => ' + core.formatRemovals(record.eliminations),
         elim: { items: core.eliminationItems({ items: record.eliminations }, state.candidates) },
-        at: [...record.cells, ...(record.guardianCells || []), ...(alsRecords || []).flatMap(als => als.alsAllCells)], vertices: record.cells,
+        at: [...new Set([...record.cells, ...avoidableFloor, ...(record.guardianCells || []), ...(alsRecords || []).flatMap(als => als.alsAllCells)])], vertices: record.cells,
         alsRecords,
         digits: [],
         externalGuardAtoms: record.guardianPair
@@ -92,18 +138,23 @@
           : record.guardians.map(item => item.cell + ':' + item.digit),
       };
     }
-    function select(record) {
-      state.activeStep = step(record);
+    function select(record, proofIndex = qiu ? -1 : 0) {
+      state.activeStep = step(record, proofIndex);
       actions.renderBoard();
+      if (qiu || isType9(record)) render();
       actions.openReportPanel(elements.results);
       actions.focusMap();
       actions.setStatus(record.name + ' selected.', 'ok');
     }
     function render() {
       const key = gridKey();
-      if (renderedReports === state.reports && renderedGridKey === key) return;
+      const active = state.activeStep;
+      const selectedProof = qiu && active?.qiuRecord ? active
+        : active?.type9ProofIndex != null && isType9(active) ? active : null;
+      if (renderedReports === state.reports && renderedGridKey === key && renderedProof === selectedProof) return;
       renderedReports = state.reports;
       renderedGridKey = key;
+      renderedProof = selectedProof;
       elements.results.textContent = '';
       const reports = Object.values(state.reports || {}).filter(report => report.gridKey === key);
       if (!reports.length) {
@@ -120,7 +171,7 @@
       }
       const groups = new Map();
       for (const record of reports.flatMap(report => report.results)) {
-        const displayName = String(record.name || '').replace(/\bpattern\b/gi, 'construct');
+        const displayName = qiu ? record.name : String(record.name || '').replace(/\bpattern\b/gi, 'construct');
         const group = groups.get(displayName) || new Map();
         const signature = JSON.stringify([
           (record.basePairs || record.assignments || []).map(item =>
@@ -130,9 +181,15 @@
           grave ? [record.fishDigit, record.fishCells] : null,
           (record.alsRecords || []).map(als =>
             [als.alsAllCells, als.alsDigits]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+          record.avoidable ? [record.floor, record.restoredPairs] : null,
+          isType9(record) ? [record.guardianGroups, record.witnesses,
+            record.ringPathOptions || record.ringPaths, record.eliminations] : null,
+          qiu ? [record.proof, record.eliminations] : null,
         ]);
         const existing = group.get(signature);
-        if (existing) {
+        if (qiu || isType9(record)) {
+          group.set(signature, existing || record);
+        } else if (existing) {
           const eliminations = new Map([...existing.eliminations, ...record.eliminations]
             .map(item => [item.cell + ':' + item.digit, item]));
           group.set(signature, { ...existing, eliminations: [...eliminations.values()] });
@@ -150,9 +207,34 @@
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'chain-result';
-          button.textContent = step(record).desc;
+          const proofs = isType9(record) ? app.uniquenessSearch.type9Proofs(record) : [];
+          const selected = qiu ? selectedProof?.qiuRecord === record : selectedProof?.uniquenessRecord === record;
+          const overviewSelected = selected && (!qiu || selectedProof.qiuProofIndex === null);
+          button.classList.toggle('selected', overviewSelected);
+          button.textContent = proofs.length > 1
+            ? name + ' · ' + core.cellGroupName(record.cells) + ' => ' + core.formatRemovals(record.eliminations)
+            : step(record, qiu ? -1 : 0).desc;
+          if (qiu) button.setAttribute('aria-pressed', String(overviewSelected));
           button.addEventListener('click', () => select(record));
           folder.appendChild(button);
+          if (selected && qiu && qiuBranches(record).length) {
+            const choices = document.createElement('ul');
+            choices.className = 'chain-list';
+            for (const [index, branch] of qiuBranches(record).entries()) {
+              const choice = document.createElement('li');
+              const route = document.createElement('button');
+              route.type = 'button';
+              route.className = 'chain-result';
+              route.classList.toggle('selected', selectedProof.qiuProofIndex === index);
+              route.setAttribute('aria-pressed', String(selectedProof.qiuProofIndex === index));
+              route.textContent = qiuBranchText(record, branch);
+              route.addEventListener('click', () => select(record, index));
+              choice.appendChild(route);
+              choices.appendChild(choice);
+            }
+            folder.appendChild(choices);
+          } else if (selected && !qiu) app.uniquenessSearch.appendType9ProofOptions(folder, record, state.candidates,
+            core, selectedProof.type9ProofIndex, index => select(record, index));
         }
         elements.results.appendChild(folder);
       }
@@ -160,9 +242,10 @@
     function run(event, type = null) {
       event.preventDefault();
       event.stopPropagation();
-      const label = type ? (pug ? 'PUG Type ' : mug ? 'MUG Type ' : reverse ? 'Reverse-BUG Type ' : 'B.U.G Type ') + type.split('-')[0]
+      const avoidableType = type === '2,5' ? '2.1,5.1' : type?.startsWith('3') ? '3.1' : type ? type.split('-')[0] + '.1' : '';
+      const label = type ? (avoidable ? 'Avoidable B.U.G Type ' : pug ? 'PUG Type ' : mug ? 'MUG Type ' : reverse ? 'Reverse-BUG Type ' : 'B.U.G Type ') + (avoidable ? avoidableType : type.split('-')[0])
         + (type === '3' ? ' - ALS' : type.startsWith('3-') ? ' - ALS-' + (type === '3-chain' ? 'Chain' : type.slice(2).toUpperCase()) : '') : null;
-      const name = label || (pug ? 'PUG Type 1' : mug ? 'MUG Type 1' : title);
+      const name = qiu ? title + (type ? ' · ' + (core.qiuDeadlyPatternForms?.[type]?.label || type) : '') : label || title;
       const key = gridKey();
       const candidateGrid = state.candidates.map(values => [...values]);
       const originalGivens = reverse ? [...state.originalGivens] : undefined;
@@ -174,16 +257,19 @@
       actions.scheduleSearch(async () => {
         try {
           const reports = { ...state.reports };
-          const searches = grave ? [[(pug ? 'pug-type-' : 'mug-type-') + (type || '1'), name]] : reverse
+          const searches = qiu ? [[type || '3-digit', name]] : avoidable ? [[type || null, name]] : grave ? [[(pug ? 'pug-type-' : 'mug-type-') + (type || '1'), name]] : reverse
             ? (type ? [['reverse-type-' + type, label]]
               : [['reverse', 'Reverse-BUG'], ['reverse-lite', 'Reverse-BUG-Lite']])
             : type ? [['type-' + type, label]]
             : [['1', 'B.U.G +1'], ['n', 'B.U.G +n'], ['lite', 'B.U.G -Lite']];
           for (const [mode, label] of searches) {
-            const report = await actions.runSearchWorker(grave ? mode : reverse
+            const report = await actions.runSearchWorker(qiu ? 'qiu-deadly-pattern-' + mode : avoidable ? 'avoidable-bug' : grave ? mode : reverse
               ? mode.startsWith('reverse-type-') ? 'reverse-bug-type-' + type
                 : mode === 'reverse-lite' ? 'reverse-bug-lite' : 'reverse-bug' : 'bug-' + mode, {
-              candidateGrid, originalGivens, fixedGrid,
+              candidateGrid, grid: state.grid, givens: state.originalGivens, originalGivens, fixedGrid,
+              avoidableType: avoidable ? mode : undefined,
+              maxN: Math.max(1, Math.min(100, Number(document.getElementById('bugMaxN')?.value) || 14)),
+              maxStates: qiu ? 250000 : 16000,
             });
             if (gridKey() !== key) return;
             reports[mode] = { ...report, name: label, gridKey: key };
@@ -203,8 +289,16 @@
         }
       }, 0);
     }
-    elements.button.addEventListener('click', run);
-    if (grave) {
+    if (!qiu) elements.button.addEventListener('click', run);
+    if (qiu) {
+      for (const button of document.querySelectorAll('[data-qiu-type]')) {
+        button.addEventListener('click', event => run(event, button.dataset.qiuType));
+      }
+    } else if (avoidable) {
+      for (const button of document.querySelectorAll('[data-avoidable-bug-type]')) {
+        button.addEventListener('click', event => run(event, button.dataset.avoidableBugType));
+      }
+    } else if (grave) {
       const attribute = pug ? 'data-pug-type' : 'data-mug-type';
       for (const button of document.querySelectorAll('[' + attribute + ']')) {
         button.addEventListener('click', event => run(event, button.getAttribute(attribute)));
@@ -218,7 +312,7 @@
         button.addEventListener('click', event => run(event, button.dataset.bugType));
       }
     }
-    const prefix = pug ? 'pug' : mug ? 'mug' : reverse ? 'reverseBug' : 'bug';
+    const prefix = qiu ? 'qiu' : avoidable ? 'avoidableBug' : pug ? 'pug' : mug ? 'mug' : reverse ? 'reverseBug' : 'bug';
     const toggle = document.getElementById(prefix + 'Type3Toggle');
     const menu = document.getElementById(prefix + 'Type3Menu');
     toggle?.addEventListener('click', event => {

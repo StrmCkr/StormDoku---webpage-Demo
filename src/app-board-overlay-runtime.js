@@ -53,8 +53,6 @@
       drawChainSectorFrames,
       digitAnchor,
       drawArc,
-      sideAnchors,
-      digitBoundsFromAnchors,
       resolvedWeakDigits,
       moduleVisualSides,
       crossDigitAnchorPair,
@@ -81,7 +79,7 @@
       boardEl,
       documentRef,
       drawSideDigitBoxes,
-      closestAnchorPair,
+      groupedAnchorPair,
       drawArc,
     });
     const alsDofOverlayRenderer = appNamespace.alsDofOverlayRenderer.create({

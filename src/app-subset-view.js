@@ -6,7 +6,10 @@
     function render({ report, container, kind, selectedKey, subsetSizeName, cellGroupName,
       sectorGroupName, formatRemovals, onSelect }) {
       container.textContent = '';
-      if (!report) return;
+      if (!report) {
+        container.textContent = `No ${kind === 'hidden' ? 'Hidden' : 'Naked'} Subset search has been run.`;
+        return;
+      }
 
       const hidden = kind === 'hidden';
       const summary = documentRef.createElement('p');

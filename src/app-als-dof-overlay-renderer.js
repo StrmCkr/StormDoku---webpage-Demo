@@ -6,6 +6,18 @@
     boardEl, documentRef = global.document, drawArc,
     vantageClosestAnchorPair, groupedAnchorPair,
   }) {
+    function drawBridge(svg, pair, lane) {
+      const drawn = svg.querySelectorAll('.chain-weak-group');
+      for (const anchor of [pair.from, pair.to]) {
+        if (!anchor.bubble) continue;
+        const path = app.chainVisualGeometry.bubblePath(anchor.bubble);
+        if ([...drawn].some(outline => outline.getAttribute('d') === path)) continue;
+        app.chainSideBoxDrawing.drawDigitBubble(svg, anchor.bubble,
+          'strong-link-side-box strong-link-start-box chain-weak-group', documentRef);
+      }
+      drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5, lane);
+    }
+
     function render(record, vantage = false) {
       if (!record || !record.primaryA) return;
       const svg = documentRef.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -34,7 +46,7 @@
           for (const [digitIndex, digit] of digits.entries()) {
             const pair = anchorPair(left, right, digit, digit);
             if (!pair) continue;
-            drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5,
+            drawBridge(svg, pair,
               (index - (pathSides.length - 2) / 2) * 1.2 + (digitIndex - digitCenter) * .7);
           }
         }
@@ -51,7 +63,7 @@
         for (const [digitIndex, weakDigit] of weakDigits.entries()) {
           const pair = anchorPair(hubSide, side, weakDigit, weakDigit);
           if (!pair) continue;
-          drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5,
+          drawBridge(svg, pair,
             (index - center) * 1.2 + (digitIndex - digitCenter) * .7);
         }
         if (endpointSide) {
@@ -60,7 +72,7 @@
           for (const [digitIndex, terminalDigit] of terminalDigits.entries()) {
             const pair = anchorPair(side, endpointSide, terminalDigit, terminalDigit);
             if (!pair) continue;
-            drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5,
+            drawBridge(svg, pair,
               (index - center) * 1.2 + (digitIndex - terminalCenter) * .7);
           }
         }
@@ -87,7 +99,7 @@
         const digit = branch.rcc?.digit;
         if (!side || digit == null) continue;
         const pair = (vantage ? vantageClosestAnchorPair : groupedAnchorPair)(hubSide, side, digit, digit);
-        if (pair) drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5, 0);
+        if (pair) drawBridge(svg, pair, 0);
       }
       boardEl.appendChild(svg);
     }

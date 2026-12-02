@@ -82,6 +82,7 @@
     const internalMode = options.type === '7';
     const externalMode = options.type === '8';
     const type9Mode = options.type === '9';
+    const multiGuardianBase = externalMode || type9Mode;
     const alsMode = ['3', '3-xz', '3-xy', '3-chain'].includes(options.type);
     const variant = core.getVariantSettings?.() || {};
     const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
@@ -108,6 +109,7 @@
     const externalSearch = externalMode ? core.createExternalGuardianSearch(candidates,
       Math.max(1, Math.min(8, Number(options.maxDepth) || 4)), true) : null;
     const guardianAic = type9Mode ? core.createGuardianAic(candidates, {
+      ...options,
       maxDepth: Math.max(3, Math.min(24, Number(options.maxDepth) || 12)),
     }) : null;
     const fish = fishMode ? [...core.restrictedFishCycles(candidates, () => { states += 1; })] : [];
@@ -196,6 +198,7 @@
       let externalProofs;
       let guardianProof;
       let guardianGroups;
+      let footprintProof;
       if (alsMode) {
         if (!guardians.length) return;
         eliminations = [];
@@ -239,6 +242,9 @@
         guardianGroups = guardianDigits.map(digit => ({
           digit, cells: guardians.filter(item => item.digit === digit).map(item => item.cell),
         }));
+        footprintProof = verifyMugFootprints(basePairs, budget);
+        if (!footprintProof.complete) incompleteChecks += 1;
+        if (!footprintProof.verified || (permeable && footprintProof.footprints < 2)) return;
         guardianProof = guardianAic.analyze(cells, guardianGroups);
         if (!guardianProof) return;
         eliminations = guardianProof.eliminations;
@@ -248,16 +254,19 @@
         const cell = guardianCells[0];
         eliminations = basePairs.find(item => item.cell === cell).digits.map(digit => ({ cell, digit }));
       }
+      // ALS seeds are internal inputs; every final result needs a real effect.
       if (!alsMode && !eliminations.length) return;
-      const proof = verifyMugFootprints(basePairs, budget);
+      const proof = footprintProof || verifyMugFootprints(basePairs, budget);
       if (!proof.complete) incompleteChecks += 1;
       if (!proof.verified || (permeable && proof.footprints < 2)) return;
+      const name = (permeable ? 'PUG Type ' : 'MUG Type ') + type
+        + (guardianProof?.ring ? ' Ring' : guardianProof?.twoWay ? ' Two-Way' : '');
       const result = {
         tech: (permeable ? 'pug-type-' : 'mug-type-') + type,
-        name: (permeable ? 'PUG Type ' : 'MUG Type ') + type, cells,
+        name, cells,
         digits: [...new Set(basePairs.flatMap(item => item.digits))].sort((a, b) => a - b),
         basePairs, guardians, polyCells: cells.filter(cell => candidates[cell].length > 2), proof, eliminations,
-        ...(guardianProof ? { ...guardianProof, guardianGroups } : {}),
+        ...(guardianProof ? { ...guardianProof, guardianGroups, classification: name } : {}),
         ...(sectorLocks ? { sectorLocks } : {}),
         ...(internalLinks ? { internalLinks } : {}),
       };
@@ -282,9 +291,9 @@
             };
             const delta = candidates[left].length + candidates[right].length - 2 * common.length;
             if (!delta) add(common, 0);
-            if (!multiple && delta && (alsMode || sectorMode || fishMode || internalMode || externalMode
+            if (!multiple && delta && (alsMode || sectorMode || fishMode || internalMode || multiGuardianBase
               || common.length === Math.min(candidates[left].length, candidates[right].length))) {
-              add(common, alsMode || sectorMode || fishMode || internalMode || externalMode ? Number(common.length < candidates[left].length)
+              add(common, alsMode || sectorMode || fishMode || internalMode || multiGuardianBase ? Number(common.length < candidates[left].length)
                 + Number(common.length < candidates[right].length) : 1);
             }
             if (sectorMode) {
@@ -321,7 +330,7 @@
               walk(index + 1, guardianCount);
               for (const pair of slots[index]) {
                 const count = guardianCount + pair.guardianCount;
-                if (sectorMode ? count > 2 : !multiple && !alsMode && !fishMode && !internalMode && !externalMode && count > 1) continue;
+                if (sectorMode ? count > 2 : !multiple && !alsMode && !fishMode && !internalMode && !multiGuardianBase && count > 1) continue;
                 selected.push(pair);
                 walk(index + 1, count);
                 selected.pop();
@@ -347,7 +356,7 @@
         for (let a = 0; a < 3; a += 1) for (let b = 3; b < 6; b += 1) for (let c = 6; c < 9; c += 1) {
           const cells = lines.slice(band * 3, band * 3 + 3).flatMap(line => [line[a], line[b], line[c]]);
           if (cells.some(cell => candidates[cell].length < 2)) continue;
-          if (alsMode || sectorMode || fishMode || internalMode || externalMode) {
+          if (alsMode || sectorMode || fishMode || internalMode || multiGuardianBase) {
             if (!forumBudget.remaining) continue;
             const digits = [...new Set(cells.flatMap(cell => candidates[cell]))];
             for (let mask = 1; mask < (1 << digits.length) && forumBudget.remaining; mask += 1) {
@@ -434,7 +443,7 @@
           for (const { cell, digits } of seed.basePairs) {
             if (digits.length >= candidates[cell].length) continue;
             reductions.push(new Map([[cell, digits]]));
-            if (alsMode || fishMode || internalMode || externalMode) allGuardians.set(cell, digits);
+            if (alsMode || fishMode || internalMode || multiGuardianBase) allGuardians.set(cell, digits);
           }
           if (allGuardians.size > 1) reductions.push(allGuardians);
         }

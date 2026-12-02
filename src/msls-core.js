@@ -90,7 +90,7 @@
   // Every base cell requires one truth. Each selected cover admits at most
   // one truth. An assumed candidate consumes its covers and (if internal)
   // its cell; a deficit in the remaining cover capacity proves it false.
-  function evaluate(grid, cells, covers, searchData = null) {
+  function evaluate(grid, cells, covers, searchData = null, allowProofOnly = false) {
     const base = new Set(cells), counts = Array.from({length:81}, () => new Uint8Array(10));
     covers = [...new Map(covers.map(x => [`${x.house}:${x.digit}`, x])).values()];
     for (const {house, digit} of covers) {
@@ -107,7 +107,7 @@
         eliminations.push({r:Math.floor(id/9), c:id%9, digit});
       }
     }
-    if (!eliminations.length) return null;
+    if (!eliminations.length && !allowProofOnly) return null;
     const grouped = new Map();
     for (const {house, digit} of covers) {
       if (!grouped.has(house)) grouped.set(house, []);
@@ -365,6 +365,15 @@
   core.findMsls=findMsls;
   core.findMsAhs=findMsAhs;
   core.formatMsls=formatMsls;
-  core.evaluateMslsCovers=(grid,cells,covers)=>evaluate(normalize(grid),cells,covers);
+  core.evaluateMslsCovers=(grid,cells,covers)=>{syncHouses();return evaluate(normalize(grid),cells,covers);};
+  // Internal compound deductions still need a saturated cover certificate
+  // after its first eliminations have already been made. Search results
+  // continue to require an actual effect.
+  core.verifyMslsCovers=(grid,cells,covers)=>{
+    syncHouses();
+    if(new Set(cells).size!==cells.length || cells.some(cell=>!Number.isInteger(cell)||cell<0||cell>=81)
+      || covers.some(item=>!Number.isInteger(item.house)||!houses[item.house]||!Number.isInteger(item.digit)||item.digit<1||item.digit>9))return null;
+    return evaluate(normalize(grid),cells,covers,null,true);
+  };
 })(globalThis);
 

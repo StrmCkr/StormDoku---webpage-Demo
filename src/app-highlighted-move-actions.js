@@ -20,6 +20,9 @@
       if (!step || getBoardComplete()) return false;
       if (step.tech === 'last-man-standing') return !getPromotionQueue().length;
       const candidates = getCandidates();
+      if ((step.symmetryApplicable || step.exocetApplicable) && step.placements?.some(item => candidates[item.cell]?.length === 1
+        && candidates[item.cell][0] === item.digit
+        && !getPromotionQueue().some(queued => queued.cell === item.cell && queued.digit === item.digit))) return true;
       return (step.elim?.items || []).some(item =>
         (candidates[item.cell] || []).includes(item.digit));
     }

@@ -50,12 +50,12 @@
 
       const removed = context.core.applyEliminations(context.cand, step.elim);
       if (!removed.length) {
-        if (step.tech === 'last-man-standing') {
+        if (step.tech === 'last-man-standing' || ((step.symmetryApplicable || step.exocetApplicable) && step.placements?.length)) {
           const queued = context.queuePromotions(step, removed);
           if (!queued.length) {
             context.activeStep = null;
             context.lastRemoved = [];
-            context.setStatus('Last Man Standing found no promotable cell.', 'warn');
+            context.setStatus(`${context.displayTech(step.tech)} found no promotable cell.`, 'warn');
             return false;
           }
 

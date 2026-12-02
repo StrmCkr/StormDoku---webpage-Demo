@@ -3,8 +3,8 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
   function create({ boardEl, updateColouringSequenceControls }) {
-    function prepare(gridView) {
-      boardEl.textContent = '';
+    function prepare(gridView, { clear = true } = {}) {
+      if (clear) boardEl.textContent = '';
       updateColouringSequenceControls();
       boardEl.classList.toggle('vantage-board', gridView !== 'RC');
       boardEl.classList.toggle('vantage-rn', gridView === 'Rn');

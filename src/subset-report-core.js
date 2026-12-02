@@ -85,17 +85,26 @@
   }
 
   function isLocked(record, cells) {
-    const powerSet = Number(record.PowerSet);
     const sector = Number(record.alsSector ?? record.ahsSector);
     const size = cells.length;
-    if (!Number.isInteger(powerSet)) return false;
+    if (size !== 2 && size !== 3) return false;
+    const unit = core.UNITS[sector];
+    if (!unit) return false;
+    const positions = cells.map(cell => unit.indexOf(cell)).sort((left, right) => left - right);
+    if (positions[0] < 0) return false;
+    if (sector >= 27) {
+      // Variant houses may not have the same position layout as a box.
+      return core.ROWS.some(row => cells.every(cell => row.includes(cell)))
+        || core.COLS.some(col => cells.every(cell => col.includes(cell)))
+        || core.BOXES.some(box => cells.every(cell => box.includes(cell)));
+    }
+    // AHS PowerSet describes digits. The lock tables describe positions
+    // inside a house, so derive that key from the cells for either subset.
+    const powerSet = core.setTools.powerSetIndexes.get(positions.join(','));
     if (size === 2) {
       return sector < 18 ? ROW_COL_PAIRS.has(powerSet) : BOX_PAIRS.has(powerSet);
     }
-    if (size === 3) {
-      return sector < 18 ? ROW_COL_TRIPS.has(powerSet) : BOX_TRIPS.has(powerSet);
-    }
-    return false;
+    return sector < 18 ? ROW_COL_TRIPS.has(powerSet) : BOX_TRIPS.has(powerSet);
   }
 
   function buildNakedReport(cand, als) {

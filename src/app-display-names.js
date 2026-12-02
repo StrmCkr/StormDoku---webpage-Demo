@@ -1,7 +1,7 @@
 /* StormDoku display-name helpers. */
 (function installDisplayNames(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
-  const boxLineTechniques = new Set(['pointing', 'claiming', 'non-consecutive-line', 'non-consecutive-eri', 'non-consecutive-als', 'non-consecutive-als-dof', 'non-consecutive-als-dof-peer']);
+  const boxLineTechniques = new Set(['pointing', 'claiming', 'box-line-fish', 'non-consecutive-line', 'non-consecutive-eri', 'non-consecutive-als', 'non-consecutive-als-dof', 'non-consecutive-als-dof-peer']);
 
   function displayTech(tech) {
     if (boxLineTechniques.has(tech)) return 'Box - Line Reduction';

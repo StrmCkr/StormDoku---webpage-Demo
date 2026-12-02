@@ -18,6 +18,10 @@
         }
       }
 
+      if (step?.symmetryApplicable || step?.exocetApplicable) for (const item of step.placements || []) {
+        if (state.cand[item.cell]?.length === 1 && state.cand[item.cell][0] === item.digit) addPromotion(item.cell, item.digit);
+      }
+
       if (['naked-single', 'hidden-single'].includes(step?.tech)
         || step?.tech === 'last-man-standing') {
         for (const cell of step.at || step.vertices || []) {

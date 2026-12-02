@@ -2,8 +2,9 @@
 (function installHighlightedMove(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
-  function create({ getContext }) {
+  function create({ getContext, beforeResolve }) {
     function highlightedMoveStep() {
+      beforeResolve?.();
           const {
             activeStep,
             selectedAhsDofChainRecord,
@@ -51,6 +52,9 @@
             selectedThreeDMedusaMultiIndex,
             threeDMedusaMultiReport
           } = getContext();
+      if (activeStep?.symmetryPreview && !activeStep.symmetryApplicable) return null;
+      if (activeStep?.exocetRecord && !activeStep.exocetApplicable) return null;
+      if ((activeStep?.symmetryApplicable || activeStep?.exocetApplicable) && activeStep.placements?.length) return activeStep;
       if (activeStep?.elim?.items?.length || activeStep?.tech === 'last-man-standing') {
         return activeStep;
       }

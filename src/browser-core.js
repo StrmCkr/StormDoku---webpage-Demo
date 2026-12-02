@@ -950,6 +950,171 @@
     return variantBoxLineStepsM(cand)[0] || null;
   }
 
+  // A variant house can confine a digit to cells split across more than one
+  // classic row, column, or box.  In that case the ordinary BLR test above
+  // has no single cover house to use, but every cell in the common peer
+  // envelope still excludes the digit.  This is the Windoku case where a
+  // digit is limited to r7c6/r8c7 and therefore removes it from r8c4/r8c5.
+  function variantPeerEnvelopeStepsM(cand) {
+    const reports = [];
+    for (let sector = 27; sector < UNITS.length; sector += 1) {
+      const variantCells = UNITS[sector];
+      const name = variantUnitName(sector);
+      if (!variantCells || !name) continue;
+
+      for (let digit = 1; digit <= 9; digit += 1) {
+        const variantDigitCells = variantCells.filter(cell => cand[cell].includes(digit));
+        if (variantDigitCells.length < 2) continue;
+
+        const envelope = [...intersectPeerEnvelope(variantDigitCells)]
+          .filter(cell => !variantCells.includes(cell) && cand[cell].includes(digit));
+        if (!envelope.length) continue;
+
+        const removals = envelope.map(cell => ({ cell, digit }));
+        reports.push({
+          tech: 'variant-peer-envelope',
+          variant: true,
+          variantXor: {
+            kind: 'variant-peer-envelope',
+            digit,
+            leftCells: [...variantDigitCells],
+            rightCells: [],
+            envelopeCells: [...envelope],
+          },
+          desc: `Box - Line Reduction: (${digit}) ${name} ${cellGroupName(variantDigitCells)}`
+            + ` => ${formatRemovals(removals)}`,
+          elim: { items: removals },
+          digits: [digit],
+          at: variantDigitCells,
+          base: { type: 'variant', indices: [sector], name },
+          cover: { type: 'peer-envelope', cells: envelope },
+          vertices: variantDigitCells,
+        });
+      }
+    }
+    return reports;
+  }
+
+  function variantPeerEnvelopeStepM(cand) {
+    return variantPeerEnvelopeStepsM(cand)[0] || null;
+  }
+
+  // Windoku BLR has two distinct forms:
+  //   1. BLR Windoku: (sector ∩ W1) XOR (sector ∩ W2).
+  //   2. BLR Window:  (sector ∩ W) XOR (sector − W).
+  // In both cases the two sides exhaust the digit's candidates in the
+  // classic sector, so the common peer envelope of both sides is eliminated.
+  function variantLineXorStepsM(cand) {
+    const reports = [];
+    const variants = [];
+    for (let sector = CLASSIC_UNITS.length; sector < UNITS.length; sector += 1) {
+      const name = variantUnitName(sector);
+      // BLR Windoku uses the four actual highlighted windows.  The five
+      // disjoint WD sectors are separate variant units, but are not windows
+      // for either of these two rules.
+      if (name && /^W[1-4]$/.test(name)) variants.push(UNITS[sector]);
+    }
+    if (!variants.length) return reports;
+
+    const baseHouses = [];
+    for (let sector = 0; sector < CLASSIC_UNITS.length; sector += 1) {
+      const type = sector < 9 ? 'row' : sector < 18 ? 'col' : 'box';
+      const index = type === 'row' ? sector : type === 'col' ? sector - 9 : sector - 18;
+      baseHouses.push({
+        sector,
+        cells: UNITS[sector],
+        type,
+        index,
+      });
+    }
+
+    const seen = new Set();
+    const emit = (base, digit, left, right, envelope, tech) => {
+      const leftCells = [...new Set(left)].sort((a, b) => a - b);
+      const rightCells = [...new Set(right)].sort((a, b) => a - b);
+      const envelopeCells = [...new Set(envelope)].sort((a, b) => a - b);
+      const key = `${base.sector}|${digit}|${leftCells.join(',')}|${rightCells.join(',')}|${envelopeCells.join(',')}`;
+      const reverseKey = `${base.sector}|${digit}|${rightCells.join(',')}|${leftCells.join(',')}|${envelopeCells.join(',')}`;
+      if (seen.has(key) || seen.has(reverseKey)) return;
+      seen.add(key);
+      const removals = envelopeCells.map(cell => ({ cell, digit }));
+      reports.push({
+        tech,
+        variant: true,
+        variantXor: {
+          kind: tech,
+          digit,
+          leftCells,
+          rightCells,
+          envelopeCells,
+        },
+        desc: `Box - Line Reduction: (${digit}) ${cellGroupName(leftCells)} xor ${cellGroupName(rightCells)}`
+          + ` => ${formatRemovals(removals)}`,
+        elim: { items: removals },
+        digits: [digit],
+        at: [...new Set([...leftCells, ...rightCells])],
+        base: { type: base.type, indices: [base.index] },
+        cover: { type: 'peer-envelope', cells: envelopeCells },
+        vertices: [...new Set([...leftCells, ...rightCells])],
+      });
+    };
+
+    for (const base of baseHouses) {
+      for (let digit = 1; digit <= 9; digit += 1) {
+        const candidates = base.cells.filter(cell => cand[cell].includes(digit));
+        if (candidates.length < 2) continue;
+
+        // BLR Window: the active window versus the remainder of the same
+        // sector.  For example: b7 · W3 XOR (b7 − W3).
+        for (const variant of variants) {
+          const inside = candidates.filter(cell => variant.includes(cell));
+          const outside = candidates.filter(cell => !variant.includes(cell));
+          if (!inside.length || !outside.length) continue;
+          // If the outside side is itself wholly contained in another
+          // window, this is the two-window form below, not BLR Window.
+          // Prefer the more specific Windoku classification.
+          if (variants.some(other => other !== variant
+            && outside.every(cell => other.includes(cell)))) continue;
+          const envelope = [...intersectPeerEnvelope(candidates)]
+            .filter(cell => !base.cells.includes(cell) && cand[cell].includes(digit));
+          if (envelope.length) {
+            emit(
+              base,
+              digit,
+              inside,
+              outside,
+              envelope,
+              'variant-window-xor',
+            );
+          }
+        }
+
+        // BLR Windoku: two windows partition the digit's candidates in the
+        // sector.  This is the original W1/W3 line form.
+        for (let leftIndex = 0; leftIndex < variants.length; leftIndex += 1) {
+          const left = variants[leftIndex];
+          for (let rightIndex = leftIndex + 1; rightIndex < variants.length; rightIndex += 1) {
+            const right = variants[rightIndex];
+            const leftGroup = candidates.filter(cell => left.includes(cell) && !right.includes(cell));
+            const rightGroup = candidates.filter(cell => right.includes(cell) && !left.includes(cell));
+            if (!leftGroup.length || !rightGroup.length
+              || leftGroup.length + rightGroup.length !== candidates.length) continue;
+
+            const envelope = [...intersectPeerEnvelope(candidates)]
+              .filter(cell => !base.cells.includes(cell) && cand[cell].includes(digit));
+            if (!envelope.length) continue;
+            emit(base, digit, leftGroup, rightGroup, envelope, 'variant-windoku-xor');
+          }
+        }
+      }
+    }
+    return reports;
+  }
+
+  function variantLineXorStepM(cand) {
+    return variantLineXorStepsM(cand)[0] || null;
+  }
+
   function intersectPeerEnvelope(cells) {
     if (!cells.length) return new Set();
     const common = new Set(peersOf(cells[0]));
@@ -995,7 +1160,7 @@
         const sourceRef = houseRef(unitIndex);
         reports.push({
           tech: 'pointing',
-          desc: `Box - Line Reduction (${variantNames}): (${digit}) ${houseRefLabel(sourceRef)} XOR => ${formatRemovals(eliminations)}`,
+          desc: `Box - Line Reduction: (${digit}) ${houseRefLabel(sourceRef)} XOR => ${formatRemovals(eliminations)}`,
           elim: { items: eliminations },
           digits: [digit],
           at: [...leftCells, ...rightCells],
@@ -1032,7 +1197,7 @@
   function nonConsecutiveLineReport(line, window, sourceCells, eliminations, digit, label) {
     return {
       tech: 'non-consecutive-line',
-      desc: `Box - Line Reduction (Non-Consecutive): (${digit}) `
+      desc: `Box - Line Reduction: (${digit}) `
         + `${cellGroupName(window)} ${label} => ${formatRemovals(eliminations)}`,
       elim: { items: eliminations },
       digits: [digit],
@@ -1151,7 +1316,7 @@
             if (!eliminations.length) continue;
             reports.push({
               tech: 'non-consecutive-line',
-              desc: `Box - Line Reduction (Non-Consecutive): (${digit}) ${name} `
+              desc: `Box - Line Reduction: (${digit}) ${name} `
                 + `${sourceCount === 2 ? 'N-pair' : 'N-triple'} => ${formatRemovals(eliminations)}`,
               elim: { items: eliminations },
               digits: [digit],
@@ -1203,7 +1368,7 @@
           : 'consecutive N-triple';
       reports.push({
         tech: 'non-consecutive-als',
-        desc: `Box - Line Reduction (Non-Consecutive ALS): (${values.join('')}) `
+        desc: `Box - Line Reduction: (${values.join('')}) `
           + `${cellName(cell)} ${label} => ${formatRemovals(eliminations)}`,
         elim: { items: eliminations },
         digits: values,
@@ -1297,7 +1462,7 @@
             const label = sourceSize === 2 ? 'pair' : `size-${sourceSize} set`;
             reports.push({
               tech: 'non-consecutive-als-dof',
-              desc: `Box - Line Reduction (Non-Consecutive ALS-DOF): N=${digit}, `
+              desc: `Box - Line Reduction: N=${digit}, `
                 + `${houseRefLabel(boxRef)} outside ALS-DOF ${label} `
                 + `${cellGroupName(sourceCells)} => ${formatRemovals(eliminations)}`,
               elim: { items: eliminations },
@@ -1496,7 +1661,7 @@
               const removals = [{ cell: origin, digit: n }];
               reports.push({
                 tech: 'non-consecutive-als-dof-peer',
-                desc: `Box - Line Reduction (Non-Consecutive ALS-DOF N-Peer): `
+                desc: `Box - Line Reduction: `
                   + `N=(${n})${cellName(origin)} => peer ALS-DOF `
                   + `${cellGroupName(sourceCells)} ${gappedReduction ? 'gapped ' : ''}consecutive `
                   + `DOF=${dof} (${consecutiveSets.join(',')}) leaves ${sourceSize} cells `
@@ -1580,7 +1745,7 @@
           : { type: 'box', indices: [box] };
         reports.push({
           tech: 'non-consecutive-eri',
-          desc: `Box - Line Reduction (Non-Consecutive ERI): (${digit}) `
+          desc: `Box - Line Reduction: (${digit}) `
             + `${houseRefLabel(boxRef)} ${['', 'N-single', 'N-pair', 'N-triple', 'N-quad', 'N-quint'][sourceCount]} `
             + `=> ${formatRemovals(eliminations)}`,
           elim: { items: eliminations },
@@ -1719,6 +1884,10 @@
 
     const variantStep = variantBoxLineStepM(cand);
     if (variantStep) return variantStep;
+    const variantEnvelopeStep = variantPeerEnvelopeStepM(cand);
+    if (variantEnvelopeStep) return variantEnvelopeStep;
+    const variantXorStep = variantLineXorStepM(cand);
+    if (variantXorStep) return variantXorStep;
     return antiChessBoxLineStepM(cand);
   }
 
@@ -1730,6 +1899,7 @@
       () => boxLineStepM(cand),
       () => variantBoxLineStepM(cand),
       () => antiChessBoxLineStepM(cand),
+      () => boxLineCoverSteps(cand, true)[0],
       () => nonConsecutiveAdjacentPairStepsM(cand)[0],
       () => nonConsecutiveTripleLineStepsM(cand)[0],
       () => nonConsecutiveDiagonalStepsM(cand)[0],
@@ -1748,9 +1918,84 @@
     return null;
   }
 
-  // The hierarchy uses boxLineStep() because it must return one deterministic
-  // move.  The manual BLR panel needs the complete classic list, though, so
-  // keep that reporting search separate from the hierarchy path.
+  function boxLineCoverSteps(cand, firstOnly = false) {
+    if (UNITS.length === CLASSIC_UNITS.length) return [];
+    const sectorsByCell = Array.from({ length: 81 }, () => []);
+    UNITS.forEach((cells, sector) => {
+      for (const cell of cells) sectorsByCell[cell].push(sector);
+    });
+
+    const reports = [];
+    for (const coverCount of [2, 3]) {
+      for (let base = 0; base < UNITS.length; base++) {
+        const baseCells = UNITS[base];
+        for (const digit of DIGITS) {
+          const seats = baseCells.filter(cell => cand[cell].includes(digit));
+          if (seats.length < 2) continue;
+          const fullMask = (1 << seats.length) - 1;
+          const masks = UNITS.map(unit => seats.reduce(
+            (mask, cell, index) => unit.includes(cell) ? mask | (1 << index) : mask, 0,
+          ));
+          const groups = new Map();
+
+          // Assuming the target is true blocks the digit in every chosen
+          // cover. If their union contains all base seats, that assumption
+          // leaves the base house with nowhere to put the digit.
+          for (const target of intersectPeerEnvelope(seats)) {
+            if (baseCells.includes(target) || !cand[target].includes(digit)) continue;
+            const covers = sectorsByCell[target].filter(sector => masks[sector] && masks[sector] !== fullMask);
+            const visit = (start, chosen, covered) => {
+              if (chosen.length === coverCount) {
+                if (covered !== fullMask) return;
+                const key = chosen.join(',');
+                if (!groups.has(key)) groups.set(key, { coverSectors: [...chosen], items: [] });
+                groups.get(key).items.push({ cell: target, digit });
+                return;
+              }
+              for (let i = start; i <= covers.length - (coverCount - chosen.length); i++) {
+                const sector = covers[i];
+                const mask = masks[sector];
+                // Each cover must contribute a different part of the base.
+                if (chosen.some(previous => {
+                  const overlap = mask & masks[previous];
+                  return overlap === mask || overlap === masks[previous];
+                })) continue;
+                chosen.push(sector);
+                visit(i + 1, chosen, covered | mask);
+                chosen.pop();
+              }
+            };
+            visit(0, [], 0);
+          }
+
+          for (const { coverSectors, items } of groups.values()) {
+            const k = coverCount - 1;
+            const cells = items.map(item => item.cell);
+            reports.push({
+              tech: 'box-line-fish',
+              size: 1,
+              k,
+              desc: `Box - Line Reduction: (${digit}) ${sectorGroupName([base])} / `
+                + `${sectorGroupName(coverSectors)} => ${formatRemovals(items)}`,
+              elim: { items },
+              digits: [digit],
+              baseSectors: [base],
+              coverSectors,
+              fishCells: seats,
+              vertices: seats,
+              overcovered: cells,
+              triCovered: k === 2 ? cells : [],
+            });
+            if (firstOnly) return reports;
+          }
+        }
+      }
+    }
+    return reports;
+  }
+
+  // The hierarchy uses boxLineStep() to return one deterministic move.
+  // The manual BLR panel needs the complete report list.
   function findBoxLineReports(cand) {
     const reports = [];
     for (let digit = 1; digit <= 9; digit += 1) {
@@ -1836,7 +2081,10 @@
     // also the stable tie-break order used by Next and the manual BLR panel.
     // Classic pointing/claiming was collected above.
     reports.push(...variantBoxLineStepsM(cand).map(step => ({ ...step, variant: true })));
+    reports.push(...variantPeerEnvelopeStepsM(cand));
+    reports.push(...variantLineXorStepsM(cand));
     reports.push(...(antiChessBoxLineStepsM(cand) || []).map(step => ({ ...step, variant: true })));
+    reports.push(...boxLineCoverSteps(cand));
     reports.push(...nonConsecutiveAdjacentPairStepsM(cand));
     reports.push(...nonConsecutiveTripleLineStepsM(cand));
     reports.push(...nonConsecutiveDiagonalStepsM(cand));

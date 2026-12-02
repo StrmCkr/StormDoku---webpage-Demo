@@ -3,6 +3,12 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
   function create({ core, openXWingSubclass }) {
+    function hasPrimaryType(step, type, name) {
+      return step.linkType == null
+        ? String(step.linkTypeName || '').toUpperCase() === name
+        : Number(step.linkType) === type;
+    }
+
     function chainEriCount(chain) {
       const steps = chain.steps || [];
       if (!steps.length) return 0;
@@ -20,12 +26,8 @@
           step.weakToDigit,
         ].map(Number).filter(digit => Number.isInteger(digit) && digit >= 1 && digit <= 9));
         for (const digit of chainDigits) allDigits.add(digit);
-        const typeNames = [
-          step.linkTypeName,
-          ...(Array.isArray(step.linkTypeNames) ? step.linkTypeNames : []),
-        ].map(name => String(name || '').toUpperCase());
         const isEri = step.family === 'SL'
-          && (Number(step.linkType) === core.ERI || typeNames.includes('ERI'));
+          && hasPrimaryType(step, core.ERI, 'ERI');
         if (!isEri) {
           allStepsAreEri = false;
           continue;
@@ -58,12 +60,8 @@
           }
         }
         if (stepDigits.size !== 1) return false;
-        const names = [
-          step.linkTypeName,
-          ...(Array.isArray(step.linkTypeNames) ? step.linkTypeNames : []),
-        ].map(name => String(name || '').toUpperCase());
         if (step.family !== 'SL'
-          || (Number(step.linkType) !== core.ERI && !names.includes('ERI'))) return false;
+          || !hasPrimaryType(step, core.ERI, 'ERI')) return false;
       }
       if (digits.size !== 1) return false;
       return true;
@@ -82,12 +80,8 @@
         ].map(Number).filter(digit => Number.isInteger(digit) && digit >= 1 && digit <= 9));
         for (const digit of stepDigits) digits.add(digit);
         if (stepDigits.size !== 1) return false;
-        const names = [
-          step.linkTypeName,
-          ...(Array.isArray(step.linkTypeNames) ? step.linkTypeNames : []),
-        ].map(name => String(name || '').toUpperCase());
-        const isEri = Number(step.linkType) === core.ERI || names.includes('ERI');
-        const isBilocal = Number(step.linkType) === 0 || names.includes('BILOCAL');
+        const isEri = hasPrimaryType(step, core.ERI, 'ERI') || step.secondaryTypes?.includes('ERI');
+        const isBilocal = hasPrimaryType(step, 0, 'BILOCAL');
         if (isEri) eriCount += 1;
         else if (!isBilocal) return false;
       }
@@ -112,7 +106,7 @@
         && (eriCount > 0 || explicitEriName)) {
         return 'ERI Chain';
       }
-      if (emptyRectangleChain(chain)) return 'Empty Rectangle';
+      if (/^Empty Rectangle$/i.test(name) || emptyRectangleChain(chain)) return 'Empty Rectangle';
       if (/^(?:Finned|Sashimi) X-Wing$/i.test(name)) return name;
       if (/^(?:2-String Kite|Skyscraper|X-Wing)$/i.test(name)) return name;
       return null;

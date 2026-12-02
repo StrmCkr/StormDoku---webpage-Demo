@@ -47,9 +47,68 @@
     return math.completeAutomorphismSearch(values, rowMaps, columnMaps, preservesVariants,
       math.structuralPermutation, math.structuralDigitMap);
   }
+  function classKey(permutation) {
+    const cycles = (elements, map) => {
+      const seen = new Set(); const result = [];
+      for (const start of elements) {
+        if (seen.has(start)) continue;
+        const cycle = [];
+        for (let item = start; !seen.has(item); item = map[item]) { seen.add(item); cycle.push(item); }
+        result.push(cycle);
+      }
+      return result;
+    };
+    const axisClass = axis => {
+      const bands = [0, 1, 2];
+      const bandMap = bands.map(band => Math.floor(axis[3 * band] / 3));
+      return cycles(bands, bandMap).map(cycle => {
+        const offsets = bands.map(offset => {
+          for (const band of cycle) offset = axis[3 * band + offset] % 3;
+          return offset;
+        });
+        return cycle.length + ':' + cycles(bands, offsets).map(inner => inner.length).sort().join('');
+      }).sort().join('/');
+    };
+    const row = cell => Math.floor(cell / 9);
+    const transposed = row(permutation[0]) !== row(permutation[1]);
+    const layout = transposed ? permutation.map(cell => permutation[cell]) : permutation;
+    const rows = axisClass(Array.from({ length: 9 }, (_, index) => row(layout[9 * index])));
+    if (transposed) return 'T:' + rows;
+    const cols = axisClass(Array.from({ length: 9 }, (_, index) => layout[index] % 9));
+    return [rows, cols].sort().join('|');
+  }
+  let classes;
+  function classify(permutation) {
+    classes ||= new Map(Object.entries(getRecords()).flatMap(([family, records]) => records
+      .filter(record => record.testedSequence === record.sequence)
+      .map(record => [classKey(record.permutation), { ...record, family }])));
+    return classes.get(classKey(permutation));
+  }
+  function classifyComplete(records, families) {
+    const matches = new Map(families.map(family => [family, []]));
+    const foundClasses = new Set();
+    let unclassifiedTotal = 0;
+    const entries = records.map(record => {
+      if (app.toyMath.isIdentityPermutation(record.permutation)) return { ...record, label: 'Identity' };
+      const symmetry = classify(record.permutation);
+      if (!symmetry) {
+        unclassifiedTotal++;
+        return { ...record, label: 'Unclassified symmetry' };
+      }
+      const entry = { ...record, classId: symmetry.M, family: symmetry.family,
+        label: app.toyCatalog.familyLabels[symmetry.family] + ' · ' + symmetry.name + ' · Class ' + symmetry.M };
+      foundClasses.add(symmetry.M);
+      matches.get(symmetry.family)?.push(entry);
+      return entry;
+    });
+    return { records: entries, matches, classTotal: foundClasses.size,
+      matchedFamilyCount: [...matches.values()].filter(entries => entries.length).length, unclassifiedTotal };
+  }
   app.toyCatalog = {
     getRecords,
     completeSearch,
+    classify,
+    classifyComplete,
     records: {
       fixedBoxes: [
         { name: 'Mini-Rows (MR)', sequence: 'C', M: 8, N: 107495424, L: 3, F: 0, methods: 'N', alias: 'Mini-Columns (MC)' },
@@ -108,4 +167,4 @@
     },
     renderAutomorphCatalog,
   };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

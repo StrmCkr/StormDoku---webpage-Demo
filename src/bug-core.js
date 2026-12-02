@@ -114,6 +114,7 @@
       if (!eliminations.length && !options.includePatterns) return;
       const resultMode = fullGrid ? poly.length === 1 ? '1' : 'n' : 'lite';
       const polyCells = selectedCells.filter(cell => candidates[cell].length > 2);
+      if (options.maxN && polyCells.length > options.maxN) return;
       results.push({
         tech: 'bug-' + resultMode, name: resultMode === '1' ? 'B.U.G +1'
           : resultMode === 'lite' ? 'B.U.G -Lite +' + polyCells.length : 'B.U.G +' + polyCells.length,

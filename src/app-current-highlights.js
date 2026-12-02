@@ -11,7 +11,8 @@
         buildAlsAhsHighlightContext, strongLinkDisplayGroups,
         selectedStrongLinkType, selectedStrongLinkIndex,
         buildStrongLinkHighlightContext, selectColouringHighlightRecords,
-        activeStep, threeDMedusaMultiReport, multiColoringReport,
+        activeStep: activeStepValue, selectedBoxLineStep,
+        threeDMedusaMultiReport, multiColoringReport,
         threeDMedusaReport, simpleColoringReport,
         selectedThreeDMedusaMultiIndex, selectedMultiColoringIndex,
         selectedThreeDMedusaIndex, selectedSimpleColoringIndex,
@@ -20,6 +21,7 @@
         activeDigitHighlights, candidateSizeFilterStyle, AHS_RECORD_COLOR,
       } = getContext();
 
+      const activeStep = activeStepValue || selectedBoxLineStep?.() || null;
       const selectedDofRecord = selectedAlsDofRecord();
       const hydraRecord = selectedDofRecord?.hasHydra ? selectedDofRecord : selectedHydraRecord();
       const hydraChains = [...new Set((hydraRecord?.hydraBranches || [])
@@ -133,7 +135,16 @@
       } = colouringMarks;
       const removed = lastRemoved;
       const chainRemoved = chain?.eliminations || [];
-      const activeStepRemoved = activeStep?.elim?.items || [];
+      const symmetry = activeStep?.symmetryPreview;
+      const symmetryPreview = symmetry ? {
+        cells: new Set(symmetry.cells),
+        order: new Map(symmetry.order),
+        inspection: symmetry.inspection === true,
+        chains: symmetry.chains,
+        retained: new Set(symmetry.retained),
+        placed: new Set(symmetry.placed),
+      } : null;
+      const activeStepRemoved = symmetry?.removed || activeStep?.elim?.items || [];
       const highlightContext = buildActiveStepHighlightContext({
         activeStep,
         removed,
@@ -157,11 +168,17 @@
         endofins,
         patternDigits,
         externalGuardAtoms,
+        uniquenessForcingOnAtoms,
+        uniquenessForcingOffAtoms,
         chromaticRecord,
         chromaticCells,
         chromaticCoreCells,
         chromaticGuardians,
         chromaticDigits,
+        variantXor,
+        variantXorLeftCells,
+        variantXorRightCells,
+        variantXorEnvelopeCells,
         candidateSizeFilterCells,
         baseCells,
         coverCells,
@@ -177,6 +194,8 @@
 
       return {
         activeDigits: activeDigitHighlights,
+        symmetryPreview,
+        exocetPreview: activeStep?.exocetPreview || null,
         isHydra: !!hydraRecord,
         hydraChains,
         candidateSizeFilterCells,
@@ -195,12 +214,18 @@
         endofins,
         patternDigits,
         externalGuardAtoms,
+        uniquenessForcingOnAtoms,
+        uniquenessForcingOffAtoms,
         isChromatic: !!chromaticRecord,
         chromaticRecord,
         chromaticCells,
         chromaticCoreCells,
         chromaticGuardians,
         chromaticDigits,
+        variantXor,
+        variantXorLeftCells,
+        variantXorRightCells,
+        variantXorEnvelopeCells,
         baseCells,
         coverCells,
         fishCells,

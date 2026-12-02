@@ -9,15 +9,15 @@
     getSource,
     usesSolution,
     hasGridInformation,
-    buildMiniLex,
-    getFamilyRecords,
-    searchAutomorphisms,
-    getSearchOptions,
+    searchInBackground,
+    renderMiniLex,
+    setBusy,
+    isEpochActive,
     renderSearch,
     resultsEl,
     setStatus,
   }) {
-    function run() {
+    async function run() {
       if (isBusy()) return;
       const familyNames = getSelectedFamilies();
       if (!familyNames.length) {
@@ -35,40 +35,48 @@
         setStatus('Automorphic search needs grid information.', 'warn');
         return;
       }
-      const miniLex = buildMiniLex();
-      if (!miniLex) {
-        resultsEl.textContent = 'Mini-lex canonicalization could not be built for this source.';
-        setStatus('Automorphic search could not build the Mini-lex grid.', 'warn');
-        return;
-      }
       const fullFamilySearch = familyNames.length === Object.keys(familyLabels).length;
-      const search = searchAutomorphisms(
-        familyNames,
-        getFamilyRecords(),
-        comparison.source,
-        comparison.target,
-        miniLex.values,
-        fullFamilySearch,
-        getSearchOptions(),
-      );
-      const { matches, completeMatches, tested, total, namedTotal } = search;
-      renderSearch({
-        mode: comparison.mode,
-        tested,
-        total,
-        namedTotal,
-        fullFamilySearch,
-        matches,
-        completeMatches,
-        familyNames,
-        labels: familyLabels,
-      });
-      setStatus(
-        total
-          ? `Automorphic search found ${total} digit-renamed ${total === 1 ? 'identity' : 'identities'}.`
-          : 'Automorphic search found no identities.',
-        total ? 'ok' : 'warn',
-      );
+      const epoch = setBusy(true);
+      setStatus('Searching automorphisms in the background…');
+      try {
+        const { search, miniLex } = await searchInBackground({ comparison, familyNames, fullFamilySearch });
+        if (!isEpochActive(epoch)) return;
+        const current = getSource();
+        if (current.mode !== comparison.mode || JSON.stringify(current.source) !== JSON.stringify(comparison.source)
+          || JSON.stringify(getSelectedFamilies()) !== JSON.stringify(familyNames)) {
+          setStatus('Automorphic search input changed. Run Search again.', 'warn');
+          return;
+        }
+        if (!miniLex) throw new Error('Mini-lex canonicalization could not be built.');
+        renderMiniLex(miniLex);
+        const { matches, completeMatches, tested, total, namedTotal, classTotal, matchedFamilyCount, unclassifiedTotal } = search;
+        renderSearch({
+          mode: comparison.mode,
+          tested,
+          total,
+          namedTotal,
+          classTotal,
+          matchedFamilyCount,
+          unclassifiedTotal,
+          fullFamilySearch,
+          matches,
+          completeMatches,
+          familyNames,
+          labels: familyLabels,
+        });
+        setStatus(
+          total
+            ? `Automorphic search found ${total} digit-renamed ${total === 1 ? 'identity' : 'identities'}.`
+            : 'Automorphic search found no identities.',
+          total ? 'ok' : 'warn',
+        );
+      } catch (error) {
+        if (isEpochActive(epoch) && error?.name !== 'AbortError') {
+          setStatus('Automorphic search failed: ' + error.message, 'warn');
+        }
+      } finally {
+        setBusy(false, epoch);
+      }
     }
 
     return { run };

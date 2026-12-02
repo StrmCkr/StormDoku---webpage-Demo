@@ -19,6 +19,8 @@
         ? core.cloneCandidates(startingCandidates)
         : core.allCandidates(state.puzzle);
       // Keep every technique panel and selection on the same reset path.
+      actions.resetSymmetricalPlacementReport?.();
+      actions.resetExocetReport?.();
       actions.resetAnalysisAfterPlayerEdit();
       state.cycle = 0;
       state.activeStep = null;

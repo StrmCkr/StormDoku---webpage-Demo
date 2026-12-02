@@ -8,14 +8,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>StormDoku: on-line | off-line</title>
-  <link rel="stylesheet" href="./src/app.css?v=20261119-02">
+  <link rel="stylesheet" href="./src/app.css?v=20261202-01">
 </head>
 <body>
   <header>
     <div class="header-brand">
       <h1>StormDoku: <span title="Hosted use: the page may load its normal worker scripts and OCR resources when available.">on-line</span> | <span title="Local use: open the repository's index.html directly from file:// and use the bundled solver worker without a server or internet connection.">off-line</span></h1>
       <p class="topline">Generator, candidates, subsets, fish, chains, and structures demonstrator for regular Sudoku 9x9 grids, Sudoku X, Anti-Knight, Anti-King, Non-Consecutive, and Windoku.</p>
-      <p class="app-meta">Alpha v0.6.84 | <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">GNU GPL-3.0-or-later</a></p>
+      <p class="app-meta">Alpha v0.6.92 | <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">GNU GPL-3.0-or-later</a></p>
     </div>
   </header>
 
@@ -419,6 +419,17 @@
           </div>
         </div>
       </dialog>
+      <dialog id="puzzleLoadDialog" class="puzzle-load-dialog" aria-labelledby="puzzleLoadTitle"
+        aria-describedby="puzzleLoadWarning">
+        <form class="puzzle-load-dialog-body" method="dialog">
+          <h2 id="puzzleLoadTitle">Grid Warning</h2>
+          <p id="puzzleLoadWarning"></p>
+          <div class="puzzle-load-actions">
+            <button class="secondary" type="submit" value="discard" autofocus>Discard</button>
+            <button type="submit" value="keep">Keep</button>
+          </div>
+        </form>
+      </dialog>
       <fieldset class="settings-dock">
         <legend>Settings</legend>
         <div class="settings-dock-actions">
@@ -426,13 +437,17 @@
             popovertarget="chainSettingsPopover" popovertargetaction="toggle">
             A.I.C | ALS
           </button>
+          <button id="alsAhsAlcSettingsButton" class="secondary" type="button"
+            popovertarget="alsAhsAlcSettingsPopover" popovertargetaction="toggle">
+            DOF: ALS / AHS / ALC
+          </button>
           <button id="fishSettingsButton" class="secondary" type="button"
             popovertarget="fishSettingsPopover" popovertargetaction="toggle">
             Fish
           </button>
-          <button id="alsAhsAlcSettingsButton" class="secondary" type="button"
-            popovertarget="alsAhsAlcSettingsPopover" popovertargetaction="toggle">
-            DOF: ALS / AHS / ALC
+          <button id="exocetSettingsButton" class="secondary" type="button"
+            popovertarget="exocetSettingsPopover" popovertargetaction="toggle">
+            Exocet
           </button>
           <button id="mslsSettingsButton" class="secondary" type="button"
             popovertarget="mslsSettingsPopover" popovertargetaction="toggle">
@@ -442,15 +457,21 @@
             popovertarget="chromaticSettingsPopover" popovertargetaction="toggle">
             Chromatic
           </button>
+          <button id="bugSettingsButton" class="secondary" type="button"
+            popovertarget="bugSettingsPopover" popovertargetaction="toggle">
+            B.U.G.
+          </button>
+        </div>
+        <div class="settings-dock-player-actions">
+          <button id="playerControlsButton" class="secondary" type="button"
+            popovertarget="playerControlsPopover" popovertargetaction="toggle">
+            Player Controls
+          </button>
           <button id="difficultySettingsButton" class="secondary" type="button"
             popovertarget="difficultySettingsPopover" popovertargetaction="toggle">
             Difficulty
           </button>
         </div>
-        <button id="playerControlsButton" class="secondary" type="button"
-          popovertarget="playerControlsPopover" popovertargetaction="toggle">
-          Player Controls
-        </button>
         <div id="playerControlsPopover" class="overlay-information-key" popover>
           <div class="overlay-key-grid">
             <label class="player-controls-toggle" title="Show givens/solved in Rn,Cn,Bn space">
@@ -488,6 +509,75 @@
         </div>
       </fieldset>
     </section>
+
+    <div class="settings-popover-holder">
+      <div id="exocetSettingsPopover" class="chain-settings-popover" popover>
+        <div class="chain-settings-grid">
+          <fieldset class="chain-settings-fieldset">
+            <legend>Exocet / Inverse</legend>
+            <div class="chain-settings-row">
+              <label title="Minimum ALS degree of freedom allowed for Exocet and Inverse searches. Zero includes DOF 0 structures.">
+                Minimum ALS DOF
+                <input id="exocetAlsDofMin" type="number" min="0" max="8" step="1" value="0">
+              </label>
+              <label title="Maximum ALS degree of freedom allowed for Exocet and Inverse searches.">
+                Maximum ALS DOF
+                <input id="exocetAlsDofMax" type="number" min="0" max="8" step="1" value="3">
+              </label>
+              <label title="Maximum number of ALS bases or covers used by Exocet and Inverse searches.">
+                Maximum ALS count
+                <input id="exocetMaxAls" type="number" min="1" max="9" step="1" value="4">
+              </label>
+              <label title="Minimum number of AHS controls or covers used by Exocet and Inverse searches.">
+                Minimum AHS count
+                <input id="exocetMinAhs" type="number" min="1" max="9" step="1" value="3">
+              </label>
+              <label title="Maximum number of AHS controls or covers used by Exocet and Inverse searches.">
+                Maximum AHS count
+                <input id="exocetMaxAhs" type="number" min="1" max="9" step="1" value="6">
+              </label>
+              <label title="Number of primary AHS covers on the forward Exocet side. Additional AHS covers are +k.">
+                Primary AHS count
+                <input id="exocetPrimaryAhs" type="number" min="1" max="9" step="1" value="3">
+              </label>
+              <label title="Allowed DOF range for the primary forward AHS covers.">
+                Primary AHS DOF
+                <span><input id="exocetAhsDofMin" type="number" min="0" max="8" step="1" value="1">–<input id="exocetAhsDofMax" type="number" min="0" max="8" step="1" value="3"></span>
+              </label>
+              <label title="Allowed DOF range for additional +k forward AHS covers.">
+                +k AHS DOF
+                <span><input id="exocetExtraAhsDofMin" type="number" min="0" max="8" step="1" value="1">–<input id="exocetExtraAhsDofMax" type="number" min="0" max="8" step="1" value="3"></span>
+              </label>
+              <label title="Allowed DOF range for inverse AHS controls.">
+                Inverse AHS DOF
+                <span><input id="exocetInverseAhsDofMin" type="number" min="0" max="8" step="1" value="1">–<input id="exocetInverseAhsDofMax" type="number" min="0" max="8" step="1" value="8"></span>
+              </label>
+              <label title="Allowed DOF range for additional inverse ALS covers.">
+                Inverse +k ALS DOF
+                <span><input id="exocetInverseExtraAlsDofMin" type="number" min="0" max="8" step="1" value="0">–<input id="exocetInverseExtraAlsDofMax" type="number" min="0" max="8" step="1" value="8"></span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-popover-holder">
+      <div id="bugSettingsPopover" class="chain-settings-popover" popover>
+        <div class="chain-settings-grid">
+          <fieldset class="chain-settings-fieldset">
+            <legend>B.U.G. +n</legend>
+            <div class="chain-settings-row">
+              <label title="Search B.U.G. +1 through the selected maximum poly-valued-cell count.">
+                Maximum +n size
+                <input id="bugMaxN" type="number" min="1" max="100" step="1" value="14">
+              </label>
+              <span class="settings-help-text">Search range: +1 through this value.</span>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </div>
 
     <div class="settings-popover-holder">
       <div id="difficultySettingsPopover" class="difficulty-settings-popover" popover>
@@ -1426,7 +1516,7 @@
               title="Search for hidden subsets">Search</button>
           </summary>
           <div class="pom-body">
-            <div id="hiddenSubsetResults" class="pom-results"></div>
+            <div id="hiddenSubsetResults" class="pom-results">No Hidden Subset search has been run.</div>
           </div>
         </details>
         <details class="pom-panel" id="nakedSubsetPanel">
@@ -1436,17 +1526,17 @@
               title="Search for naked subsets">Search</button>
           </summary>
           <div class="pom-body">
-            <div id="nakedSubsetResults" class="pom-results"></div>
+            <div id="nakedSubsetResults" class="pom-results">No Naked Subset search has been run.</div>
           </div>
         </details>
         <details class="pom-panel" id="boxLinePanel">
           <summary>
-            <h2>Box Line Reduction</h2>
+            <h2>Box - Line Reduction</h2>
             <button id="boxLineBuild" class="secondary search-action" type="button"
-              title="Search for all available Box Line Reduction moves">Search</button>
+              title="Search for all available Box - Line Reduction moves">Search</button>
           </summary>
           <div class="pom-body">
-            <div id="boxLineResults" class="pom-results"></div>
+            <div id="boxLineResults" class="pom-results">No Box - Line Reduction search has been run.</div>
           </div>
         </details>
         <details class="pom-panel" id="fishPanel">
@@ -1456,7 +1546,7 @@
               title="Search for NxN+K Fish">Search</button>
           </summary>
           <div class="pom-body">
-            <div id="fishResults" class="pom-results"></div>
+            <div id="fishResults" class="pom-results">No Fish search has been run.</div>
           </div>
         </details>
         <details class="pom-panel" id="alsSearchPanel">
@@ -1479,15 +1569,15 @@
           </summary>
           <div class="pom-body">
             <div id="alsSearchResults" class="pom-results">No ALS search has been run.</div>
-            <section class="move-type-group">
+            <section class="move-type-group als-secondary-result" data-result-panel="als-dof" hidden>
               <h3>ALS - DOF</h3>
               <div id="alsDofResults" class="pom-results">No ALS-DOF net search has been run.</div>
             </section>
-            <section class="move-type-group">
+            <section class="move-type-group als-secondary-result" data-result-panel="als-dof-chain" hidden>
               <h3>ALS - DOF Chains</h3>
               <div id="alsDofChainResults" class="pom-results">No ALS-DOF chain search has been run.</div>
             </section>
-            <section class="move-type-group">
+            <section class="move-type-group als-secondary-result" data-result-panel="als-hydra" hidden>
               <h3>ALS - Hydra</h3>
               <div id="alsHydraResults" class="pom-results">No ALS-Hydra search has been run.</div>
             </section>
@@ -1513,8 +1603,8 @@
           </summary>
           <div class="pom-body">
             <div id="ahsSearchResults" class="pom-results">No AHS search has been run.</div>
-            <div id="ahsDofResults" class="pom-results">No AHS-DOF search has been run.</div>
-            <div id="ahsDofChainResults" class="pom-results">No AHS-DOF chain search has been run.</div>
+            <div id="ahsDofResults" class="pom-results ahs-secondary-result" data-result-panel="ahs-dof" hidden>No AHS-DOF search has been run.</div>
+            <div id="ahsDofChainResults" class="pom-results ahs-secondary-result" data-result-panel="ahs-dof-chain" hidden>No AHS-DOF chain search has been run.</div>
             <section class="move-type-group" data-experimental-hidden="true">
               <h3>AHS - Hydra</h3>
               <div id="ahsHydraResults" class="pom-results">No AHS-Hydra search has been run.</div>
@@ -1600,73 +1690,170 @@
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
                     <button id="uniquenessBuild" class="secondary search-action" type="button"
-                      title="Search Unique Rectangle Type 1 formations">Type 1</button>
+                      title="When only one rectangle cell can escape the base pair, remove both base digits from that cell.">Type 1</button>
                     <button id="uniquenessType2Build" class="secondary search-action" type="button"
-                      title="Search Unique Rectangle Type 2 and Type 5 formations">Type 2,5</button>
-                    <button id="uniquenessType4Build" class="secondary search-action" type="button"
-                      title="Search Unique Rectangle Type 4 formations">Type 4</button>
-                    <button id="uniquenessType6Build" class="secondary search-action" type="button"
-                      title="Search Unique Rectangle Type 6 fish-cycle formations">Type 6</button>
-                    <button id="uniquenessType7Build" class="secondary search-action" type="button"
-                      title="Search Hidden Unique Rectangle Type 7 formations">Type 7</button>
-                    <button id="uniquenessType8Build" class="secondary search-action" type="button"
-                      title="Search External Unique Rectangle Type 8 formations">Type 8</button>
-                    <button id="uniquenessType9Build" class="secondary search-action" type="button"
-                      title="Search Unique Rectangle guardian chains and rings">Type 9</button>
-                  </div>
-                  <div class="uniqueness-action-row">
+                      title="When the same extra digit is the only escape, at least one guardian must take it. Remove it from common peers, using direct sight (Type 2) or pincers (Type 5).">Type 2,5</button>
                     <button id="uniquenessType3MenuToggle" class="secondary search-action uniqueness-type3-toggle"
                       type="button" aria-expanded="false" aria-controls="uniquenessType3Menu"
-                      title="Open Unique Rectangle Type 3 searches">Type 3 <span aria-hidden="true">▾</span></button>
+                      title="Choose how to connect the extra candidates to almost locked sets (ALS): one set, ALS-XZ, ALS-XY, or ALS-Chain.">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button id="uniquenessType4Build" class="secondary search-action" type="button"
+                      title="Find a base digit locked to the guardian cells in one row, column, or box. Use that lock to remove incompatible base candidates.">Type 4</button>
+                    <button id="uniquenessType6Build" class="secondary search-action" type="button"
+                      title="Find a restricted fish on a base digit. Rule out placements that would complete the swappable filling.">Type 6</button>
+                    <button id="uniquenessType7Build" class="secondary search-action" type="button"
+                      title="Use Bivalves and bi-local strong links inside the construct. Rule out an assumption that would force the swappable filling.">Type 7</button>
+                    <button id="uniquenessType8Build" class="secondary search-action" type="button"
+                      title="Find external guardians that keep the construct from becoming swappable. Remove candidates that see them all or force them off through a same-digit chain.">Type 8</button>
+                    <button id="uniquenessType9Build" class="secondary search-action" type="button"
+                      title="Use strong links, including grouped links and ALS, to show that one assumption turns both guardian groups off. Eliminate that assumption. Also checks two-way guardian rings.">Type 9</button>
                   </div>
                   <div id="uniquenessType3Menu" class="uniqueness-type3-menu" hidden>
                     <button id="uniquenessType3Build" class="secondary search-action" type="button"
-                      title="Search Type 3 using one ALS">ALS</button>
+                      title="Use one almost locked set (ALS) with the extra candidates. Remove digits from common peers when the set is forced to lock them.">ALS</button>
                     <button id="uniquenessType3XzBuild" class="secondary search-action" type="button"
-                      title="Search Type 3 using an ALS-XZ connection">ALS-XZ</button>
+                      title="Connect two ALS by a restricted common candidate (RCC). Use the guardian deductions to find locked digits and remove them from common peers.">ALS-XZ</button>
                     <button id="uniquenessType3XyBuild" class="secondary search-action" type="button"
-                      title="Search Type 3 using a three-ALS XY chain">ALS-XY</button>
+                      title="Connect three ALS through two restricted common candidates. Use the resulting locks to remove digits seen by the relevant candidate groups.">ALS-XY</button>
                     <button id="uniquenessType3ChainBuild" class="secondary search-action" type="button"
-                      title="Search Type 3 using an ALS chain of four or more distinct ALS nodes">ALS-Chain</button>
+                      title="Follow four or more distinct ALS linked by restricted common candidates. Use the chain to find eliminations that depend on the guardians.">ALS-Chain</button>
                   </div>
                 </div>
                 <div id="uniquenessResults" class="pom-results">No Unique Rectangle search has been run.</div>
               </div>
             </details>
+            <div class="avoidable-family-contents" id="avoidableUniquenessFamily">
+                <details class="pom-panel uniqueness-family" data-avoidable-family="ur">
+                  <summary><span>Avoidable Unique Rectangle</span></summary>
+                  <div class="uniqueness-family-body">
+                    <div class="uniqueness-actions">
+                      <div class="uniqueness-action-row">
+                        <button id="avoidableUrType1Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Unique Rectangle Type 1.1 constructs using partial states and original-given validation.">Type 1.1</button>
+                        <button id="avoidableUrType2Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Unique Rectangle Type 2.1 and pincered Type 5.1 constructs using partial states.">Type 2.1,5.1</button>
+                        <button id="avoidableUrType3MenuToggle" class="secondary search-action uniqueness-type3-toggle" type="button"
+                          aria-expanded="false" aria-controls="avoidableUrType3Menu"
+                          title="Choose the Avoidable Unique Rectangle Type 3.1 ALS search.">Type 3.1 <span aria-hidden="true">▾</span></button>
+                        <button id="avoidableUrType4Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Unique Rectangle Type 4.1 sector-lock deductions.">Type 4.1</button>
+                        <button id="avoidableUrType6Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Unique Rectangle Type 6.1 restricted-fish deductions.">Type 6.1</button>
+                        <button id="avoidableUrType7Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Unique Rectangle Type 7.1 internal strong-link deductions.">Type 7.1</button>
+                        <button id="avoidableUrType8Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Unique Rectangle Type 8.1 external-guardian deductions.">Type 8.1</button>
+                        <button id="avoidableUrType9Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Unique Rectangle Type 9.1 open-chain and guardian-ring deductions.">Type 9.1</button>
+                      </div>
+                      <div id="avoidableUrType3Menu" class="uniqueness-type3-menu" hidden>
+                        <button id="avoidableUrType3AlsBuild" class="secondary search-action" type="button">ALS</button>
+                        <button id="avoidableUrType3XzBuild" class="secondary search-action" type="button">ALS-XZ</button>
+                        <button id="avoidableUrType3XyBuild" class="secondary search-action" type="button">ALS-XY</button>
+                        <button id="avoidableUrType3ChainBuild" class="secondary search-action" type="button">ALS-Chain</button>
+                      </div>
+                    </div>
+                    <div id="avoidableUrResults" class="pom-results">No Avoidable Unique Rectangle search has been run.</div>
+                  </div>
+                </details>
+                <details class="pom-panel uniqueness-family" data-avoidable-family="eur">
+                  <summary><span>Avoidable Extended Unique Rectangle</span></summary>
+                  <div class="uniqueness-family-body">
+                    <div class="uniqueness-actions">
+                      <div class="uniqueness-action-row">
+                        <button id="avoidableEurType1Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Extended Unique Rectangle Type 1.1 constructs using verified eUR formations.">Type 1.1</button>
+                        <button id="avoidableEurType2Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Extended Unique Rectangle Type 2.1 and pincered Type 5.1 constructs using verified eUR formations.">Type 2.1,5.1</button>
+                        <button id="avoidableEurType3MenuToggle" class="secondary search-action uniqueness-type3-toggle" type="button"
+                          aria-expanded="false" aria-controls="avoidableEurType3Menu"
+                          title="Choose the Avoidable Extended Unique Rectangle Type 3.1 ALS search.">Type 3.1 <span aria-hidden="true">▾</span></button>
+                        <button id="avoidableEurType4Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Extended Unique Rectangle Type 4.1 sector-lock deductions using verified eUR formations.">Type 4.1</button>
+                        <button id="avoidableEurType6Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Extended Unique Rectangle Type 6.1 restricted-fish deductions using verified eUR formations.">Type 6.1</button>
+                        <button id="avoidableEurType7Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Extended Unique Rectangle Type 7.1 internal strong-link deductions using verified eUR formations.">Type 7.1</button>
+                        <button id="avoidableEurType8Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Extended Unique Rectangle Type 8.1 external-guardian deductions using verified eUR formations.">Type 8.1</button>
+                        <button id="avoidableEurType9Build" class="secondary search-action" type="button"
+                          title="Find Avoidable Extended Unique Rectangle Type 9.1 open-chain and guardian-ring deductions using verified eUR formations.">Type 9.1</button>
+                      </div>
+                      <div id="avoidableEurType3Menu" class="uniqueness-type3-menu" hidden>
+                        <button id="avoidableEurType3AlsBuild" class="secondary search-action" type="button">ALS</button>
+                        <button id="avoidableEurType3XzBuild" class="secondary search-action" type="button">ALS-XZ</button>
+                        <button id="avoidableEurType3XyBuild" class="secondary search-action" type="button">ALS-XY</button>
+                        <button id="avoidableEurType3ChainBuild" class="secondary search-action" type="button">ALS-Chain</button>
+                      </div>
+                    </div>
+                    <div id="avoidableEurResults" class="pom-results">No Avoidable Extended Unique Rectangle search has been run.</div>
+                  </div>
+                </details>
+                <details class="pom-panel uniqueness-family" data-avoidable-family="bug">
+                  <summary><span>Avoidable Bivalve Universal Grave</span></summary>
+                  <div class="uniqueness-family-body">
+                    <div class="uniqueness-actions">
+                      <div class="uniqueness-action-row">
+                        <button id="avoidableBugBuild" class="secondary search-action" type="button" data-avoidable-bug-type="1"
+                          title="Find Avoidable B.U.G +1, +n, and B.U.G-Lite deductions from restored non-given Bivalves.">Type 1.1</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="2,5"
+                          title="Find Avoidable B.U.G Type 2.1 and Type 5.1 deductions from restored Bivalve constructs.">Type 2.1,5.1</button>
+                        <button id="avoidableBugType3Toggle" class="secondary search-action uniqueness-type3-toggle" type="button"
+                          aria-expanded="false" aria-controls="avoidableBugType3Menu"
+                          title="Choose an Avoidable B.U.G Type 3.1 ALS search.">Type 3.1 <span aria-hidden="true">▾</span></button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="4"
+                          title="Find Avoidable B.U.G Type 4.1 sector-lock deductions.">Type 4.1</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="6"
+                          title="Find Avoidable B.U.G Type 6.1 restricted-fish deductions.">Type 6.1</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="7"
+                          title="Find Avoidable B.U.G Type 7.1 internal-link deductions.">Type 7.1</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="8"
+                          title="Find Avoidable B.U.G Type 8.1 external-guardian deductions.">Type 8.1</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="9"
+                          title="Find Avoidable B.U.G Type 9.1 open-chain and guardian-ring deductions.">Type 9.1</button>
+                      </div>
+                      <div id="avoidableBugType3Menu" class="uniqueness-type3-menu" hidden>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="3">ALS</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="3-xz">ALS-XZ</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="3-xy">ALS-XY</button>
+                        <button class="secondary search-action" type="button" data-avoidable-bug-type="3-chain">ALS-Chain</button>
+                      </div>
+                    </div>
+                    <div id="avoidableBugResults" class="pom-results">No Avoidable Bivalve Universal Grave search has been run.</div>
+                  </div>
+                </details>
+            </div>
             <details class="pom-panel uniqueness-family">
               <summary><span>Extended Unique Rectangle</span></summary>
               <div class="uniqueness-family-body">
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
                     <button id="uniquenessExtendedType1Build" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 1 formations">Type 1</button>
+                      title="When only one cell can escape a verified extended formation, remove its base candidates and keep the extras.">Type 1</button>
                     <button id="uniquenessExtendedType2Build" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 2 and Type 5 formations">Type 2,5</button>
-                    <button id="uniquenessExtendedType4Build" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 4 sector locks">Type 4</button>
-                    <button id="uniquenessExtendedType6Build" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 6 restricted fish formations">Type 6</button>
-                    <button id="uniquenessExtendedType7Build" class="secondary search-action" type="button"
-                      title="Search Hidden Extended Unique Rectangle Type 7 formations">Type 7</button>
-                    <button id="uniquenessExtendedType8Build" class="secondary search-action" type="button"
-                      title="Search External Extended Unique Rectangle Type 8 formations">Type 8</button>
-                    <button id="uniquenessExtendedType9Build" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle guardian chains and rings">Type 9</button>
-                  </div>
-                  <div class="uniqueness-action-row">
+                      title="When the same extra digit is the only escape, at least one guardian must take it. Remove it from common peers, using direct sight (Type 2) or pincers (Type 5).">Type 2,5</button>
                     <button id="uniquenessExtendedType3MenuToggle" class="secondary search-action uniqueness-type3-toggle"
                       type="button" aria-expanded="false" aria-controls="uniquenessExtendedType3Menu"
-                      title="Open Extended Unique Rectangle Type 3 searches">Type 3 <span aria-hidden="true">▾</span></button>
+                      title="Choose how to connect the extra candidates to almost locked sets (ALS): one set, ALS-XZ, ALS-XY, or ALS-Chain.">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button id="uniquenessExtendedType4Build" class="secondary search-action" type="button"
+                      title="Find a base digit locked to the guardian cells in one row, column, or box. Use that lock to remove incompatible base candidates.">Type 4</button>
+                    <button id="uniquenessExtendedType6Build" class="secondary search-action" type="button"
+                      title="Find a restricted fish on a base digit. Rule out placements that would complete the swappable filling.">Type 6</button>
+                    <button id="uniquenessExtendedType7Build" class="secondary search-action" type="button"
+                      title="Use Bivalves and bi-local strong links inside the construct. Rule out an assumption that would force the swappable filling.">Type 7</button>
+                    <button id="uniquenessExtendedType8Build" class="secondary search-action" type="button"
+                      title="Find external guardians that keep the construct from becoming swappable. Remove candidates that see them all or force them off through a same-digit chain.">Type 8</button>
+                    <button id="uniquenessExtendedType9Build" class="secondary search-action" type="button"
+                      title="Use strong links, including grouped links and ALS, to show that one assumption turns both guardian groups off. Eliminate that assumption. Also checks two-way guardian rings.">Type 9</button>
                   </div>
                   <div id="uniquenessExtendedType3Menu" class="uniqueness-type3-menu" hidden>
                     <button id="uniquenessExtendedType3Build" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 3 using one ALS">ALS</button>
+                      title="Use one almost locked set (ALS) with the extra candidates. Remove digits from common peers when the set is forced to lock them.">ALS</button>
                     <button id="uniquenessExtendedType3XzBuild" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 3 using an ALS-XZ connection">ALS-XZ</button>
+                      title="Connect two ALS by a restricted common candidate (RCC). Use the guardian deductions to find locked digits and remove them from common peers.">ALS-XZ</button>
                     <button id="uniquenessExtendedType3XyBuild" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 3 using three ALS nodes">ALS-XY</button>
+                      title="Connect three ALS through two restricted common candidates. Use the resulting locks to remove digits seen by the relevant candidate groups.">ALS-XY</button>
                     <button id="uniquenessExtendedType3ChainBuild" class="secondary search-action" type="button"
-                      title="Search Extended Unique Rectangle Type 3 using four or more ALS nodes">ALS-Chain</button>
+                      title="Follow four or more distinct ALS linked by restricted common candidates. Use the chain to find eliminations that depend on the guardians.">ALS-Chain</button>
                   </div>
                 </div>
                 <div id="uniquenessExtendedResults" class="pom-results">No Extended Unique Rectangle search has been run.</div>
@@ -1678,25 +1865,57 @@
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
                     <button id="bugBuild" class="secondary search-action" type="button"
-                      title="Search Bivalve Universal Grave +1, +n, and Lite constructs">Type 1</button>
-                    <button class="secondary search-action" type="button" data-bug-type="2,5">Type 2,5</button>
-                    <button class="secondary search-action" type="button" data-bug-type="6">Type 6</button>
-                    <button class="secondary search-action" type="button" data-bug-type="7">Type 7</button>
-                    <button class="secondary search-action" type="button" data-bug-type="8">Type 8</button>
-                    <button class="secondary search-action" type="button" data-bug-type="9">Type 9</button>
-                  </div>
-                  <div class="uniqueness-action-row">
+                      title="Find B.U.G +1, +n, and Lite constructs. At least one non-BUG candidate must be true, so keep the consequences shared by every escape.">Type 1</button>
+                    <button class="secondary search-action" type="button" data-bug-type="2,5"
+                      title="When the same extra digit is the only escape, at least one guardian must take it. Remove it from common peers, using direct sight (Type 2) or pincers (Type 5).">Type 2,5</button>
                     <button id="bugType3Toggle" class="secondary search-action" type="button"
-                      aria-expanded="false" aria-controls="bugType3Menu">Type 3 <span aria-hidden="true">▾</span></button>
+                      aria-expanded="false" aria-controls="bugType3Menu"
+                      title="Choose how to connect the extra candidates to almost locked sets (ALS): one set, ALS-XZ, ALS-XY, or ALS-Chain.">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button class="secondary search-action" type="button" data-bug-type="6"
+                      title="Find a restricted fish on a base digit. Rule out placements that would complete the swappable filling.">Type 6</button>
+                    <button class="secondary search-action" type="button" data-bug-type="7"
+                      title="Use Bivalves and bi-local strong links inside the construct. Rule out an assumption that would force the swappable filling.">Type 7</button>
+                    <button class="secondary search-action" type="button" data-bug-type="8"
+                      title="Find external guardians that keep the construct from becoming swappable. Remove candidates that see them all or force them off through a same-digit chain.">Type 8</button>
+                    <button class="secondary search-action" type="button" data-bug-type="9"
+                      title="Use strong links, including grouped links and ALS, to show that one assumption turns both guardian groups off. Eliminate that assumption. Also checks two-way guardian rings.">Type 9</button>
                   </div>
                   <div id="bugType3Menu" class="uniqueness-type3-menu" hidden>
-                    <button class="secondary search-action" type="button" data-bug-type="3">ALS</button>
-                    <button class="secondary search-action" type="button" data-bug-type="3-xz">ALS-XZ</button>
-                    <button class="secondary search-action" type="button" data-bug-type="3-xy">ALS-XY</button>
-                    <button class="secondary search-action" type="button" data-bug-type="3-chain">ALS-Chain</button>
+                    <button class="secondary search-action" type="button" data-bug-type="3"
+                      title="Use one almost locked set (ALS) with the extra candidates. Remove digits from common peers when the set is forced to lock them.">ALS</button>
+                    <button class="secondary search-action" type="button" data-bug-type="3-xz"
+                      title="Connect two ALS by a restricted common candidate (RCC). Use the guardian deductions to find locked digits and remove them from common peers.">ALS-XZ</button>
+                    <button class="secondary search-action" type="button" data-bug-type="3-xy"
+                      title="Connect three ALS through two restricted common candidates. Use the resulting locks to remove digits seen by the relevant candidate groups.">ALS-XY</button>
+                    <button class="secondary search-action" type="button" data-bug-type="3-chain"
+                      title="Follow four or more distinct ALS linked by restricted common candidates. Use the chain to find eliminations that depend on the guardians.">ALS-Chain</button>
                   </div>
                 </div>
                 <div id="bugResults" class="pom-results">No Bivalve Universal Grave search has been run.</div>
+              </div>
+            </details>
+            <details class="pom-panel uniqueness-family">
+              <summary><span>Qiu's Deadly Pattern</span></summary>
+              <div class="uniqueness-family-body">
+                <div class="uniqueness-actions">
+                  <div class="uniqueness-action-row">
+                    <button id="qiuBuild" class="secondary search-action" type="button" data-qiu-type="type-1-3-digit"
+                      title="Search Qiu Type 1 in its three-digit form.">Type 1 · 3-digit</button>
+                    <button class="secondary search-action" type="button" data-qiu-type="type-1-4-digit"
+                      title="Search Qiu Type 1 in its four-digit form.">Type 1 · 4-digit</button>
+                    <button class="secondary search-action" type="button" data-qiu-type="type-2-4-digit"
+                      title="A verified Qiu trade forces the shared escape digit into one of the two extra cells. Remove it from cells that see both.">Type 2 · 4-digit</button>
+                    <button class="secondary search-action" type="button" data-qiu-type="type-3-4-digit"
+                      title="Search Qiu Type 3 in its four-digit form.">Type 3 · 4-digit</button>
+                    <button class="secondary search-action" type="button" data-qiu-type="type-4-4-digit"
+                      title="Search Qiu Type 4 in its four-digit form.">Type 4 · 4-digit</button>
+                    <button class="secondary search-action" type="button" data-qiu-type="type-4-variant"
+                      title="Search the published Qiu Type 4 variants.">Type 4 variant</button>
+                    <button class="secondary search-action" type="button" data-qiu-type="dual"
+                      title="Search Dual Qiu: two interacting rows and two interacting columns.">Dual Qiu</button>
+                  </div>
+                </div>
+                <div id="qiuResults" class="pom-results">No Qiu's Deadly Pattern search has been run.</div>
               </div>
             </details>
             <details class="pom-panel uniqueness-family">
@@ -1705,29 +1924,32 @@
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
                     <button id="reverseBugBuild" class="secondary search-action" type="button"
-                      title="Search Reverse-BUG and Reverse-BUG-Lite">Type 1</button>
+                      title="Use the original givens to anchor a Reverse-BUG or Reverse-BUG-Lite trade. Rule out candidates that would complete it and leave a swappable region.">Type 1</button>
                     <button class="secondary search-action" type="button" data-reverse-bug-type="2,5"
-                      title="Search direct and pincered Reverse-BUG deductions">Type 2,5</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="4"
-                      title="Search Reverse-BUG sector locks">Type 4</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="6"
-                      title="Search Reverse-BUG restricted fish">Type 6</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="7"
-                      title="Search Reverse-BUG internal strong links">Type 7</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="8"
-                      title="Search Reverse-BUG external guardians">Type 8</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="9"
-                      title="Search Reverse-BUG guardian chains and rings">Type 9</button>
-                  </div>
-                  <div class="uniqueness-action-row">
+                      title="When the same extra digit is the only escape, at least one guardian must take it. Remove it from common peers, using direct sight (Type 2) or pincers (Type 5).">Type 2,5</button>
                     <button id="reverseBugType3Toggle" class="secondary search-action" type="button"
-                      aria-expanded="false" aria-controls="reverseBugType3Menu">Type 3 <span aria-hidden="true">▾</span></button>
+                      aria-expanded="false" aria-controls="reverseBugType3Menu"
+                      title="Choose how to connect the extra candidates to almost locked sets (ALS): one set, ALS-XZ, ALS-XY, or ALS-Chain.">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="4"
+                      title="Find a base digit locked to the guardian cells in one row, column, or box. Use that lock to remove incompatible base candidates.">Type 4</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="6"
+                      title="Find a restricted fish on a base digit. Rule out placements that would complete the swappable filling.">Type 6</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="7"
+                      title="Use Bivalves and bi-local strong links inside the construct. Rule out an assumption that would force the swappable filling.">Type 7</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="8"
+                      title="Find external guardians that keep the construct from becoming swappable. Remove candidates that see them all or force them off through a same-digit chain.">Type 8</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="9"
+                      title="Use strong links, including grouped links and ALS, to show that one assumption turns both guardian groups off. Eliminate that assumption. Also checks two-way guardian rings.">Type 9</button>
                   </div>
                   <div id="reverseBugType3Menu" class="uniqueness-type3-menu" hidden>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="3">ALS</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="3-xz">ALS-XZ</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="3-xy">ALS-XY</button>
-                    <button class="secondary search-action" type="button" data-reverse-bug-type="3-chain">ALS-Chain</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="3"
+                      title="Use one almost locked set (ALS) with the extra candidates. Remove digits from common peers when the set is forced to lock them.">ALS</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="3-xz"
+                      title="Connect two ALS by a restricted common candidate (RCC). Use the guardian deductions to find locked digits and remove them from common peers.">ALS-XZ</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="3-xy"
+                      title="Connect three ALS through two restricted common candidates. Use the resulting locks to remove digits seen by the relevant candidate groups.">ALS-XY</button>
+                    <button class="secondary search-action" type="button" data-reverse-bug-type="3-chain"
+                      title="Follow four or more distinct ALS linked by restricted common candidates. Use the chain to find eliminations that depend on the guardians.">ALS-Chain</button>
                   </div>
                 </div>
                 <div id="reverseBugResults" class="pom-results">No Reverse-BUG search has been run.</div>
@@ -1738,29 +1960,33 @@
               <div class="uniqueness-family-body">
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
-                    <button id="mugBuild" class="secondary search-action" type="button">Type 1</button>
+                    <button id="mugBuild" class="secondary search-action" type="button"
+                      title="When all extra candidates are in one cell, remove that cell’s base digits. Every legal filling must have a partner with the same row, column, and box footprints.">Type 1</button>
                     <button class="secondary search-action" type="button" data-mug-type="2,5"
-                      title="Search direct and pincered MUG deductions">Type 2,5</button>
-                    <button class="secondary search-action" type="button" data-mug-type="4"
-                      title="Search MUG sector locks">Type 4</button>
-                    <button class="secondary search-action" type="button" data-mug-type="6"
-                      title="Search MUG restricted fish">Type 6</button>
-                    <button class="secondary search-action" type="button" data-mug-type="7"
-                      title="Search MUG internal strong links">Type 7</button>
-                    <button class="secondary search-action" type="button" data-mug-type="8"
-                      title="Search MUG external guardians">Type 8</button>
-                    <button class="secondary search-action" type="button" data-mug-type="9"
-                      title="Search MUG two-way guardian chains">Type 9</button>
-                  </div>
-                  <div class="uniqueness-action-row">
+                      title="When the same extra digit is the only escape, at least one guardian must take it. Remove it from common peers, using direct sight (Type 2) or pincers (Type 5).">Type 2,5</button>
                     <button id="mugType3Toggle" class="secondary search-action" type="button"
-                      aria-expanded="false" aria-controls="mugType3Menu">Type 3 <span aria-hidden="true">▾</span></button>
+                      aria-expanded="false" aria-controls="mugType3Menu"
+                      title="Choose how to connect the extra candidates to almost locked sets (ALS): one set, ALS-XZ, ALS-XY, or ALS-Chain.">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button class="secondary search-action" type="button" data-mug-type="4"
+                      title="Find a base digit locked to the guardian cells in one row, column, or box. Use that lock to remove incompatible base candidates.">Type 4</button>
+                    <button class="secondary search-action" type="button" data-mug-type="6"
+                      title="Find a restricted fish on a base digit. Rule out placements that would complete the swappable filling.">Type 6</button>
+                    <button class="secondary search-action" type="button" data-mug-type="7"
+                      title="Use Bivalves and bi-local strong links inside the construct. Rule out an assumption that would force the swappable filling.">Type 7</button>
+                    <button class="secondary search-action" type="button" data-mug-type="8"
+                      title="Find external guardians that keep the construct from becoming swappable. Remove candidates that see them all or force them off through a same-digit chain.">Type 8</button>
+                    <button class="secondary search-action" type="button" data-mug-type="9"
+                      title="Use strong links, including grouped links and ALS, to show that one assumption turns both guardian groups off. Eliminate that assumption. Also checks two-way guardian rings.">Type 9</button>
                   </div>
                   <div id="mugType3Menu" class="uniqueness-type3-menu" hidden>
-                    <button class="secondary search-action" type="button" data-mug-type="3">ALS</button>
-                    <button class="secondary search-action" type="button" data-mug-type="3-xz">ALS-XZ</button>
-                    <button class="secondary search-action" type="button" data-mug-type="3-xy">ALS-XY</button>
-                    <button class="secondary search-action" type="button" data-mug-type="3-chain">ALS-Chain</button>
+                    <button class="secondary search-action" type="button" data-mug-type="3"
+                      title="Use one almost locked set (ALS) with the extra candidates. Remove digits from common peers when the set is forced to lock them.">ALS</button>
+                    <button class="secondary search-action" type="button" data-mug-type="3-xz"
+                      title="Connect two ALS by a restricted common candidate (RCC). Use the guardian deductions to find locked digits and remove them from common peers.">ALS-XZ</button>
+                    <button class="secondary search-action" type="button" data-mug-type="3-xy"
+                      title="Connect three ALS through two restricted common candidates. Use the resulting locks to remove digits seen by the relevant candidate groups.">ALS-XY</button>
+                    <button class="secondary search-action" type="button" data-mug-type="3-chain"
+                      title="Follow four or more distinct ALS linked by restricted common candidates. Use the chain to find eliminations that depend on the guardians.">ALS-Chain</button>
                   </div>
                 </div>
                 <div id="mugResults" class="pom-results">No Multivalve Universal Grave search has been run.</div>
@@ -1771,34 +1997,92 @@
               <div class="uniqueness-family-body">
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
-                    <button id="pugBuild" class="secondary search-action" type="button">Type 1</button>
+                    <button id="pugBuild" class="secondary search-action" type="button"
+                      title="When all extra candidates are in one cell, remove that cell’s base digits. Verify swappable fillings across multiple row, column, and box footprints.">Type 1</button>
                     <button class="secondary search-action" type="button" data-pug-type="2,5"
-                      title="Search direct and pincered PUG deductions">Type 2,5</button>
-                    <button class="secondary search-action" type="button" data-pug-type="4"
-                      title="Search PUG sector locks">Type 4</button>
-                    <button class="secondary search-action" type="button" data-pug-type="6"
-                      title="Search PUG restricted fish">Type 6</button>
-                    <button class="secondary search-action" type="button" data-pug-type="7"
-                      title="Search PUG internal strong links">Type 7</button>
-                    <button class="secondary search-action" type="button" data-pug-type="8"
-                      title="Search PUG external guardians">Type 8</button>
-                    <button class="secondary search-action" type="button" data-pug-type="9"
-                      title="Search PUG two-way guardian chains">Type 9</button>
-                  </div>
-                  <div class="uniqueness-action-row">
+                      title="When the same extra digit is the only escape, at least one guardian must take it. Remove it from common peers, using direct sight (Type 2) or pincers (Type 5).">Type 2,5</button>
                     <button id="pugType3Toggle" class="secondary search-action" type="button"
-                      aria-expanded="false" aria-controls="pugType3Menu">Type 3 <span aria-hidden="true">▾</span></button>
+                      aria-expanded="false" aria-controls="pugType3Menu"
+                      title="Choose how to connect the extra candidates to almost locked sets (ALS): one set, ALS-XZ, ALS-XY, or ALS-Chain.">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button class="secondary search-action" type="button" data-pug-type="4"
+                      title="Find a base digit locked to the guardian cells in one row, column, or box. Use that lock to remove incompatible base candidates.">Type 4</button>
+                    <button class="secondary search-action" type="button" data-pug-type="6"
+                      title="Find a restricted fish on a base digit. Rule out placements that would complete the swappable filling.">Type 6</button>
+                    <button class="secondary search-action" type="button" data-pug-type="7"
+                      title="Use Bivalves and bi-local strong links inside the construct. Rule out an assumption that would force the swappable filling.">Type 7</button>
+                    <button class="secondary search-action" type="button" data-pug-type="8"
+                      title="Find external guardians that keep the construct from becoming swappable. Remove candidates that see them all or force them off through a same-digit chain.">Type 8</button>
+                    <button class="secondary search-action" type="button" data-pug-type="9"
+                      title="Use strong links, including grouped links and ALS, to show that one assumption turns both guardian groups off. Eliminate that assumption. Also checks two-way guardian rings.">Type 9</button>
                   </div>
                   <div id="pugType3Menu" class="uniqueness-type3-menu" hidden>
-                    <button class="secondary search-action" type="button" data-pug-type="3">ALS</button>
-                    <button class="secondary search-action" type="button" data-pug-type="3-xz">ALS-XZ</button>
-                    <button class="secondary search-action" type="button" data-pug-type="3-xy">ALS-XY</button>
-                    <button class="secondary search-action" type="button" data-pug-type="3-chain">ALS-Chain</button>
+                    <button class="secondary search-action" type="button" data-pug-type="3"
+                      title="Use one almost locked set (ALS) with the extra candidates. Remove digits from common peers when the set is forced to lock them.">ALS</button>
+                    <button class="secondary search-action" type="button" data-pug-type="3-xz"
+                      title="Connect two ALS by a restricted common candidate (RCC). Use the guardian deductions to find locked digits and remove them from common peers.">ALS-XZ</button>
+                    <button class="secondary search-action" type="button" data-pug-type="3-xy"
+                      title="Connect three ALS through two restricted common candidates. Use the resulting locks to remove digits seen by the relevant candidate groups.">ALS-XY</button>
+                    <button class="secondary search-action" type="button" data-pug-type="3-chain"
+                      title="Follow four or more distinct ALS linked by restricted common candidates. Use the chain to find eliminations that depend on the guardians.">ALS-Chain</button>
                   </div>
                 </div>
                 <div id="pugResults" class="pom-results">No Permeable Universal Grave search has been run.</div>
               </div>
             </details>
+            <details class="pom-panel uniqueness-family" id="symmetricalPlacementPanel">
+              <summary><span>Symmetrical Placement</span></summary>
+              <div class="uniqueness-family-body">
+                <div class="uniqueness-actions">
+                  <div class="uniqueness-action-row">
+                    <button id="symmetricalPlacementSearch" class="secondary search-action" type="button">Search</button>
+                    <label class="toy-automorph-source-toggle">
+                      <input id="symmetricalPlacementUseSolution" type="checkbox" aria-describedby="symmetricalPlacementSourceNote">
+                      Use solution
+                    </label>
+                  </div>
+                </div>
+                <p id="symmetricalPlacementSourceNote">Use solution applies only to automorphism discovery. A fixed cell keeps only digits that map to themselves. Deductions use current candidates.</p>
+                <div id="symmetricalPlacementResults" class="pom-results" aria-live="polite">No Symmetrical Placement search has been run.</div>
+              </div>
+            </details>
+          </div>
+        </details>
+        <details class="pom-panel" id="exocetPanel">
+          <summary>
+            <h2>Exocet { Flying Fish }</h2>
+            <div class="exocet-button-groups">
+              <fieldset class="exocet-button-page" id="exocetChampagnePage" role="tabpanel" data-exocet-family-page="champagne">
+                <legend>Champagne</legend>
+                <div class="exocet-button-group" aria-label="Champagne Exocet searches">
+                <div class="uniqueness-action-row">
+                  <button class="secondary search-action" type="button" data-exocet-search="Plain" title="Champagne Exocet. If ALS/AHS are used, this is Strmckr's theory; otherwise Champagne's concepts.">Exocet</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="Plain-Almost" title="Champagne Almost Exocet: extra ALS/AHS cover versions.">Almost</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="Inverse" title="Champagne Inversion. If ALS/AHS are used, this is Strmckr's theory; otherwise Champagne's concepts.">Inverse</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="Inverse-Almost" title="Almost Inverse Exocet: additional ALS cover forms.">Almost Inverse</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="Complex" title="Champagne Complex. If ALS/AHS are used, this is Strmckr's theory; otherwise Champagne's concepts.">Complex</button>
+                </div>
+                </div>
+              </fieldset>
+              <fieldset class="exocet-button-page" id="exocetDavidPage" role="tabpanel" data-exocet-family-page="david">
+                <legend>David P Bird</legend>
+                <div class="exocet-button-group" aria-label="David P Bird Exocet searches">
+                <div class="uniqueness-action-row">
+                  <button class="secondary search-action" type="button" data-exocet-search="JR" title="David P Bird Junior Exocet.">JR</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="JE" title="David P Bird JE and JE+ extensions.">JE</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="SR" title="David P Bird Senior Exocet.">SR</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="Weak" title="David P Bird Weak Exocet.">Weak</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="Complex-David" title="David P Bird Complex/template Exocet.">Complex</button>
+                  <button class="secondary search-action" type="button" data-exocet-search="Almost" title="David P Bird Almost Exocet.">Almost</button>
+                </div>
+                </div>
+              </fieldset>
+            </div>
+          </summary>
+          <div class="pom-body">
+            <label class="toy-automorph-source-toggle" title="Additional classic-Sudoku deductions that assume a unique solution. Verified separately from the ordinary Exocet proof."><input id="exocetUniqueness" type="checkbox" checked>
+              Uniqueness arguments · X-Rule / base-pair compatibility</label>
+            <p id="exocetKey"><span class="exocet-base-digit">Base | ALS</span> · <span class="exocet-target-digit">Targets</span> · <span class="exocet-locked-digit">Locked non-base</span> · <span class="exocet-mirror-digit">Mirror cells</span> · <span class="exocet-cross-digit">S-cells | AHS</span> · <span class="exocet-placement-digit">Resolved Single</span> · <span class="exocet-template-digit">Template support</span> · <span class="exocet-spoiler-digit">Spoilers</span> · <span class="exocet-uniqueness-digit">UR threats</span></p>
+            <div id="exocetResults" class="pom-results" aria-live="polite">No Exocet search has been run.</div>
           </div>
         </details>
         <details class="pom-panel" id="pomPanel">
@@ -1905,283 +2189,287 @@
     </section>
   </main>
 
-    <script src="./src/browser-core.js?v=20261119-02"></script>
-  <script src="./src/set-tools-core.js?v=20261119-02"></script>
-  <script src="./src/pom-core.js?v=20261119-02"></script>
-  <script src="./src/als-core.js?v=20261119-02"></script>
-  <script src="./src/als-link-core.js?v=20261119-02"></script>
-  <script src="./src/als-dof-core.js?v=20261119-02"></script>
-  <script src="./src/hydra-core.js?v=20261119-02"></script>
-  <script src="./src/ahs-core.js?v=20261119-02"></script>
-  <script src="./src/ahs-link-core.js?v=20261119-02"></script>
-  <script src="./src/subset-report-core.js?v=20261119-02"></script>
-  <script src="./src/mini-sectors-core.js?v=20261119-02"></script>
-  <script src="./src/chromatic-core.js?v=20261119-02"></script>
-  <script src="./src/chromatic-als-core.js?v=20261119-02"></script>
-    <script src="./src/strong-link-core.js?v=20261119-02"></script>
-      <script src="./src/chain-core.js?v=20261119-02"></script>
-  <script src="./src/alc-core.js?v=20261119-02"></script>
-  <script src="./src/ahs-xy-core.js?v=20261119-02"></script>
-  <script src="./src/ahs-dof-core.js?v=20261119-02"></script>
-  <script src="./src/msls-core.js?v=20261119-02"></script>
-    <script src="./src/app-context.js?v=20261119-02"></script>
-    <script src="./src/app-worker-runtime.js?v=20261119-02"></script>
-    <script src="./src/app-generator-runtime.js?v=20261119-02"></script>
-    <script src="./src/app-puzzle-generator.js?v=20261119-02"></script>
-    <script src="./src/app-ocr-assets.js?v=20261119-02"></script>
-    <script src="./src/app-ocr-grid.js?v=20261119-02"></script>
-    <script src="./src/app-ocr-controller.js?v=20261119-02"></script>
-    <script src="./src/app-clipboard.js?v=20261119-02"></script>
-    <script src="./src/app-link-state.js?v=20261119-02"></script>
-    <script src="./src/app-variant-controls.js?v=20261119-02"></script>
-    <script src="./src/app-search-control.js?v=20261119-02"></script>
-    <script src="./src/app-search-result-reset.js?v=20261119-02"></script>
-    <script src="./src/app-history-state.js?v=20261119-02"></script>
-    <script src="./src/app-history-snapshot.js?v=20261119-02"></script>
-    <script src="./src/app-history-restore.js?v=20261119-02"></script>
-    <script src="./src/app-history-cycle.js?v=20261119-02"></script>
-    <script src="./src/app-ui-state.js?v=20261119-02"></script>
-    <script src="./src/app-toggle-ui.js?v=20261119-02"></script>
-    <script src="./src/app-fish-controls.js?v=20261119-02"></script>
-    <script src="./src/app-candidate-controls.js?v=20261119-02"></script>
-    <script src="./src/app-grid-text-view.js?v=20261119-02"></script>
-    <script src="./src/app-form-controls.js?v=20261119-02"></script>
-    <script src="./src/app-candidate-filter.js?v=20261119-02"></script>
-    <script src="./src/app-technique-controls.js?v=20261119-02"></script>
-    <script src="./src/app-input-loader.js?v=20261119-02"></script>
-    <script src="./src/app-puzzle-loader.js?v=20261119-02"></script>
-    <script src="./src/app-basic-events.js?v=20261119-02"></script>
-    <script src="./src/app-ocr-events.js?v=20261119-02"></script>
-    <script src="./src/app-variant-events.js?v=20261119-02"></script>
-    <script src="./src/app-example-events.js?v=20261119-02"></script>
-    <script src="./src/app-board-events.js?v=20261119-02"></script>
-    <script src="./src/app-search-events.js?v=20261119-02"></script>
-    <script src="./src/app-pom-events.js?v=20261119-02"></script>
-    <script src="./src/app-pom-search.js?v=20261119-02"></script>
-    <script src="./src/app-bug-search.js?v=20261119-02"></script>
-    <script src="./src/app-uniqueness-search.js?v=20261119-02"></script>
-    <script src="./src/app-als-events.js?v=20261119-02"></script>
-    <script src="./src/app-als-link-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-events.js?v=20261119-02"></script>
-    <script src="./src/app-msls-events.js?v=20261119-02"></script>
-    <script src="./src/app-strong-link-events.js?v=20261119-02"></script>
-    <script src="./src/app-simple-coloring-events.js?v=20261119-02"></script>
-    <script src="./src/app-multi-coloring-events.js?v=20261119-02"></script>
-    <script src="./src/app-chain-events.js?v=20261119-02"></script>
-    <script src="./src/app-chain-build.js?v=20261119-02"></script>
-    <script src="./src/app-alc-build.js?v=20261119-02"></script>
-    <script src="./src/app-fish-events.js?v=20261119-02"></script>
-    <script src="./src/app-als-xz-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-xz-events.js?v=20261119-02"></script>
-    <script src="./src/app-alc-xz-events.js?v=20261119-02"></script>
-    <script src="./src/app-alc-xy-events.js?v=20261119-02"></script>
-    <script src="./src/app-alc-chain-events.js?v=20261119-02"></script>
-    <script src="./src/app-alc-dof-events.js?v=20261119-02"></script>
-    <script src="./src/app-alc-hydra-build.js?v=20261119-02"></script>
-    <script src="./src/app-alc-hydra-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-xy-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-chain-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-dof-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-dof-build.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-dof-chain-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-dof-chain-build.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-hydra-build.js?v=20261119-02"></script>
-    <script src="./src/app-als-dof-build.js?v=20261119-02"></script>
-    <script src="./src/app-als-dof-chain-build.js?v=20261119-02"></script>
-    <script src="./src/app-als-hydra-build.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-link-build.js?v=20261119-02"></script>
-    <script src="./src/app-als-build.js?v=20261119-02"></script>
-    <script src="./src/app-als-link-build.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-record-build.js?v=20261119-02"></script>
-    <script src="./src/app-strong-link-build.js?v=20261119-02"></script>
-    <script src="./src/app-simple-coloring-build.js?v=20261119-02"></script>
-    <script src="./src/app-three-d-medusa-build.js?v=20261119-02"></script>
-    <script src="./src/app-multi-coloring-build.js?v=20261119-02"></script>
-    <script src="./src/app-three-d-medusa-multi-build.js?v=20261119-02"></script>
-    <script src="./src/app-fish-build.js?v=20261119-02"></script>
-    <script src="./src/app-generic-subset-build.js?v=20261119-02"></script>
-    <script src="./src/app-box-line-build.js?v=20261119-02"></script>
-    <script src="./src/app-difficulty-data.js?v=20261119-02"></script>
-    <script src="./src/app-rating-data.js?v=20261119-02"></script>
-    <script src="./src/app-rating-runtime.js?v=20261119-02"></script>
-    <script src="./src/app-dof-step.js?v=20261119-02"></script>
-    <script src="./src/app-hydra-step.js?v=20261119-02"></script>
-    <script src="./src/app-player-state.js?v=20261119-02"></script>
-    <script src="./src/app-player-editing.js?v=20261119-02"></script>
-    <script src="./src/app-subset-report-controller.js?v=20261119-02"></script>
-    <script src="./src/app-player-mode.js?v=20261119-02"></script>
-    <script src="./src/app-toy-math.js?v=20261119-02"></script>
-    <script src="./src/app-toy-catalog.js?v=20261119-02"></script>
-    <script src="./src/app-toy-minilex-view.js?v=20261119-02"></script>
-    <script src="./src/app-toy-minilex-controller.js?v=20261119-02"></script>
-    <script src="./src/app-toy-minimizer-view.js?v=20261119-02"></script>
-    <script src="./src/app-toy-automorph-view.js?v=20261119-02"></script>
-    <script src="./src/app-toy-automorph-controller.js?v=20261119-02"></script>
-    <script src="./src/app-toy-minimizer.js?v=20261119-02"></script>
-    <script src="./src/app-toy-minimizer-controller.js?v=20261119-02"></script>
-    <script src="./src/app-toy-controls.js?v=20261119-02"></script>
-    <script src="./src/app-toy-compatibility.js?v=20261119-02"></script>
-    <script src="./src/app-toy-state.js?v=20261119-02"></script>
-    <script src="./src/app-toy-actions.js?v=20261119-02"></script>
-    <script src="./src/app-toy-runtime.js?v=20261119-02"></script>
-    <script src="./src/app-report-selection.js?v=20261119-02"></script>
-    <script src="./src/app-candidate-state.js?v=20261119-02"></script>
-    <script src="./src/app-candidate-visibility.js?v=20261119-02"></script>
-    <script src="./src/app-sector-view.js?v=20261119-02"></script>
-    <script src="./src/app-vantage-view.js?v=20261119-02"></script>
-    <script src="./src/app-rating-scoring.js?v=20261119-02"></script>
-    <script src="./src/app-chain-scoring.js?v=20261119-02"></script>
-    <script src="./src/app-chain-rating.js?v=20261119-02"></script>
-    <script src="./src/app-step-rating.js?v=20261119-02"></script>
-    <script src="./src/app-chain-step.js?v=20261119-02"></script>
-    <script src="./src/app-chain-visual-palette.js?v=20261119-02"></script>
-    <script src="./src/app-chain-visual-model.js?v=20261119-02"></script>
-    <script src="./src/app-chain-visual-geometry.js?v=20261119-02"></script>
-    <script src="./src/app-chain-arc-drawing.js?v=20261119-02"></script>
-    <script src="./src/app-chain-side-box-drawing.js?v=20261119-02"></script>
-    <script src="./src/app-chain-strong-link-drawing.js?v=20261119-02"></script>
-    <script src="./src/app-colouring-model.js?v=20261119-02"></script>
-    <script src="./src/app-colouring-sequence-assignments.js?v=20261119-02"></script>
-    <script src="./src/app-highlight-context.js?v=20261119-02"></script>
-    <script src="./src/app-current-highlights.js?v=20261119-02"></script>
-    <script src="./src/app-analysis-state.js?v=20261119-02"></script>
-    <script src="./src/app-chain-selection.js?v=20261119-02"></script>
-<script src="./src/app-selected-chain-controller.js?v=20261119-02"></script>
-    <script src="./src/app-chain-report-view.js?v=20261119-02"></script>
-<script src="./src/app-chain-search-view.js?v=20261119-02"></script>
-<script src="./src/app-chain-runtime.js?v=20261119-02"></script>
-<script src="./src/app-als-dof-view.js?v=20261119-02"></script>
-<script src="./src/app-hydra-view.js?v=20261119-02"></script>
-<script src="./src/app-search-results-controller.js?v=20261119-02"></script>
-<script src="./src/app-ahs-dof-view.js?v=20261119-02"></script>
-<script src="./src/app-dof-group-view.js?v=20261119-02"></script>
-<script src="./src/app-auxiliary-link-view.js?v=20261119-02"></script>
-<script src="./src/app-auxiliary-record-view.js?v=20261119-02"></script>
-<script src="./src/app-auxiliary-record-controller.js?v=20261119-02"></script>
-<script src="./src/app-strong-link-view.js?v=20261119-02"></script>
-<script src="./src/app-strong-link-report-controller.js?v=20261119-02"></script>
-<script src="./src/app-colouring-report-view.js?v=20261119-02"></script>
-<script src="./src/app-colouring-report-controller.js?v=20261119-02"></script>
-<script src="./src/app-multicoloring-style.js?v=20261119-02"></script>
-<script src="./src/app-multicoloring-text.js?v=20261119-02"></script>
-<script src="./src/app-multicoloring-report-controller.js?v=20261119-02"></script>
-<script src="./src/app-fish-view.js?v=20261119-02"></script>
-<script src="./src/app-fish-report-controller.js?v=20261119-02"></script>
-<script src="./src/app-step-list-view.js?v=20261119-02"></script>
-<script src="./src/app-box-line-report-controller.js?v=20261119-02"></script>
-<script src="./src/app-subset-view.js?v=20261119-02"></script>
-<script src="./src/app-pom-report-view.js?v=20261119-02"></script>
-<script src="./src/app-solution-actions-view.js?v=20261119-02"></script>
-<script src="./src/app-selected-result-steps.js?v=20261119-02"></script>
-<script src="./src/app-highlighted-eureka.js?v=20261119-02"></script>
-<script src="./src/app-highlighted-move.js?v=20261119-02"></script>
-<script src="./src/app-highlighted-move-actions.js?v=20261119-02"></script>
-<script src="./src/app-highlighted-move-selection.js?v=20261119-02"></script>
-<script src="./src/app-panel-navigation-view.js?v=20261119-02"></script>
-<script src="./src/app-grid-view-controller.js?v=20261119-02"></script>
-<script src="./src/app-board-container-view.js?v=20261119-02"></script>
-<script src="./src/app-board-cell-view.js?v=20261119-02"></script>
-<script src="./src/app-board-candidate-view.js?v=20261119-02"></script>
-<script src="./src/app-board-renderer.js?v=20261119-02"></script>
-<script src="./src/app-render-cycle.js?v=20261119-02"></script>
-<script src="./src/app-ocr-scan.js?v=20261119-02"></script>
-<script src="./src/app-history-controls-view.js?v=20261119-02"></script>
-<script src="./src/app-vantage-overlay-drawing.js?v=20261119-02"></script>
-<script src="./src/app-vantage-overlay-renderer.js?v=20261119-02"></script>
-<script src="./src/app-strong-link-overlay-renderer.js?v=20261119-02"></script>
-<script src="./src/app-als-dof-overlay-renderer.js?v=20261119-02"></script>
-<script src="./src/app-colouring-sequence-controls.js?v=20261119-02"></script>
-<script src="./src/app-chain-highlight-builder.js?v=20261119-02"></script>
-<script src="./src/app-board-overlay-view.js?v=20261119-02"></script>
-<script src="./src/app-board-overlay-runtime.js?v=20261119-02"></script>
-<script src="./src/app-board-view-runtime.js?v=20261119-02"></script>
-<script src="./src/app-chain-sector-frame-renderer.js?v=20261119-02"></script>
-<script src="./src/app-chain-overlay-renderer.js?v=20261119-02"></script>
-<script src="./src/app-almost-fish-overlay.js?v=20261119-02"></script>
-<script src="./src/app-run-all.js?v=20261119-02"></script>
-<script src="./src/app-cycle-controls.js?v=20261119-02"></script>
-<script src="./src/app-als-chain-search.js?v=20261119-02"></script>
-<script src="./src/app-chromatic-search.js?v=20261119-02"></script>
-<script src="./src/app-interactive-profile.js?v=20261119-02"></script>
-<script src="./src/app-player-analysis-reset.js?v=20261119-02"></script>
-<script src="./src/app-interactive-search.js?v=20261119-02"></script>
-<script src="./src/app-puzzle-reset.js?v=20261119-02"></script>
-<script src="./src/app-generated-puzzle-rating.js?v=20261119-02"></script>
-<script src="./src/app-player-keyboard.js?v=20261119-02"></script>
-<script src="./src/app-player-interaction.js?v=20261119-02"></script>
-    <script src="./src/app-chain-safety.js?v=20261119-02"></script>
-    <script src="./src/app-solver-ranking.js?v=20261119-02"></script>
-    <script src="./src/app-als-dof-selection.js?v=20261119-02"></script>
-    <script src="./src/app-alc-search.js?v=20261119-02"></script>
-    <script src="./src/app-chain-modifiers.js?v=20261119-02"></script>
-    <script src="./src/app-chain-classification.js?v=20261119-02"></script>
-    <script src="./src/app-chain-naming.js?v=20261119-02"></script>
-    <script src="./src/app-chain-single-digit.js?v=20261119-02"></script>
-    <script src="./src/app-chain-node-analysis.js?v=20261119-02"></script>
-    <script src="./src/app-chain-als-info.js?v=20261119-02"></script>
-    <script src="./src/app-chain-barns-info.js?v=20261119-02"></script>
-    <script src="./src/app-chain-xy-info.js?v=20261119-02"></script>
-    <script src="./src/app-chain-folder-info.js?v=20261119-02"></script>
-    <script src="./src/app-chain-display.js?v=20261119-02"></script>
-    <script src="./src/app-chain-location-dedupe.js?v=20261119-02"></script>
-    <script src="./src/app-chain-folder-x.js?v=20261119-02"></script>
-    <script src="./src/app-chain-folder-wings.js?v=20261119-02"></script>
-    <script src="./src/app-chain-folder-als.js?v=20261119-02"></script>
-    <script src="./src/app-chain-folder-orchestrator.js?v=20261119-02"></script>
-    <script src="./src/app-chain-text.js?v=20261119-02"></script>
-    <script src="./src/app-dof-rating.js?v=20261119-02"></script>
-    <script src="./src/app-rating-aggregation.js?v=20261119-02"></script>
-    <script src="./src/app-rating-view.js?v=20261119-02"></script>
-    <script src="./src/app-solution-log-view.js?v=20261119-02"></script>
-    <script src="./src/app-solution-step-log.js?v=20261119-02"></script>
-    <script src="./src/app-solved-state.js?v=20261119-02"></script>
-    <script src="./src/app-display-names.js?v=20261119-02"></script>
-    <script src="./src/app-pom-view.js?v=20261119-02"></script>
-    <script src="./src/app-promotion-view.js?v=20261119-02"></script>
-    <script src="./src/app-promotion-controller.js?v=20261119-02"></script>
-    <script src="./src/app-elimination-verifier.js?v=20261119-02"></script>
-    <script src="./src/app-cycle-application.js?v=20261119-02"></script>
-    <script src="./src/app-difficulty-info.js?v=20261119-02"></script>
-    <script src="./src/app-variant-settings.js?v=20261119-02"></script>
-    <script src="./src/app-settings-runtime.js?v=20261119-02"></script>
-    <script src="./src/app-msls-view.js?v=20261119-02"></script>
-    <script src="./src/app-msls-search.js?v=20261119-02"></script>
-    <script src="./src/app-colouring-step.js?v=20261119-02"></script>
-    <script src="./src/app-chain-node-limits.js?v=20261119-02"></script>
-    <script src="./src/app-chain-search-options.js?v=20261119-02"></script>
-    <script src="./src/app-chain-search-plan.js?v=20261119-02"></script>
-    <script src="./src/app-solver-phase.js?v=20261119-02"></script>
-    <script src="./src/app-solver-phase-runtime.js?v=20261119-02"></script>
-    <script src="./src/app-solver-direct-phase.js?v=20261119-02"></script>
-    <script src="./src/app-solver-chain-execution.js?v=20261119-02"></script>
-    <script src="./src/app-solver-special-search.js?v=20261119-02"></script>
-    <script src="./src/app-solver-search-config.js?v=20261119-02"></script>
-    <script src="./src/app-solver-dof-ranking.js?v=20261119-02"></script>
-    <script src="./src/app-solver-dof-search.js?v=20261119-02"></script>
-    <script src="./src/app-solver-alc-search.js?v=20261119-02"></script>
-    <script src="./src/app-solver-msls-search.js?v=20261119-02"></script>
-    <script src="./src/app-solver-runner.js?v=20261119-02"></script>
-    <script src="./src/app-solver-hierarchy.js?v=20261119-02"></script>
-    <script src="./src/app-solver-simulation.js?v=20261119-02"></script>
-    <script src="./src/app-phase-builder.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-build.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-hydra-events.js?v=20261119-02"></script>
-    <script src="./src/app-ahs-link-events.js?v=20261119-02"></script>
-    <script src="./src/app-als-xy-events.js?v=20261119-02"></script>
-    <script src="./src/app-als-chain-events.js?v=20261119-02"></script>
-    <script src="./src/app-als-dof-events.js?v=20261119-02"></script>
-    <script src="./src/app-als-dof-chain-events.js?v=20261119-02"></script>
-    <script src="./src/app-als-hydra-events.js?v=20261119-02"></script>
-    <script src="./src/app-subset-events.js?v=20261119-02"></script>
-    <script src="./src/app-copy-events.js?v=20261119-02"></script>
-    <script src="./src/app-solution-events.js?v=20261119-02"></script>
-    <script src="./src/app-toy-events.js?v=20261119-02"></script>
-    <script src="./src/app-chromatic-view.js?v=20261119-02"></script>
-<script src="./src/app-chromatic-report-controller.js?v=20261119-02"></script>
-    <script src="./src/app-chromatic-events.js?v=20261119-02"></script>
-    <script src="./src/app-medusa-simple-coloring-events.js?v=20261119-02"></script>
-    <script src="./src/app-medusa-multi-coloring-events.js?v=20261119-02"></script>
-    <script src="./src/app-diagnostics.js?v=20261119-02"></script>
-    <script src="./src/app.js?v=20261119-02"></script>
+    <script src="./src/browser-core.js?v=20261202-01"></script>
+  <script src="./src/set-tools-core.js?v=20261202-01"></script>
+  <script src="./src/pom-core.js?v=20261202-01"></script>
+  <script src="./src/als-core.js?v=20261202-01"></script>
+  <script src="./src/als-link-core.js?v=20261202-01"></script>
+  <script src="./src/als-dof-core.js?v=20261202-01"></script>
+  <script src="./src/hydra-core.js?v=20261202-01"></script>
+  <script src="./src/ahs-core.js?v=20261202-01"></script>
+  <script src="./src/ahs-link-core.js?v=20261202-01"></script>
+  <script src="./src/subset-report-core.js?v=20261202-01"></script>
+  <script src="./src/mini-sectors-core.js?v=20261202-01"></script>
+  <script src="./src/chromatic-core.js?v=20261202-01"></script>
+  <script src="./src/chromatic-als-core.js?v=20261202-01"></script>
+    <script src="./src/strong-link-core.js?v=20261202-01"></script>
+      <script src="./src/chain-core.js?v=20261202-01"></script>
+  <script src="./src/alc-core.js?v=20261202-01"></script>
+  <script src="./src/ahs-xy-core.js?v=20261202-01"></script>
+  <script src="./src/ahs-dof-core.js?v=20261202-01"></script>
+  <script src="./src/msls-core.js?v=20261202-01"></script>
+    <script src="./src/app-context.js?v=20261202-01"></script>
+    <script src="./src/app-worker-runtime.js?v=20261202-01"></script>
+    <script src="./src/app-generator-runtime.js?v=20261202-01"></script>
+    <script src="./src/app-puzzle-generator.js?v=20261202-01"></script>
+    <script src="./src/app-ocr-assets.js?v=20261202-01"></script>
+    <script src="./src/app-ocr-grid.js?v=20261202-01"></script>
+    <script src="./src/app-ocr-controller.js?v=20261202-01"></script>
+    <script src="./src/app-clipboard.js?v=20261202-01"></script>
+    <script src="./src/app-link-state.js?v=20261202-01"></script>
+    <script src="./src/app-variant-controls.js?v=20261202-01"></script>
+    <script src="./src/app-search-control.js?v=20261202-01"></script>
+    <script src="./src/app-search-result-reset.js?v=20261202-01"></script>
+    <script src="./src/app-history-state.js?v=20261202-01"></script>
+    <script src="./src/app-history-snapshot.js?v=20261202-01"></script>
+    <script src="./src/app-history-restore.js?v=20261202-01"></script>
+    <script src="./src/app-history-cycle.js?v=20261202-01"></script>
+    <script src="./src/app-ui-state.js?v=20261202-01"></script>
+    <script src="./src/app-toggle-ui.js?v=20261202-01"></script>
+    <script src="./src/app-fish-controls.js?v=20261202-01"></script>
+    <script src="./src/app-candidate-controls.js?v=20261202-01"></script>
+    <script src="./src/app-grid-text-view.js?v=20261202-01"></script>
+    <script src="./src/app-form-controls.js?v=20261202-01"></script>
+    <script src="./src/app-candidate-filter.js?v=20261202-01"></script>
+    <script src="./src/app-technique-controls.js?v=20261202-01"></script>
+    <script src="./src/app-input-loader.js?v=20261202-01"></script>
+    <script src="./src/app-puzzle-loader.js?v=20261202-01"></script>
+    <script src="./src/app-basic-events.js?v=20261202-01"></script>
+    <script src="./src/app-ocr-events.js?v=20261202-01"></script>
+    <script src="./src/app-variant-events.js?v=20261202-01"></script>
+    <script src="./src/app-example-events.js?v=20261202-01"></script>
+    <script src="./src/app-board-events.js?v=20261202-01"></script>
+    <script src="./src/app-search-events.js?v=20261202-01"></script>
+    <script src="./src/app-pom-events.js?v=20261202-01"></script>
+    <script src="./src/app-pom-search.js?v=20261202-01"></script>
+    <script src="./src/app-bug-search.js?v=20261202-01"></script>
+    <script src="./src/app-uniqueness-search.js?v=20261202-01"></script>
+    <script src="./src/app-als-events.js?v=20261202-01"></script>
+    <script src="./src/app-als-link-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-events.js?v=20261202-01"></script>
+    <script src="./src/app-msls-events.js?v=20261202-01"></script>
+    <script src="./src/app-strong-link-events.js?v=20261202-01"></script>
+    <script src="./src/app-simple-coloring-events.js?v=20261202-01"></script>
+    <script src="./src/app-multi-coloring-events.js?v=20261202-01"></script>
+    <script src="./src/app-chain-events.js?v=20261202-01"></script>
+    <script src="./src/app-chain-build.js?v=20261202-01"></script>
+    <script src="./src/app-alc-build.js?v=20261202-01"></script>
+    <script src="./src/app-fish-events.js?v=20261202-01"></script>
+    <script src="./src/app-als-xz-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-xz-events.js?v=20261202-01"></script>
+    <script src="./src/app-alc-xz-events.js?v=20261202-01"></script>
+    <script src="./src/app-alc-xy-events.js?v=20261202-01"></script>
+    <script src="./src/app-alc-chain-events.js?v=20261202-01"></script>
+    <script src="./src/app-alc-dof-events.js?v=20261202-01"></script>
+    <script src="./src/app-alc-hydra-build.js?v=20261202-01"></script>
+    <script src="./src/app-alc-hydra-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-xy-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-chain-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-dof-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-dof-build.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-dof-chain-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-dof-chain-build.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-hydra-build.js?v=20261202-01"></script>
+    <script src="./src/app-als-dof-build.js?v=20261202-01"></script>
+    <script src="./src/app-als-dof-chain-build.js?v=20261202-01"></script>
+    <script src="./src/app-als-hydra-build.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-link-build.js?v=20261202-01"></script>
+    <script src="./src/app-als-build.js?v=20261202-01"></script>
+    <script src="./src/app-als-link-build.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-record-build.js?v=20261202-01"></script>
+    <script src="./src/app-strong-link-build.js?v=20261202-01"></script>
+    <script src="./src/app-simple-coloring-build.js?v=20261202-01"></script>
+    <script src="./src/app-three-d-medusa-build.js?v=20261202-01"></script>
+    <script src="./src/app-multi-coloring-build.js?v=20261202-01"></script>
+    <script src="./src/app-three-d-medusa-multi-build.js?v=20261202-01"></script>
+    <script src="./src/app-fish-build.js?v=20261202-01"></script>
+    <script src="./src/app-generic-subset-build.js?v=20261202-01"></script>
+    <script src="./src/app-box-line-build.js?v=20261202-01"></script>
+    <script src="./src/app-difficulty-data.js?v=20261202-01"></script>
+    <script src="./src/app-rating-data.js?v=20261202-01"></script>
+    <script src="./src/app-rating-runtime.js?v=20261202-01"></script>
+    <script src="./src/app-dof-step.js?v=20261202-01"></script>
+    <script src="./src/app-hydra-step.js?v=20261202-01"></script>
+    <script src="./src/app-player-state.js?v=20261202-01"></script>
+    <script src="./src/app-player-editing.js?v=20261202-01"></script>
+    <script src="./src/app-subset-report-controller.js?v=20261202-01"></script>
+    <script src="./src/app-player-mode.js?v=20261202-01"></script>
+    <script src="./src/app-toy-math.js?v=20261202-01"></script>
+    <script src="./src/app-toy-catalog.js?v=20261202-01"></script>
+    <script src="./src/app-symmetrical-placement.js?v=20261202-01"></script>
+    <script src="./src/exocet-core.js?v=20261202-01"></script>
+    <script src="./src/exocet-msls-core.js?v=20261202-01"></script>
+    <script src="./src/app-exocet-search.js?v=20261202-01"></script>
+    <script src="./src/app-toy-minilex-view.js?v=20261202-01"></script>
+    <script src="./src/app-toy-minilex-controller.js?v=20261202-01"></script>
+    <script src="./src/app-toy-minimizer-view.js?v=20261202-01"></script>
+    <script src="./src/app-toy-automorph-view.js?v=20261202-01"></script>
+    <script src="./src/app-toy-automorph-controller.js?v=20261202-01"></script>
+    <script src="./src/app-toy-minimizer.js?v=20261202-01"></script>
+    <script src="./src/app-toy-minimizer-controller.js?v=20261202-01"></script>
+    <script src="./src/app-toy-controls.js?v=20261202-01"></script>
+    <script src="./src/app-toy-compatibility.js?v=20261202-01"></script>
+    <script src="./src/app-toy-state.js?v=20261202-01"></script>
+    <script src="./src/app-toy-actions.js?v=20261202-01"></script>
+    <script src="./src/app-toy-runtime.js?v=20261202-01"></script>
+    <script src="./src/app-report-selection.js?v=20261202-01"></script>
+    <script src="./src/app-candidate-state.js?v=20261202-01"></script>
+    <script src="./src/app-candidate-visibility.js?v=20261202-01"></script>
+    <script src="./src/app-sector-view.js?v=20261202-01"></script>
+    <script src="./src/app-vantage-view.js?v=20261202-01"></script>
+    <script src="./src/app-rating-scoring.js?v=20261202-01"></script>
+    <script src="./src/app-chain-scoring.js?v=20261202-01"></script>
+    <script src="./src/app-chain-rating.js?v=20261202-01"></script>
+    <script src="./src/app-step-rating.js?v=20261202-01"></script>
+    <script src="./src/app-chain-step.js?v=20261202-01"></script>
+    <script src="./src/app-chain-visual-palette.js?v=20261202-01"></script>
+    <script src="./src/app-chain-visual-model.js?v=20261202-01"></script>
+    <script src="./src/app-chain-visual-geometry.js?v=20261202-01"></script>
+    <script src="./src/app-chain-arc-drawing.js?v=20261202-01"></script>
+    <script src="./src/app-chain-side-box-drawing.js?v=20261202-01"></script>
+    <script src="./src/app-chain-strong-link-drawing.js?v=20261202-01"></script>
+    <script src="./src/app-colouring-model.js?v=20261202-01"></script>
+    <script src="./src/app-colouring-sequence-assignments.js?v=20261202-01"></script>
+    <script src="./src/app-highlight-context.js?v=20261202-01"></script>
+    <script src="./src/app-current-highlights.js?v=20261202-01"></script>
+    <script src="./src/app-analysis-state.js?v=20261202-01"></script>
+    <script src="./src/app-chain-selection.js?v=20261202-01"></script>
+<script src="./src/app-selected-chain-controller.js?v=20261202-01"></script>
+    <script src="./src/app-chain-report-view.js?v=20261202-01"></script>
+<script src="./src/app-chain-search-view.js?v=20261202-01"></script>
+<script src="./src/app-chain-runtime.js?v=20261202-01"></script>
+<script src="./src/app-als-dof-view.js?v=20261202-01"></script>
+<script src="./src/app-hydra-view.js?v=20261202-01"></script>
+<script src="./src/app-search-results-controller.js?v=20261202-01"></script>
+<script src="./src/app-ahs-dof-view.js?v=20261202-01"></script>
+<script src="./src/app-dof-group-view.js?v=20261202-01"></script>
+<script src="./src/app-auxiliary-link-view.js?v=20261202-01"></script>
+<script src="./src/app-auxiliary-record-view.js?v=20261202-01"></script>
+<script src="./src/app-auxiliary-record-controller.js?v=20261202-01"></script>
+<script src="./src/app-strong-link-view.js?v=20261202-01"></script>
+<script src="./src/app-strong-link-report-controller.js?v=20261202-01"></script>
+<script src="./src/app-colouring-report-view.js?v=20261202-01"></script>
+<script src="./src/app-colouring-report-controller.js?v=20261202-01"></script>
+<script src="./src/app-multicoloring-style.js?v=20261202-01"></script>
+<script src="./src/app-multicoloring-text.js?v=20261202-01"></script>
+<script src="./src/app-multicoloring-report-controller.js?v=20261202-01"></script>
+<script src="./src/app-fish-view.js?v=20261202-01"></script>
+<script src="./src/app-fish-report-controller.js?v=20261202-01"></script>
+<script src="./src/app-step-list-view.js?v=20261202-01"></script>
+<script src="./src/app-box-line-report-controller.js?v=20261202-01"></script>
+<script src="./src/app-subset-view.js?v=20261202-01"></script>
+<script src="./src/app-pom-report-view.js?v=20261202-01"></script>
+<script src="./src/app-solution-actions-view.js?v=20261202-01"></script>
+<script src="./src/app-selected-result-steps.js?v=20261202-01"></script>
+<script src="./src/app-highlighted-eureka.js?v=20261202-01"></script>
+<script src="./src/app-highlighted-move.js?v=20261202-01"></script>
+<script src="./src/app-highlighted-move-actions.js?v=20261202-01"></script>
+<script src="./src/app-highlighted-move-selection.js?v=20261202-01"></script>
+<script src="./src/app-panel-navigation-view.js?v=20261202-01"></script>
+<script src="./src/app-grid-view-controller.js?v=20261202-01"></script>
+<script src="./src/app-board-container-view.js?v=20261202-01"></script>
+<script src="./src/app-board-cell-view.js?v=20261202-01"></script>
+<script src="./src/app-board-candidate-view.js?v=20261202-01"></script>
+<script src="./src/app-board-renderer.js?v=20261202-01"></script>
+<script src="./src/app-render-cycle.js?v=20261202-01"></script>
+<script src="./src/app-ocr-scan.js?v=20261202-01"></script>
+<script src="./src/app-history-controls-view.js?v=20261202-01"></script>
+<script src="./src/app-vantage-overlay-drawing.js?v=20261202-01"></script>
+<script src="./src/app-vantage-overlay-renderer.js?v=20261202-01"></script>
+<script src="./src/app-strong-link-overlay-renderer.js?v=20261202-01"></script>
+<script src="./src/app-als-dof-overlay-renderer.js?v=20261202-01"></script>
+<script src="./src/app-colouring-sequence-controls.js?v=20261202-01"></script>
+<script src="./src/app-chain-highlight-builder.js?v=20261202-01"></script>
+<script src="./src/app-board-overlay-view.js?v=20261202-01"></script>
+<script src="./src/app-board-overlay-runtime.js?v=20261202-01"></script>
+<script src="./src/app-board-view-runtime.js?v=20261202-01"></script>
+<script src="./src/app-chain-sector-frame-renderer.js?v=20261202-01"></script>
+<script src="./src/app-chain-overlay-renderer.js?v=20261202-01"></script>
+<script src="./src/app-almost-fish-overlay.js?v=20261202-01"></script>
+<script src="./src/app-run-all.js?v=20261202-01"></script>
+<script src="./src/app-cycle-controls.js?v=20261202-01"></script>
+<script src="./src/app-als-chain-search.js?v=20261202-01"></script>
+<script src="./src/app-chromatic-search.js?v=20261202-01"></script>
+<script src="./src/app-interactive-profile.js?v=20261202-01"></script>
+<script src="./src/app-player-analysis-reset.js?v=20261202-01"></script>
+<script src="./src/app-interactive-search.js?v=20261202-01"></script>
+<script src="./src/app-puzzle-reset.js?v=20261202-01"></script>
+<script src="./src/app-generated-puzzle-rating.js?v=20261202-01"></script>
+<script src="./src/app-player-keyboard.js?v=20261202-01"></script>
+<script src="./src/app-player-interaction.js?v=20261202-01"></script>
+    <script src="./src/app-chain-safety.js?v=20261202-01"></script>
+    <script src="./src/app-solver-ranking.js?v=20261202-01"></script>
+    <script src="./src/app-als-dof-selection.js?v=20261202-01"></script>
+    <script src="./src/app-alc-search.js?v=20261202-01"></script>
+    <script src="./src/app-chain-modifiers.js?v=20261202-01"></script>
+    <script src="./src/app-chain-classification.js?v=20261202-01"></script>
+    <script src="./src/app-chain-naming.js?v=20261202-01"></script>
+    <script src="./src/app-chain-single-digit.js?v=20261202-01"></script>
+    <script src="./src/app-chain-node-analysis.js?v=20261202-01"></script>
+    <script src="./src/app-chain-als-info.js?v=20261202-01"></script>
+    <script src="./src/app-chain-barns-info.js?v=20261202-01"></script>
+    <script src="./src/app-chain-xy-info.js?v=20261202-01"></script>
+    <script src="./src/app-chain-folder-info.js?v=20261202-01"></script>
+    <script src="./src/app-chain-display.js?v=20261202-01"></script>
+    <script src="./src/app-chain-location-dedupe.js?v=20261202-01"></script>
+    <script src="./src/app-chain-folder-x.js?v=20261202-01"></script>
+    <script src="./src/app-chain-folder-wings.js?v=20261202-01"></script>
+    <script src="./src/app-chain-folder-als.js?v=20261202-01"></script>
+    <script src="./src/app-chain-folder-orchestrator.js?v=20261202-01"></script>
+    <script src="./src/app-chain-text.js?v=20261202-01"></script>
+    <script src="./src/app-dof-rating.js?v=20261202-01"></script>
+    <script src="./src/app-rating-aggregation.js?v=20261202-01"></script>
+    <script src="./src/app-rating-view.js?v=20261202-01"></script>
+    <script src="./src/app-solution-log-view.js?v=20261202-01"></script>
+    <script src="./src/app-solution-step-log.js?v=20261202-01"></script>
+    <script src="./src/app-solved-state.js?v=20261202-01"></script>
+    <script src="./src/app-display-names.js?v=20261202-01"></script>
+    <script src="./src/app-pom-view.js?v=20261202-01"></script>
+    <script src="./src/app-promotion-view.js?v=20261202-01"></script>
+    <script src="./src/app-promotion-controller.js?v=20261202-01"></script>
+    <script src="./src/app-elimination-verifier.js?v=20261202-01"></script>
+    <script src="./src/app-cycle-application.js?v=20261202-01"></script>
+    <script src="./src/app-difficulty-info.js?v=20261202-01"></script>
+    <script src="./src/app-variant-settings.js?v=20261202-01"></script>
+    <script src="./src/app-settings-runtime.js?v=20261202-01"></script>
+    <script src="./src/app-msls-view.js?v=20261202-01"></script>
+    <script src="./src/app-msls-search.js?v=20261202-01"></script>
+    <script src="./src/app-colouring-step.js?v=20261202-01"></script>
+    <script src="./src/app-chain-node-limits.js?v=20261202-01"></script>
+    <script src="./src/app-chain-search-options.js?v=20261202-01"></script>
+    <script src="./src/app-chain-search-plan.js?v=20261202-01"></script>
+    <script src="./src/app-solver-phase.js?v=20261202-01"></script>
+    <script src="./src/app-solver-phase-runtime.js?v=20261202-01"></script>
+    <script src="./src/app-solver-direct-phase.js?v=20261202-01"></script>
+    <script src="./src/app-solver-chain-execution.js?v=20261202-01"></script>
+    <script src="./src/app-solver-special-search.js?v=20261202-01"></script>
+    <script src="./src/app-solver-search-config.js?v=20261202-01"></script>
+    <script src="./src/app-solver-dof-ranking.js?v=20261202-01"></script>
+    <script src="./src/app-solver-dof-search.js?v=20261202-01"></script>
+    <script src="./src/app-solver-alc-search.js?v=20261202-01"></script>
+    <script src="./src/app-solver-msls-search.js?v=20261202-01"></script>
+    <script src="./src/app-solver-runner.js?v=20261202-01"></script>
+    <script src="./src/app-solver-hierarchy.js?v=20261202-01"></script>
+    <script src="./src/app-solver-simulation.js?v=20261202-01"></script>
+    <script src="./src/app-phase-builder.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-build.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-hydra-events.js?v=20261202-01"></script>
+    <script src="./src/app-ahs-link-events.js?v=20261202-01"></script>
+    <script src="./src/app-als-xy-events.js?v=20261202-01"></script>
+    <script src="./src/app-als-chain-events.js?v=20261202-01"></script>
+    <script src="./src/app-als-dof-events.js?v=20261202-01"></script>
+    <script src="./src/app-als-dof-chain-events.js?v=20261202-01"></script>
+    <script src="./src/app-als-hydra-events.js?v=20261202-01"></script>
+    <script src="./src/app-subset-events.js?v=20261202-01"></script>
+    <script src="./src/app-copy-events.js?v=20261202-01"></script>
+    <script src="./src/app-solution-events.js?v=20261202-01"></script>
+    <script src="./src/app-toy-events.js?v=20261202-01"></script>
+    <script src="./src/app-chromatic-view.js?v=20261202-01"></script>
+<script src="./src/app-chromatic-report-controller.js?v=20261202-01"></script>
+    <script src="./src/app-chromatic-events.js?v=20261202-01"></script>
+    <script src="./src/app-medusa-simple-coloring-events.js?v=20261202-01"></script>
+    <script src="./src/app-medusa-multi-coloring-events.js?v=20261202-01"></script>
+    <script src="./src/app-diagnostics.js?v=20261202-01"></script>
+    <script src="./src/app.js?v=20261202-01"></script>
 </body>
 </html>

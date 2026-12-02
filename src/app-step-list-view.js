@@ -19,9 +19,17 @@
         const button = documentRef.createElement('button');
         button.type = 'button';
         button.className = 'chain-result';
-        if (selectedIndex === index) button.classList.add('selected');
+        button.dataset.resultIndex = String(index);
+        const isSelected = selectedIndex === index;
+        if (isSelected) button.classList.add('selected');
+        button.setAttribute('aria-pressed', String(isSelected));
+        button.title = step.desc || descriptionFor(step);
         button.textContent = `${index + 1}. ${descriptionFor(step)}`;
-        button.addEventListener('click', () => onSelect(index));
+        button.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          onSelect(index);
+        });
         item.appendChild(button);
         list.appendChild(item);
       });

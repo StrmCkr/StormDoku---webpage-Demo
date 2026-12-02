@@ -41,4 +41,4 @@
       : 'The transformation is not a valid Sudoku permutation.';
   }
   app.toyCompatibility = { preservesActiveVariants, variantTransformMessage };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

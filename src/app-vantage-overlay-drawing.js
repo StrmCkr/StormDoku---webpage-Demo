@@ -9,7 +9,6 @@
     applyAlsColorVars,
     resolvedWeakDigits,
     resolvedStrongDigit,
-    drawGroupedEndpointBox,
     drawArc,
   }) {
     function vantageSideAnchors(side, forcedDigit = null, existingOnly = true) {
@@ -19,7 +18,7 @@
 
       for (const cell of side?.cells || []) {
         for (const digit of digits) {
-          if (!sideDigits.includes(digit)) continue;
+          if (!sideDigits.includes(digit) || !(side.digitsByCell?.[cell] || sideDigits).includes(digit)) continue;
           if (existingOnly && !chainCandidateIsVisible(cell, digit)) continue;
           anchors.push(vantageAtomAnchor(cell, digit));
         }
@@ -42,12 +41,21 @@
         }
       }
 
-      return best;
+      return app.chainVisualGeometry.attachGroupedBubbles(best,
+        digit => fromAnchors.filter(anchor => anchor.digit === digit),
+        digit => toAnchors.filter(anchor => anchor.digit === digit));
     }
 
     function drawVantageSideBoxes(svg, side, className, color = null, onlyDigits = null) {
-      for (const anchor of vantageSideAnchors(side, null, true)) {
+      const groups = app.chainVisualGeometry.sideDigitGroups(side, vantageSideAnchors);
+      for (const anchors of groups) {
+        const [anchor] = anchors;
         if (onlyDigits && !onlyDigits.includes(anchor.digit)) continue;
+        const bubble = app.chainVisualGeometry.groupedDigitBubble(anchors);
+        if (bubble) {
+          applyAlsColorVars(app.chainSideBoxDrawing.drawDigitBubble(svg, bubble, className, documentRef), color);
+          continue;
+        }
         const half = anchor.markSize * 0.4;
         const rect = documentRef.createElementNS('http://www.w3.org/2000/svg', 'rect');
         rect.setAttribute('x', String(anchor.x - half));
@@ -66,21 +74,23 @@
       const digit = resolvedStrongDigit(fromSide, toSide);
       const pair = vantageClosestAnchorPair(fromSide, toSide, digit);
       if (!pair) return;
-      drawArc(svg, pair.from, pair.to, 'chain-strong-line', 5, -0.22);
-      drawArc(svg, pair.from, pair.to, 'chain-strong-line', 5, 0.22);
+      for (const [anchor, className] of [[pair.from, 'strong-link-start-box'], [pair.to, 'strong-link-end-box']]) {
+        if (anchor.bubble) app.chainSideBoxDrawing.drawDigitBubble(svg, anchor.bubble,
+          'strong-link-side-box ' + className, documentRef);
+      }
+      drawArc(svg, pair.from, pair.to, 'chain-strong-line', 5, [-0.22, 0.22]);
     }
 
-    function drawVantageWeakConnection(svg, fromSide, toSide, weakFromDigit = null, weakToDigit = weakFromDigit) {
+    function drawVantageWeakConnection(svg, fromSide, toSide, weakFromDigit = null, weakToDigit = weakFromDigit,
+      walked = false) {
       ({ fromDigit: weakFromDigit, toDigit: weakToDigit } = resolvedWeakDigits(
-        fromSide, toSide, weakFromDigit, weakToDigit,
+        fromSide, toSide, weakFromDigit, weakToDigit, walked,
       ));
       const pair = vantageClosestAnchorPair(fromSide, toSide, weakFromDigit, weakToDigit);
       if (!pair) return;
-      for (const [side, digit] of [[fromSide, weakFromDigit], [toSide, weakToDigit]]) {
-        if (digit == null) continue;
-        const cells = (side.cells || []).filter(cell => chainCandidateIsVisible(cell, digit));
-        if (cells.length > 1) drawGroupedEndpointBox(svg,
-          { ...side, cells, digits: [digit] }, 'strong-link-side-box chain-weak-group');
+      for (const anchor of [pair.from, pair.to]) {
+        if (anchor.bubble) app.chainSideBoxDrawing.drawDigitBubble(svg, anchor.bubble,
+          'strong-link-side-box strong-link-start-box chain-weak-group', documentRef);
       }
       drawArc(svg, pair.from, pair.to, 'chain-weak-line', -4.5, 0);
     }

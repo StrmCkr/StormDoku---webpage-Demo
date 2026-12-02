@@ -8,7 +8,7 @@
       ? { results: options.verifiedMugPatterns }
       : core.findBug(candidates, {
         mode: 'lite', includePatterns: true, onProgress: options.onProgress,
-        maxStates: type === '9' ? 16000 : undefined,
+        maxN: options.maxN, maxStates: options.maxStates || (type === '9' ? 16000 : undefined),
       });
     if (report.unsupportedVariants) return report;
     const units = [...core.ROWS, ...core.COLS, ...core.BOXES];
@@ -21,7 +21,8 @@
     if (type === '9') {
       const polyCount = unsolvedCells.filter(cell => candidates[cell].length > 2).length;
       const full = core.findBug(candidates, {
-        mode: polyCount === 1 ? '1' : 'n', includePatterns: true, maxStates: 16000, onProgress: options.onProgress,
+        mode: polyCount === 1 ? '1' : 'n', includePatterns: true,
+        maxN: options.maxN, maxStates: options.maxStates || 16000, onProgress: options.onProgress,
       });
       patterns = [...patterns, ...full.results];
     }
@@ -226,5 +227,124 @@
     }
     return { results: [...unique.values()], stats: { states } };
   }
+  function findAvoidableBug(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const allSearches = [
+      { mode: '1' }, { mode: 'n' }, { mode: 'lite' },
+      { type: '2,5' }, { type: '3' }, { type: '3-xz' }, { type: '3-xy' },
+      { type: '3-chain' }, { type: '4' }, { type: '6' }, { type: '7' },
+      { type: '8' }, { type: '9' },
+    ];
+    const searches = options.type
+      ? allSearches.filter(search => search.mode
+        ? String(options.type) === '1'
+        : search.type === String(options.type))
+      : allSearches;
+    // An Avoidable B.U.G may have more than one restored, non-given cell.
+    // Search the restored cells as a subset rather than treating each cell
+    // independently; otherwise a valid multi-cell floor is either missed or
+    // reported as a collection of unrelated one-cell claims.
+    const floorCells = Array.from({ length: 81 }, (_, cell) => cell)
+      .filter(cell => grid[cell] && !original.has(cell));
+    const maxFloorCells = Math.max(1, Math.min(
+      Number.isInteger(options.maxFloorCells) ? options.maxFloorCells : 3,
+      floorCells.length,
+    ));
+    const maxSubsets = Number.isInteger(options.maxSubsets) && options.maxSubsets > 0
+      ? options.maxSubsets : 20000;
+    let subsetCount = 0;
+    let stopped = false;
+
+    const evaluate = floor => {
+      if (stopped) return;
+      const partnerChoices = floor.map(cell =>
+        Array.from({ length: 9 }, (_, index) => index + 1)
+          .filter(partner => partner !== grid[cell]));
+      const partners = new Array(floor.length);
+      const visitPartners = depth => {
+        if (stopped) return;
+        if (depth === floor.length) {
+          subsetCount += 1;
+          if (subsetCount > maxSubsets) {
+            stopped = true;
+            return;
+          }
+          const virtual = baseCandidates.map(values => values.slice());
+          const restoredPairs = floor.map((cell, index) => {
+            const pair = [Math.min(grid[cell], partners[index]), Math.max(grid[cell], partners[index])];
+            virtual[cell] = pair;
+            return { cell, value: grid[cell], pair };
+          });
+          for (const search of searches) {
+            const report = search.mode
+              ? core.findBug(virtual, { mode: search.mode, onProgress: options.onProgress })
+              : findBugType(virtual, { type: search.type, onProgress: options.onProgress });
+            for (const record of report.results || []) {
+              if (!record.eliminations?.length || !floor.every(cell => record.cells?.includes(cell))) continue;
+              const key = JSON.stringify([
+                record.tech, record.name, floor, restoredPairs.map(item => item.pair),
+                record.cells, record.eliminations,
+              ]);
+              if (seen.has(key)) continue;
+              seen.add(key);
+              results.push({ ...record,
+                tech: 'bug-avoidable-' + (record.tech || 'type'),
+                name: 'Avoidable ' + (record.name || 'B.U.G'),
+                classification: 'Avoidable Bivalve Universal Grave', avoidable: true,
+                floor: [...floor], restoredCells: [...floor], restoredPairs,
+                // Keep the original single-cell fields for older renderers.
+                ...(floor.length === 1 ? {
+                  restoredCell: floor[0], restoredValue: grid[floor[0]],
+                  restoredPair: restoredPairs[0].pair,
+                } : {}),
+                proof: {
+                  statement: 'the restored subset preserves the B.U.G deduction',
+                  floor: [...floor], restoredPairs,
+                },
+              });
+            }
+          }
+          return;
+        }
+        for (const partner of partnerChoices[depth]) {
+          partners[depth] = partner;
+          visitPartners(depth + 1);
+          if (stopped) return;
+        }
+      };
+      visitPartners(0);
+    };
+
+    const visitSubsets = (start, size, picked) => {
+      if (stopped) return;
+      if (picked.length === size) {
+        evaluate(picked);
+        return;
+      }
+      const remaining = size - picked.length;
+      for (let index = start; index <= floorCells.length - remaining; index += 1) {
+        visitSubsets(index + 1, size, [...picked, floorCells[index]]);
+        if (stopped) return;
+      }
+    };
+    for (let size = 1; size <= maxFloorCells && !stopped; size += 1) {
+      visitSubsets(0, size, []);
+    }
+    return {
+      mode: 'Avoidable B.U.G',
+      results,
+      stats: {
+        floorCells: floorCells.length,
+        maxFloorCells,
+        testedSubsets: subsetCount,
+        truncated: stopped,
+      },
+    };
+  }
+
   core.findBugType = findBugType;
+  core.findAvoidableBug = findAvoidableBug;
 })(globalThis);
