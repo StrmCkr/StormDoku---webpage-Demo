@@ -446,6 +446,7 @@
     let uniquenessType6Report = null;
     let uniquenessType7Report = null;
     let uniquenessType8Report = null;
+    let uniquenessDoubleGuardianReport = null;
     let uniquenessType9Report = null;
     let selectedUniquenessType3Index = null;
     let selectedUniquenessType4Index = null;
@@ -457,6 +458,7 @@
     let selectedUniquenessType6Index = null;
     let selectedUniquenessType7Index = null;
     let selectedUniquenessType8Index = null;
+    let selectedUniquenessDoubleGuardianIndex = null;
     let selectedUniquenessType9Index = null;
     let selectedUniquenessType3Family = null;
     let selectedUniquenessType = null;
@@ -1053,6 +1055,7 @@
           [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
           [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
           [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
+          [document.getElementById('uniquenessDoubleGuardianResults'), "No Strmckr's Double Guardian's search has been run."],
           [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
           [uniquenessExtendedResultsEl, 'No Extended Unique Rectangle search has been run.'],
           [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
@@ -1102,6 +1105,7 @@
           [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
           [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
           [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
+          [document.getElementById('uniquenessDoubleGuardianResults'), "No Strmckr's Double Guardian's search has been run."],
           [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
           [uniquenessExtendedResultsEl, 'No Extended Unique Rectangle search has been run.'],
           [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
@@ -1491,6 +1495,7 @@
 
     drawArcImpl = appNamespace.chainArcDrawing.create({
       documentRef: document,
+      boardEl,
       routeArc,
       arcPath,
     });
@@ -1929,6 +1934,8 @@
         type6Button: uniquenessType6BuildEl,
         type7Button: uniquenessType7BuildEl,
         type8Button: uniquenessType8BuildEl,
+        doubleGuardianButton: document.getElementById('uniquenessDoubleGuardianBuild'),
+        doubleGuardianResults: document.getElementById('uniquenessDoubleGuardianResults'),
         type9Button: uniquenessType9BuildEl,
         type3MenuToggle: uniquenessType3MenuToggleEl,
         type3Menu: uniquenessType3MenuEl,
@@ -2022,6 +2029,8 @@
         set type6Report(value) { uniquenessType6Report = value; },
         get type7Report() { return uniquenessType7Report; },
         set type7Report(value) { uniquenessType7Report = value; },
+        get doubleGuardianReport() { return uniquenessDoubleGuardianReport; },
+        set doubleGuardianReport(value) { uniquenessDoubleGuardianReport = value; },
         get type8Report() { return uniquenessType8Report; },
         get type9Report() { return uniquenessType9Report; },
         set type8Report(value) { uniquenessType8Report = value; },
@@ -2054,6 +2063,8 @@
         set selectedType6Index(value) { selectedUniquenessType6Index = value; },
         get selectedType7Index() { return selectedUniquenessType7Index; },
         set selectedType7Index(value) { selectedUniquenessType7Index = value; },
+        get selectedDoubleGuardianIndex() { return selectedUniquenessDoubleGuardianIndex; },
+        set selectedDoubleGuardianIndex(value) { selectedUniquenessDoubleGuardianIndex = value; },
         get selectedType8Index() { return selectedUniquenessType8Index; },
         get selectedType9Index() { return selectedUniquenessType9Index; },
         set selectedType8Index(value) { selectedUniquenessType8Index = value; },
@@ -3767,6 +3778,8 @@
       set uniquenessType6Report(value) { uniquenessType6Report = value; },
       get uniquenessType7Report() { return uniquenessType7Report; },
       set uniquenessType7Report(value) { uniquenessType7Report = value; },
+      get uniquenessDoubleGuardianReport() { return uniquenessDoubleGuardianReport; },
+      set uniquenessDoubleGuardianReport(value) { uniquenessDoubleGuardianReport = value; },
       get uniquenessType8Report() { return uniquenessType8Report; },
       get uniquenessType9Report() { return uniquenessType9Report; },
       set uniquenessType8Report(value) { uniquenessType8Report = value; },
@@ -3789,6 +3802,8 @@
       set selectedUniquenessType6Index(value) { selectedUniquenessType6Index = value; },
       get selectedUniquenessType7Index() { return selectedUniquenessType7Index; },
       set selectedUniquenessType7Index(value) { selectedUniquenessType7Index = value; },
+      get selectedUniquenessDoubleGuardianIndex() { return selectedUniquenessDoubleGuardianIndex; },
+      set selectedUniquenessDoubleGuardianIndex(value) { selectedUniquenessDoubleGuardianIndex = value; },
       get selectedUniquenessType8Index() { return selectedUniquenessType8Index; },
       get selectedUniquenessType9Index() { return selectedUniquenessType9Index; },
       set selectedUniquenessType8Index(value) { selectedUniquenessType8Index = value; },
@@ -3906,6 +3921,7 @@
         mug: mugResultsEl,
         pug: pugResultsEl,
         uniquenessExtended: uniquenessExtendedResultsEl,
+        doubleGuardian: document.getElementById('uniquenessDoubleGuardianResults'),
       },
     });
     function clearSymmetricalPlacementPreview() {

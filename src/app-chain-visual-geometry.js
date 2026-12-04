@@ -312,6 +312,24 @@
     return null;
   }
 
+  function bubbleMidpointPort(anchor, target) {
+    const { bubble } = anchor;
+    if (!bubble) return anchor;
+    const { hull, radius } = bubble;
+    const center = hull.reduce((point, member) => ({
+      x: point.x + member.x / hull.length,
+      y: point.y + member.y / hull.length,
+    }), { x: 0, y: 0 });
+    const dx = target.x - center.x;
+    const dy = target.y - center.y;
+    const normal = Math.abs(dx) >= Math.abs(dy)
+      ? { x: Math.sign(dx) || 1, y: 0 }
+      : { x: 0, y: Math.sign(dy) };
+    const length = Math.max(...hull.map(point => Math.hypot(point.x - center.x, point.y - center.y))) + radius + 1;
+    const ray = t => ({ x: center.x + t * length * normal.x, y: center.y + t * length * normal.y });
+    return { ...anchor, ...ray(bubbleExit(bubble, ray, 0, 1)), normal };
+  }
+
   function attachGroupedBubbles(pair, fromAnchors, toAnchors) {
     if (!pair) return pair;
     const fromBubble = groupedDigitBubble(fromAnchors(pair.from.digit));
@@ -414,6 +432,7 @@
     groupedSideDigits,
     boxEdgeAnchor,
     groupedDigitBubble,
+    bubbleMidpointPort,
     bubblePath,
     attachGroupedBubbles,
     groupedAnchorPair,

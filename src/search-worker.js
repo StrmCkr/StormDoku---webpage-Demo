@@ -1013,6 +1013,9 @@ self.onmessage = event => {
     else if (type === 'uniqueness-type-7') result = core.findUniquenessType7(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-extended-type-7') result = core.findExtendedUniquenessType7(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-type-8') result = core.findUniquenessType8(payload.candidateGrid, { onProgress });
+    else if (type === 'uniqueness-double-guardian') {
+      result = core.findDoubleGuardianRectangles(payload.candidateGrid, { grid: payload.grid });
+    }
     else if (type === 'uniqueness-type-9') result = core.findUniquenessType9(payload.candidateGrid, { ...payload, onProgress });
     else if (type === 'uniqueness-extended-type-9') {
       result = core.findUniquenessType9(payload.candidateGrid, { ...payload, extended: true, onProgress });

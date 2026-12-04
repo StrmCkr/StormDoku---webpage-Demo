@@ -247,6 +247,47 @@
     };
   }
 
+  function doubleGuardianStep(record, candidates, core) {
+    const { orangeHouses, orangeCells, orangeCount, crossHouses, branches, escape } = record.doubleGuardian;
+    const trade = record.size >= 17 ? `${record.size}-cell trade`
+      : { 4: 'UR', 6: 'six-cell trade', 8: 'eight-cell trade', 10: 'ten-cell trade', 12: 'twelve-cell trade', 14: 'fourteen-cell trade' }[record.size];
+    const fullCounts = record.digits.map(digit => '2×' + digit).join(' and ');
+    const proof = branches.map(({ digit, lineSeats, secondSeats, orangeCells: digitOrange, orangeDigit }) =>
+      escape
+        ? `omit ${digit} → ${orangeCount}×${orangeDigit} and 0×${digit} in orange ${core.cellGroupName(digitOrange)} & (${digit})${core.cellGroupName(lineSeats)} & (${digit})${core.cellGroupName(secondSeats)}`
+        : `${crossHouses ? `omit ${digit} → ` : ''}${orangeCount}×${digit} in orange${digitOrange ? ` ${core.cellGroupName(digitOrange)}` : ''} ${crossHouses ? '&' : '→'} (${digit})${core.cellGroupName(lineSeats)} & (${digit})${core.cellGroupName(secondSeats)}`).join(' or ');
+    const guardianAtoms = branches.flatMap(({ digit, lineSeats, secondSeats }) =>
+      [...lineSeats, ...secondSeats].map(cell => `${cell}:${digit}`));
+    const guardianCells = [...new Set(branches.flatMap(branch => [...branch.lineSeats, ...branch.secondSeats]))];
+    const countProof = escape
+      ? `${core.cellName(escape.cell)} must take ${escape.digit} to break the swap; orange takes one copy of the retained digit in each affected house`
+      : crossHouses
+      ? `each digit needs ${crossHouses.length} copies in ${crossHouses.join(',')}; an omitted digit needs ${orangeCount} in orange and both red seats`
+      : `cannot hold ${fullCounts} together`;
+    return {
+      tech: record.tech,
+      name: record.classification,
+      structureName: record.classification,
+      desc: `${record.classification}: (${record.digits.join('')}) ${trade} ${core.cellGroupName(record.cells)}; `
+        + (orangeHouses ? `orange ${core.cellGroupName(orangeCells)} (${orangeHouses.join('+')}) ` : '')
+        + `${countProof}; ${proof} => `
+        + (escape ? `${core.cellName(escape.cell)}=${escape.digit}, ` : '')
+        + core.formatRemovals(record.eliminations.filter(item => item.cell !== escape?.cell)),
+      elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+      at: [...record.cells, ...guardianCells],
+      vertices: record.cells,
+      digits: record.digits,
+      externalGuardAtoms: guardianAtoms,
+      doubleGuardianPreview: {
+        orangeCells, guardianCells,
+        orangeAtoms: branches.flatMap(branch => branch.orangeAtoms || []),
+        orangeCount, countLabel: branches.map(branch => orangeCount + '×' + (branch.orangeDigit ?? branch.digit)).join(' or '),
+        escapeAtom: escape ? `${escape.cell}:${escape.digit}` : null,
+      },
+      uniquenessRecord: record,
+    };
+  }
+
   function create({ elements, state, actions, core }) {
     const avoidableHost = document.getElementById('avoidableUniquenessFamily');
     if (avoidableHost?.parentElement) {
@@ -536,6 +577,7 @@
     }
 
     function stepFromResult(record, type, family = '3a') {
+      if (type === 'double-guardian') return doubleGuardianStep(record, state.candidates, core);
       if (type === 9 || type === 'extended-9') return type9Step(record, state.candidates, core);
       const isExternalRectangle = type === 8 || type === 'extended-8';
       const forcingProof = isExternalRectangle ? type8ForcingProof(record, core) : null;
@@ -694,7 +736,8 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'chain-result';
-        const selectedIndex = type === 'extended-1' ? state.selectedExtendedType1Index
+        const selectedIndex = type === 'double-guardian' ? state.selectedDoubleGuardianIndex
+            : type === 'extended-1' ? state.selectedExtendedType1Index
             : type === 'extended-2-5' ? state.selectedExtendedType2Index
             : type === 1 ? state.selectedIndex
             : type === 2 ? state.selectedType2Index
@@ -716,7 +759,9 @@
         const eliminations = core.formatRemovals(record.eliminations || []);
         const isType9 = type === 9 || type === 'extended-9';
         const proofs = isType9 ? type9Proofs(record) : [];
-        button.textContent = isType9 ? (index + 1) + '. ' + (proofs.length > 1
+        button.textContent = record.doubleGuardian
+          ? `${index + 1}. ${doubleGuardianStep(record, state.candidates, core).desc}`
+          : isType9 ? (index + 1) + '. ' + (proofs.length > 1
           ? record.classification + ' · ' + core.cellGroupName(record.cells) + ' => ' + eliminations
           : type9Step(record, state.candidates, core).desc)
           : type === 'extended-1'
@@ -755,7 +800,8 @@
                 : core.cellGroupName(record.alsCells || [])}} Digits {${(record.alsDigits || []).join('')}} `
               + `${record.rccDigits?.length ? `RCC {${record.rccDigits.join('')}} ` : ''}`
               + `=> ${eliminations}`;
-        button.title = type === 'extended-8' ? 'Highlight External Extended Unique Rectangle'
+        button.title = record.doubleGuardian ? 'Highlight Double Guardian proof'
+          : type === 'extended-8' ? 'Highlight External Extended Unique Rectangle'
           : type === 'extended-7' ? 'Highlight Hidden Extended Unique Rectangle'
           : type === 'extended-6' ? 'Highlight Extended Unique Rectangle Type 6'
           : type === 'extended-4' ? 'Highlight Extended Unique Rectangle Type 4' : type === 'extended-1'
@@ -1018,7 +1064,12 @@
       mugSearch.render();
       pugSearch.render();
       const currentKey = candidateGridKey();
-      const currentReport = key => state[key]?.candidateGridKey === currentKey ? state[key] : null;
+      const currentReport = key => {
+        const report = state[key];
+        if (report?.candidateGridKey !== currentKey) return null;
+        if (key === 'doubleGuardianReport' && report.fixedGridKey !== JSON.stringify(state.grid || [])) return null;
+        return report;
+      };
       const ordinary = [
         'report', 'type2Report', 'type3Report', 'type3XzReport', 'type3XyReport',
         'type3ChainReport', 'type4Report', 'type6Report', 'type7Report', 'type8Report', 'type9Report',
@@ -1057,10 +1108,16 @@
         appendExternalFolder(children, type8, 'extended-8');
         appendExternalFolder(children, type9, 'extended-9');
       });
+      if (elements.doubleGuardianResults) {
+        const report = currentReport('doubleGuardianReport');
+        renderFamily(elements.doubleGuardianResults, "Strmckr's Double Guardian's", [report], children =>
+          appendResultList(children, report.results.map((record, index) => ({ record, index })), 'double-guardian'));
+      }
       renderAvoidable();
     }
 
     function resultElement(type, family) {
+      if (type === 'double-guardian') return elements.doubleGuardianResults;
       return String(type).startsWith('extended-') || family?.startsWith('extended-')
         ? elements.extendedResults : elements.results;
     }
@@ -1080,6 +1137,7 @@
       else if (type === 'extended-9') state.selectedExtendedType9Index = index;
       else if (type === 6) state.selectedType6Index = index;
       else if (type === 7) state.selectedType7Index = index;
+      else if (type === 'double-guardian') state.selectedDoubleGuardianIndex = index;
       else if (type === 8) state.selectedType8Index = index;
       else if (type === 9) state.selectedType9Index = index;
       else state.selectedType3Index = index;
@@ -1097,7 +1155,7 @@
         : type === 'extended-6' ? `Extended Unique Rectangle Type 6 result ${index + 1} selected.`
         : type === 'extended-7' ? `Hidden Extended Unique Rectangle (Type 7) result ${index + 1} selected.`
         : type === 'extended-8' ? `External Extended Unique Rectangle (Type 8) result ${index + 1} selected.`
-        : type === 'extended-9' ? `${record.classification} result ${index + 1} selected.`
+        : type === 'extended-9' || type === 'double-guardian' ? `${record.classification} result ${index + 1} selected.`
         : `${type === 'extended-1' ? 'Extended Unique Rectangle Type 1' : type === 'extended-2-5' ? 'Extended Unique Rectangle Type 2 | 5' : type === 8 ? 'External Unique Rectangle (Type 8)' : type === 7 ? 'Hidden Unique Rectangle (Type 7)' : type === 2
           ? 'Unique Rectangle Type 2' : type === 5 ? 'Unique Rectangle Type 5'
             : `Unique Rectangle Type ${type}`} result ${index + 1} selected.`, 'ok');
@@ -1124,13 +1182,15 @@
       else if (type === 'extended-9') state.selectedExtendedType9Index = null;
       else if (type === 6) state.selectedType6Index = null;
       else if (type === 7) state.selectedType7Index = null;
+      else if (type === 'double-guardian') state.selectedDoubleGuardianIndex = null;
       else if (type === 8) state.selectedType8Index = null;
       else if (type === 9) state.selectedType9Index = null;
       else state.selectedType3Index = null;
       state.activeStep = null;
       actions.renderBoard();
       const searchToken = actions.setBusy(true);
-      const label = type === 3 ? type3Label(family)
+      const label = type === 'double-guardian' ? "Strmckr's Double Guardian's"
+        : type === 3 ? type3Label(family)
         : type === 'extended-1' ? 'Extended Unique Rectangle Type 1'
         : type === 'extended-2-5' ? 'Extended Unique Rectangle Type 2 | 5'
         : type === 'extended-4' ? 'Extended Unique Rectangle Type 4'
@@ -1144,10 +1204,13 @@
         : `Unique Rectangle Type ${type}`;
       const candidateGrid = state.candidates.map(values => [...(values || [])]);
       const searchedGridKey = candidateGridKey(candidateGrid);
+      const fixedGrid = type === 'double-guardian' ? [...(state.grid || [])] : null;
+      const fixedGridKey = fixedGrid ? JSON.stringify(fixedGrid) : null;
       actions.setStatus(`Searching ${label}...`);
       actions.scheduleSearch(async () => {
         try {
-          const operation = type === 'extended-1' ? 'uniqueness-extended-type-1'
+          const operation = type === 'double-guardian' ? 'uniqueness-double-guardian'
+            : type === 'extended-1' ? 'uniqueness-extended-type-1'
             : type === 'extended-2-5' ? 'uniqueness-extended-type-2-5'
             : type === 1 ? 'uniqueness'
             : type === 2 ? 'uniqueness-type-2-5'
@@ -1168,12 +1231,15 @@
               : family === '3b' ? 'uniqueness-type-3-xz'
                 : family === '3c' ? 'uniqueness-type-3-xy'
                   : family === '3d' ? 'uniqueness-type-3-chain' : 'uniqueness-type-3';
-          const report = await actions.runSearchWorker(operation, { candidateGrid });
-          if (candidateGridKey() !== searchedGridKey) {
+          const report = await actions.runSearchWorker(operation, {
+            candidateGrid, ...(fixedGrid ? { grid: fixedGrid } : {}),
+          });
+          if (candidateGridKey() !== searchedGridKey
+            || (fixedGrid && JSON.stringify(state.grid || []) !== fixedGridKey)) {
             actions.setStatus(`${label} finished after the candidate grid changed; its result was not displayed.`, 'warn');
             return;
           }
-          const gridReport = { ...report, candidateGridKey: searchedGridKey };
+          const gridReport = { ...report, candidateGridKey: searchedGridKey, fixedGridKey };
           if (type === 'extended-1') state.extendedType1Report = gridReport;
           else if (type === 'extended-2-5') state.extendedType2Report = gridReport;
           else if (type === 1) state.report = gridReport;
@@ -1186,6 +1252,7 @@
           else if (type === 'extended-9') state.extendedType9Report = gridReport;
           else if (type === 6) state.type6Report = gridReport;
           else if (type === 7) state.type7Report = gridReport;
+          else if (type === 'double-guardian') state.doubleGuardianReport = gridReport;
           else if (type === 8) state.type8Report = gridReport;
           else if (type === 9) state.type9Report = gridReport;
           else if (family === 'extended-3') state.extendedType3Report = gridReport;
@@ -1213,6 +1280,7 @@
             else if (type === 'extended-9') state.selectedExtendedType9Index = 0;
             else if (type === 6) state.selectedType6Index = 0;
             else if (type === 7) state.selectedType7Index = 0;
+            else if (firstType === 'double-guardian') state.selectedDoubleGuardianIndex = 0;
             else if (firstType === 8) state.selectedType8Index = 0;
             else if (firstType === 9) state.selectedType9Index = 0;
             else state.selectedType3Index = 0;
@@ -1243,6 +1311,7 @@
           else if (type === 'extended-9') state.extendedType9Report = null;
           else if (type === 6) state.type6Report = null;
           else if (type === 7) state.type7Report = null;
+          else if (type === 'double-guardian') state.doubleGuardianReport = null;
           else if (type === 8) state.type8Report = null;
           else if (type === 9) state.type9Report = null;
           else if (family === 'extended-3') state.extendedType3Report = null;
@@ -1351,6 +1420,7 @@
     elements.type6Button?.addEventListener('click', event => run(6, event));
     elements.type7Button?.addEventListener('click', event => run(7, event));
     elements.type8Button?.addEventListener('click', event => run(8, event));
+    elements.doubleGuardianButton?.addEventListener('click', event => run('double-guardian', event));
     elements.type9Button?.addEventListener('click', event => run(9, event));
     elements.type3Button.addEventListener('click', event => run(3, event, '3a'));
     elements.type3XzButton.addEventListener('click', event => run(3, event, '3b'));
@@ -1395,5 +1465,5 @@
     return { run, render };
   }
 
-  app.uniquenessSearch = { create, type9Step, type9Proofs, appendType9ProofOptions, type8ForcingProof };
+  app.uniquenessSearch = { create, doubleGuardianStep, type9Step, type9Proofs, appendType9ProofOptions, type8ForcingProof };
 })(window);

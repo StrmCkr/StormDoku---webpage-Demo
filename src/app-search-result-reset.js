@@ -38,6 +38,7 @@
         'uniquenessType6Report', 'selectedUniquenessType6Index',
         'uniquenessType7Report', 'selectedUniquenessType7Index',
         'uniquenessType8Report', 'selectedUniquenessType8Index',
+        'uniquenessDoubleGuardianReport', 'selectedUniquenessDoubleGuardianIndex',
         'uniquenessType9Report', 'selectedUniquenessType9Index',
         'selectedUniquenessType3Family',
       ]) state[key] = null;
@@ -57,6 +58,7 @@
         [elements.ahs, 'No AHS search has been run.'],
         [elements.alc, 'No ALC search has been run.'],
         [elements.uniqueness, 'No Unique Rectangle search has been run.'],
+        [elements.doubleGuardian, "No Strmckr's Double Guardian's search has been run."],
         [elements.bug, 'No Bivalve Universal Grave search has been run.'],
         [elements.reverseBug, 'No Reverse-BUG search has been run.'],
         [elements.mug, 'No Multivalve Universal Grave search has been run.'],

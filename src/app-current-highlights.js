@@ -192,8 +192,19 @@
         isHiddenSubset,
       } = highlightContext;
 
+      const doubleGuardian = activeStep?.doubleGuardianPreview;
+      const doubleGuardianPreview = doubleGuardian ? {
+        orangeCells: new Set(doubleGuardian.orangeCells),
+        orangeAtoms: new Set(doubleGuardian.orangeAtoms || []),
+        orangeCount: doubleGuardian.orangeCount,
+        escapeAtom: doubleGuardian.escapeAtom,
+        guardianCells: new Set(doubleGuardian.guardianCells),
+        labelCell: doubleGuardian.orangeCells[doubleGuardian.orangeCells.length - 1],
+        countLabel: doubleGuardian.countLabel,
+      } : null;
       return {
         activeDigits: activeDigitHighlights,
+        doubleGuardianPreview,
         symmetryPreview,
         exocetPreview: activeStep?.exocetPreview || null,
         isHydra: !!hydraRecord,

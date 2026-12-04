@@ -2248,6 +2248,48 @@
       font-weight: 900;
     }
 
+    .cell.double-guardian-orange {
+      background: #ffedd5;
+    }
+
+    .mark.double-guardian-escape-digit {
+      color: #15803d;
+      font-weight: 900;
+    }
+
+    .mark.double-guardian-orange-digit {
+      background: #fed7aa;
+      color: #7c2d12;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px #c2410c;
+    }
+
+    .cell.double-guardian-red {
+      background: #fee2e2;
+    }
+
+    .cell[data-double-guardian-count]::after {
+      content: attr(data-double-guardian-count);
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      z-index: 6;
+      padding: 1px 3px;
+      border-radius: 3px;
+      background: #fed7aa;
+      color: #7c2d12;
+      font: 700 10px/1.2 system-ui, sans-serif;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .cell.double-guardian-red .mark.uniqueness-external-guard-digit {
+      color: #7f1d1d;
+      background: #fecaca;
+      box-shadow: inset 0 0 0 2px #b91c1c;
+      border-color: #dc2626;
+    }
+
     .mark.uniqueness-external-guard-digit {
       color: #7c2d12;
       background: rgba(251, 146, 60, .72);

@@ -23,6 +23,11 @@
         if (highlights.chromaticGuardians.has(cell)) el.classList.add('chromatic-guardian-cell');
       }
       if (highlights.symmetryPreview?.cells.has(cell)) el.classList.add('symmetry-proof-cell');
+      const doubleGuardian = highlights.doubleGuardianPreview;
+      if (doubleGuardian?.orangeCells.has(cell)) el.classList.add('double-guardian-orange');
+      if (doubleGuardian?.guardianCells.has(cell)) el.classList.add('double-guardian-red');
+      if (doubleGuardian?.labelCell === cell) el.setAttribute('data-double-guardian-count', doubleGuardian.countLabel);
+      else el.removeAttribute('data-double-guardian-count');
       if (highlights.variantXorLeftCells?.has(cell)) el.classList.add('variant-blr-left-cell');
       if (highlights.variantXorRightCells?.has(cell)) el.classList.add('variant-blr-right-cell');
       if (highlights.exocetPreview?.base.has(cell)) el.classList.add('exocet-base-cell');

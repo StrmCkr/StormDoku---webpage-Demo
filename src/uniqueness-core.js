@@ -2760,6 +2760,439 @@
     return results;
   }
 
+  function findDoubleGuardianRectangles(candidateGrid, { grid = [] } = {}) {
+    const unsupportedVariants = [
+      'diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive',
+    ].filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+
+    const candidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])]);
+    const fixed = grid.map(digit => Number(digit) || 0);
+    const domains = candidates.map((values, cell) => fixed[cell] ? [fixed[cell]]
+      : values.filter(digit => !core.peersOf(cell).some(peer => fixed[peer] === digit)));
+    const results = [];
+    function canOmit(corners, digit) {
+      function place(index, used) {
+        return index === corners.length || domains[corners[index]].some(value =>
+          !(used & (1 << value)) && place(index + 1, used | (1 << value)));
+      }
+      return place(0, 1 << digit);
+    }
+
+    function report(anchors, corners, digits, proof) {
+      const { branches } = proof;
+      if (!branches.length) return;
+      // A seat occupied in every guardian branch keeps only the branch digits.
+      const placements = branches.map(branch =>
+        [branch.lineSeats, branch.secondSeats].filter(seats => seats.length === 1).map(seats => seats[0]));
+      const retained = branches.map(branch => branch.digit);
+      const eliminations = placements[0].filter(cell => !fixed[cell]
+        && placements.every(seats => seats.includes(cell))).flatMap(cell =>
+        domains[cell].filter(digit => !retained.includes(digit)).map(digit => ({ cell, digit })));
+      if (proof.escape) {
+        eliminations.push(...domains[proof.escape.cell].filter(digit => digit !== proof.escape.digit)
+          .map(digit => ({ cell: proof.escape.cell, digit })));
+      }
+      if (!eliminations.length) return;
+      results.push({
+        tech: 'uniqueness-double-guardian', classification: "Strmckr's Double Guardian's",
+        type: 'double-guardian', size: anchors.length + corners.length, digits,
+        cells: [...anchors, ...corners].sort((a, b) => a - b),
+        doubleGuardian: proof,
+        eliminations,
+      });
+    }
+
+    function commonOrangeCover(anchors, corners, digits, escapes, crossLines, crossHouses, lineName) {
+      for (let i = 0; i < crossLines.length - 1; i += 1) {
+        for (let j = i + 1; j < crossLines.length; j += 1) {
+          const orange = [crossLines[i], crossLines[j]];
+          const outside = crossLines.filter((_, index) => index !== i && index !== j)
+            .flatMap(house => house.cells);
+          const branches = escapes.map(escape => ({
+            ...escape,
+            secondSeats: outside.filter(cell => domains[cell].includes(escape.digit)),
+          })).filter(branch => branch.secondSeats.length);
+          // With exactly one outside seat per possible digit, the orange
+          // count is exactly two. Keep every viable escape branch.
+          if (branches.some(branch => branch.secondSeats.length !== 1)) continue;
+          report(anchors, corners, digits, {
+            orangeCells: orange.flatMap(house => house.cells).sort((a, b) => a - b),
+            orangeHouses: orange.map(house => lineName + (house.index + 1)),
+            crossHouses,
+            orangeCount: 2,
+            branches,
+          });
+        }
+      }
+    }
+
+    function digitOrangeCovers(anchors, corners, digits, escapes, crossLines, crossHouses, lineName) {
+      const orangeCount = digits.length - 2;
+      // An omitted digit needs one occurrence per perpendicular house beyond
+      // its anchor occurrence. Each support line can supply at most one.
+      const supports = escapes.map(escape => ({
+        ...escape,
+        houses: crossLines.map(house => ({
+          ...house,
+          seats: house.cells.filter(cell => domains[cell].includes(escape.digit)),
+        })).filter(house => house.seats.length),
+      })).filter(escape => escape.houses.length > orangeCount);
+      // When the support count matches the required occurrences, every support
+      // line is used. A singleton line leaves the rest as orange covers.
+      if (!supports.length || supports.some(escape => escape.houses.length !== orangeCount + 1)) return;
+      const singleSeats = escape => escape.houses.filter(house => house.seats.length === 1)
+        .map(house => house.seats[0]);
+      for (const seat of singleSeats(supports[0])) {
+        if (!supports.every(escape => singleSeats(escape).includes(seat))) continue;
+        const branches = supports.map(({ digit, lineSeats, houses }) => {
+          const orange = houses.filter(house => !house.cells.includes(seat));
+          return {
+            digit, lineSeats, secondSeats: [seat],
+            orangeHouses: orange.map(house => lineName + (house.index + 1)),
+            orangeCells: orange.flatMap(house => house.cells).sort((a, b) => a - b),
+            orangeAtoms: orange.flatMap(house => house.seats.map(cell => `${cell}:${digit}`)),
+          };
+        });
+        report(anchors, corners, digits, {
+          orangeCells: [...new Set(branches.flatMap(branch => branch.orangeCells))].sort((a, b) => a - b),
+          crossHouses,
+          orangeCount,
+          branches,
+        });
+      }
+    }
+
+    function scanLongerTrades(lines, lineName, crossName) {
+      for (const [anchorIndex, line] of lines.entries()) {
+        const groups = new Map();
+        line.forEach((cell, offset) => {
+          // The min/max certificate is not inherently limited to four through
+          // seven digits.  Three-digit trades have one orange occurrence and
+          // eight-digit trades have six; both are valid when the perpendicular
+          // houses provide the required seats.  Let the certificate below
+          // decide instead of silently dropping those sizes here.
+          if (fixed[cell] || domains[cell].length < 3 || domains[cell].length > 8) return;
+          const key = [...domains[cell]].sort((a, b) => a - b).join('');
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(offset);
+        });
+        for (const [key, offsets] of groups) {
+          const digits = [...key].map(Number);
+          if (offsets.length !== digits.length) continue;
+          if (new Set(offsets.map(offset => Math.floor(offset / 3))).size !== 3) continue;
+          const anchors = offsets.map(offset => line[offset]);
+          const bandStart = anchorIndex - anchorIndex % 3;
+          for (let openIndex = bandStart; openIndex < bandStart + 3; openIndex += 1) {
+            if (openIndex === anchorIndex) continue;
+            const openLine = lines[openIndex];
+            const corners = offsets.map(offset => openLine[offset]);
+            if (!corners.every(cell => !fixed[cell]
+              && digits.every(digit => domains[cell].includes(digit)))) continue;
+            const lineRegion = openLine.filter(cell => !corners.includes(cell));
+            const crossLines = lines.flatMap((house, index) =>
+              index === anchorIndex || index === openIndex ? []
+                : [{ index, cells: offsets.map(offset => house[offset]) }]);
+            if ([...lineRegion, ...crossLines.flatMap(house => house.cells)]
+              .some(cell => !domains[cell].length)) continue;
+            // The two lines share a band or stack. Swapping them preserves the boxes.
+            // Omitted digits still need every perpendicular house covered.
+            const escapes = digits.flatMap(digit => {
+              const lineSeats = lineRegion.filter(cell => domains[cell].includes(digit));
+              if (!lineSeats.length || !canOmit(corners, digit)) return [];
+              return [{ digit, lineSeats }];
+            });
+            const crossHouses = offsets.map(offset => crossName + (offset + 1));
+            const scan = digits.length === 4 ? commonOrangeCover : digitOrangeCovers;
+            scan(anchors, corners, digits, escapes, crossLines, crossHouses, lineName);
+          }
+        }
+      }
+    }
+
+    const footprints = [[0, 1], [0, 2], [1, 2], [0, 1, 2]];
+    for (const lines of [core.ROWS, core.COLS]) {
+      for (const [anchorIndex, line] of lines.entries()) {
+        for (let boxStart = 0; boxStart < 9; boxStart += 3) {
+          for (const footprint of footprints) {
+            const offsets = footprint.map(offset => boxStart + offset);
+            const anchors = offsets.map(offset => line[offset]);
+            const digits = [...domains[anchors[0]]].sort((a, b) => a - b);
+            if (digits.length !== offsets.length || !anchors.every(cell => !fixed[cell]
+              && domains[cell].length === digits.length
+              && digits.every(digit => domains[cell].includes(digit)))) continue;
+            for (const [openIndex, openLine] of lines.entries()) {
+              if (Math.floor(anchorIndex / 3) === Math.floor(openIndex / 3)) continue;
+              const corners = offsets.map(offset => openLine[offset]);
+              if (!corners.every(cell => !fixed[cell]
+                && digits.every(digit => domains[cell].includes(digit)))) continue;
+              const openBox = core.BOXES.find(box => box.includes(corners[0]));
+              // A remaining intersection cell could satisfy both houses by itself.
+              const shared = openLine.filter(cell => openBox.includes(cell) && !corners.includes(cell));
+              if (shared.some(cell => !domains[cell].length
+                || digits.some(digit => domains[cell].includes(digit)))) continue;
+              const lineGuardRegion = openLine.filter(cell => !openBox.includes(cell));
+              const boxGuardRegion = openBox.filter(cell => !openLine.includes(cell));
+              // An empty domain without a visible fixed digit has unknown occupancy.
+              if ([...lineGuardRegion, ...boxGuardRegion].some(cell => !domains[cell].length)) continue;
+              const orangeBoxes = core.BOXES.flatMap((box, index) =>
+                box !== openBox && lineGuardRegion.some(cell => box.includes(cell)) ? [index] : []);
+              const orangeCells = orangeBoxes.flatMap(index => core.BOXES[index]
+                .filter(cell => !openLine.includes(cell))).sort((a, b) => a - b);
+              // If both mini-lines use the same digits, exchanging their values
+              // preserves every house, and all cells admit the exchanged digits.
+              // A missing digit therefore needs one outside seat in each group.
+              const branches = digits.flatMap(digit => {
+                const lineSeats = lineGuardRegion.filter(cell => domains[cell].includes(digit));
+                const secondSeats = boxGuardRegion.filter(cell => domains[cell].includes(digit));
+                return lineSeats.length && secondSeats.length && canOmit(corners, digit)
+                  ? [{ digit, lineSeats, secondSeats }] : [];
+              });
+              report(anchors, corners, digits, {
+                orangeCells,
+                orangeHouses: orangeBoxes.map(box => 'b' + (box + 1)),
+                orangeCount: 1,
+                branches,
+              });
+            }
+          }
+        }
+      }
+    }
+    function scanBandTrades() {
+      const rowOf = cell => Math.floor(cell / 9);
+      const colOf = cell => cell % 9;
+      const lineIndices = cell => [rowOf(cell), 9 + colOf(cell)];
+      const lines = [...core.ROWS, ...core.COLS];
+      const scopes = [core.ROWS, core.COLS].flatMap((houses, orientation) => {
+        const bandOf = cell => Math.floor((orientation === 0 ? rowOf(cell) : colOf(cell)) / 3);
+        const pools = [0, 1, 2].map(band => houses.slice(band * 3, band * 3 + 3).flat()
+          .filter(cell => !fixed[cell] && domains[cell].length === 2));
+        const single = pools.map((pool, band) => ({ pool, bandOf, bands: [band], twoBand: false }));
+        const paired = [[0, 1], [0, 2], [1, 2]].map(bands => ({
+          pool: bands.flatMap(band => pools[band]), bandOf, bands, twoBand: true,
+        }));
+        return [...single, ...paired].filter(({ pool, twoBand }) => pool.length >= (twoBand ? 25 : 16));
+      });
+      const fullBoardPool = domains.flatMap((marks, cell) =>
+        !fixed[cell] && marks.length === 2 ? [cell] : []);
+      if (fullBoardPool.length >= 29) scopes.push({ pool: fullBoardPool, fullBoard: true });
+
+      function certifyTrade({ pool, twoBand, fullBoard }, escapeCell, pair) {
+        const pairAt = cell => cell === escapeCell ? pair : domains[cell];
+        const seats = Array.from({ length: 18 }, () => Array.from({ length: 10 }, () => []));
+        for (const cell of [...pool, escapeCell]) for (const digit of pairAt(cell)) {
+          for (const line of lineIndices(cell)) seats[line][digit].push(cell);
+        }
+        const cells = [escapeCell];
+        const assignment = new Map([[escapeCell, pair[0]]]);
+        for (let position = 0; position < cells.length; position += 1) {
+          const cell = cells[position];
+          for (const digit of pairAt(cell)) for (const line of lineIndices(cell)) {
+            const linked = seats[line][digit];
+            if (linked.length !== 2) return null;
+            const neighbor = linked.find(candidate => candidate !== cell);
+            const value = assignment.get(cell) === digit
+              ? pairAt(neighbor).find(candidate => candidate !== digit) : digit;
+            if (!assignment.has(neighbor)) {
+              cells.push(neighbor);
+              assignment.set(neighbor, value);
+            } else if (assignment.get(neighbor) !== value) {
+              return null;
+            }
+          }
+          if (cells.length > (fullBoard ? 79 : twoBand ? 29 : 25)) return null;
+        }
+        const digits = [...new Set(cells.flatMap(pairAt))].sort((a, b) => a - b);
+        const extra = domains[escapeCell].find(value => !pair.includes(value));
+        const eightDigitTrade = digits.length === 8 && (cells.length === 20
+          || ((cells.length === 17 || cells.length === 19) && !digits.includes(extra)));
+        const nineDigitTrade = digits.length === 9 && [18, 21, 22, 23, 24, 25].includes(cells.length);
+        const twoBandTrade = cells.length === 26 ? digits.length === 7
+          : cells.length >= 27 && digits.length === 8;
+        if (fullBoard ? cells.length < 30
+          : twoBand ? !twoBandTrade : !(eightDigitTrade || nineDigitTrade)) return null;
+        const alternate = new Map(cells.map(cell =>
+          [cell, pairAt(cell).find(digit => digit !== assignment.get(cell))]));
+        // The escape digit can appear elsewhere in the trade, provided it
+        // can occupy the escape cell in either orientation.
+        const escapePeers = core.peersOf(escapeCell);
+        const blocked = escapePeers.some(cell => assignment.get(cell) === extra || alternate.get(cell) === extra);
+        if (blocked) return null;
+        for (const box of core.BOXES) {
+          const members = cells.filter(cell => box.includes(cell));
+          const before = members.map(cell => assignment.get(cell)).sort((a, b) => a - b);
+          const after = members.map(cell => alternate.get(cell)).sort((a, b) => a - b);
+          if (new Set(before).size !== members.length || before.join() !== after.join()) return null;
+        }
+
+        // Choosing A at a cell rules out B at the linked seat for its A digit.
+        // Check reachability in both directions with the escape cell removed.
+        const remaining = cells.filter(cell => cell !== escapeCell);
+        const outgoing = new Map(remaining.map(cell => [cell, lineIndices(cell)
+          .flatMap(line => seats[line][assignment.get(cell)])
+          .filter(neighbor => neighbor !== cell && neighbor !== escapeCell)]));
+        const incoming = new Map(remaining.map(cell => [cell, []]));
+        for (const [cell, neighbors] of outgoing) {
+          for (const neighbor of neighbors) incoming.get(neighbor).push(cell);
+        }
+        function reachesAll(edges) {
+          const reached = new Set([remaining[0]]);
+          for (const cell of reached) for (const neighbor of edges.get(cell)) reached.add(neighbor);
+          return reached.size === remaining.length;
+        }
+        if (!reachesAll(outgoing) || !reachesAll(incoming)) return null;
+        return { cells, digits, extra, fillings: [assignment, alternate] };
+      }
+
+      const seen = new Set();
+      for (const [escapeCell, marks] of domains.entries()) {
+        if (fixed[escapeCell] || marks.length !== 3) continue;
+        const matchingScopes = scopes.filter(({ bands, bandOf, fullBoard }) =>
+          fullBoard || bands.includes(bandOf(escapeCell)));
+        for (const scope of matchingScopes) for (const extra of marks) {
+          const pair = marks.filter(digit => digit !== extra);
+          const trade = certifyTrade(scope, escapeCell, pair);
+          if (!trade) continue;
+          const { cells, digits, fillings } = trade;
+          const affected = lineIndices(escapeCell).map(line => lines[line]);
+          const outside = affected.map(line => line.filter(cell => !cells.includes(cell)));
+          if (outside.flat().some(cell => !domains[cell].length)) continue;
+          const branches = fillings.map(filling => {
+            const digit = filling.get(escapeCell);
+            const orangeDigit = pair.find(value => value !== digit);
+            const orangeCells = affected.map(line =>
+              line.find(cell => filling.get(cell) === orangeDigit));
+            return {
+              digit, orangeDigit, orangeCells,
+              orangeAtoms: orangeCells.map(cell => cell + ':' + orangeDigit),
+              lineSeats: outside[0].filter(cell => domains[cell].includes(digit)),
+              secondSeats: outside[1].filter(cell => domains[cell].includes(digit)),
+            };
+          });
+          if (branches.some(branch => branch.lineSeats.length !== 1 || branch.secondSeats.length !== 1)) continue;
+          const tradeCells = cells.slice().sort((a, b) => a - b);
+          const key = [escapeCell, extra, tradeCells.join(',')].join(':');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          report(tradeCells, [], digits, {
+            escape: { cell: escapeCell, digit: extra },
+            fillings: fillings.map(filling => tradeCells.map(cell => filling.get(cell))),
+            orangeCells: [...new Set(branches.flatMap(branch => branch.orangeCells))].sort((a, b) => a - b),
+            orangeCount: 2,
+            branches,
+          });
+        }
+      }
+    }
+
+    function scanConnectedTwoDigitTrades() {
+      const cellRows = cell => Math.floor(cell / 9);
+      const cellCols = cell => cell % 9;
+      const lineIndices = cell => [cellRows(cell), 9 + cellCols(cell)];
+      const lines = [...core.ROWS, ...core.COLS];
+      const seen = new Set();
+
+      function componentFor(escapeCell, pair) {
+        const pairKey = pair.join(',');
+        const cells = new Set([escapeCell]);
+        const queue = [escapeCell];
+        while (queue.length) {
+          const cell = queue.shift();
+          for (const line of lineIndices(cell)) {
+            for (const peer of lines[line]) {
+              if (peer === escapeCell || cells.has(peer)) continue;
+              if (domains[peer].length !== 2
+                || domains[peer].slice().sort((a, b) => a - b).join(',') !== pairKey) continue;
+              cells.add(peer);
+              queue.push(peer);
+            }
+          }
+        }
+        return [...cells].sort((a, b) => a - b);
+      }
+
+      function buildFillings(cells, escapeCell, pair) {
+        const trade = new Set(cells);
+        const assignment = new Map([[escapeCell, pair[0]]]);
+        const queue = [escapeCell];
+        while (queue.length) {
+          const cell = queue.shift();
+          const opposite = assignment.get(cell) === pair[0] ? pair[1] : pair[0];
+          for (const line of lineIndices(cell)) {
+            const peers = lines[line].filter(candidate => trade.has(candidate) && candidate !== cell);
+            for (const peer of peers) {
+              if (assignment.has(peer)) {
+                if (assignment.get(peer) !== opposite) return null;
+              } else {
+                assignment.set(peer, opposite);
+                queue.push(peer);
+              }
+            }
+          }
+        }
+        if (assignment.size !== cells.length) return null;
+        const alternate = new Map(cells.map(cell =>
+          [cell, pair.find(digit => digit !== assignment.get(cell))]));
+        for (const unit of core.CLASSIC_UNITS || [...core.ROWS, ...core.COLS, ...core.BOXES]) {
+          const members = cells.filter(cell => unit.includes(cell));
+          if (!members.length) continue;
+          const before = members.map(cell => assignment.get(cell)).sort((a, b) => a - b);
+          const after = members.map(cell => alternate.get(cell)).sort((a, b) => a - b);
+          if (new Set(before).size !== members.length || before.join() !== after.join()) return null;
+        }
+        return [assignment, alternate];
+      }
+
+      for (const [escapeCell, marks] of domains.entries()) {
+        if (fixed[escapeCell] || marks.length !== 3) continue;
+        for (const extra of marks) {
+          const pair = marks.filter(digit => digit !== extra).sort((a, b) => a - b);
+          const cells = componentFor(escapeCell, pair);
+          if (cells.length < 4 || cells.length > 79) continue;
+          const fillings = buildFillings(cells, escapeCell, pair);
+          if (!fillings) continue;
+          const trade = new Set(cells);
+          if (core.peersOf(escapeCell).some(cell => trade.has(cell)
+            && (fillings[0].get(cell) === extra || fillings[1].get(cell) === extra))) continue;
+          const affected = lineIndices(escapeCell).map(line => lines[line]);
+          const branches = fillings.map(filling => {
+            const digit = filling.get(escapeCell);
+            const orangeDigit = pair.find(value => value !== digit);
+            const orangeCells = affected.map(line =>
+              line.find(cell => trade.has(cell) && filling.get(cell) === orangeDigit));
+            return {
+              digit, orangeDigit, orangeCells,
+              orangeAtoms: orangeCells.map(cell => cell + ':' + orangeDigit),
+              lineSeats: affected[0].filter(cell => !trade.has(cell) && domains[cell].includes(digit)),
+              secondSeats: affected[1].filter(cell => !trade.has(cell) && domains[cell].includes(digit)),
+            };
+          });
+          if (branches.some(branch => branch.orangeCells.some(cell => cell === undefined)
+            || branch.lineSeats.length !== 1 || branch.secondSeats.length !== 1)) continue;
+          const key = [escapeCell, extra, cells.join(',')].join(':');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          report(cells, [], pair, {
+            escape: { cell: escapeCell, digit: extra },
+            fillings: fillings.map(filling => cells.map(cell => filling.get(cell))),
+            orangeCells: [...new Set(branches.flatMap(branch => branch.orangeCells))]
+              .sort((a, b) => a - b),
+            orangeCount: 2,
+            branches,
+          });
+        }
+      }
+    }
+
+    scanBandTrades();
+    scanConnectedTwoDigitTrades();
+    scanLongerTrades(core.ROWS, 'r', 'c');
+    scanLongerTrades(core.COLS, 'c', 'r');
+    return { results };
+  }
+
   function findUniquenessType8(candidateGrid, options = {}) {
     const extended = options.extended === true;
     const stage = extended ? 'extended-type-8' : 'type-8';
@@ -4286,6 +4719,7 @@
   core.groupGuardianAssumptions = groupGuardianAssumptions;
   core.createExternalGuardianSearch = createExternalGuardianSearch;
   core.findPairedExternalGuardians = findPairedExternalGuardians;
+  core.findDoubleGuardianRectangles = findDoubleGuardianRectangles;
   core.findUniquenessType8 = findUniquenessType8;
   core.findExtendedUniquenessType8 = (candidateGrid, options = {}) =>
     findUniquenessType8(candidateGrid, { ...options, extended: true });

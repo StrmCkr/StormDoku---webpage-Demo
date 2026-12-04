@@ -205,9 +205,18 @@
           mark.classList.add('ahs-record-digit');
           applyAhsColorVars(mark, highlights.ahsRecordColor);
         }
+        if (hasCandidate && highlights.doubleGuardianPreview?.escapeAtom === atomKey) {
+          mark.classList.add('double-guardian-escape-digit');
+          mark.title = 'Resolved Single · Double Guardian escape';
+        }
+        if (hasCandidate && highlights.doubleGuardianPreview?.orangeAtoms.has(atomKey)) {
+          mark.classList.add('double-guardian-orange-digit');
+          mark.title = 'One of the orange seats for digit ' + digit
+            + ' (exactly ' + highlights.doubleGuardianPreview.orangeCount + ' in this branch)';
+        }
         if (isExternalGuardDigit) {
           mark.classList.add('uniqueness-external-guard-digit');
-          mark.title = 'External Unique Rectangle guardian';
+          mark.title = highlights.doubleGuardianPreview ? 'Double Guardian seat' : 'External Unique Rectangle guardian';
         }
         if (isForcingOnDigit) {
           mark.classList.add('uniqueness-forcing-on-digit');
