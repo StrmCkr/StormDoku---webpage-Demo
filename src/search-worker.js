@@ -1017,9 +1017,6 @@ self.onmessage = event => {
     else if (type === 'uniqueness-double-guardian') {
       result = core.findDoubleGuardianRectangles(payload.candidateGrid, { grid: payload.grid });
     }
-    else if (type === 'uniqueness-chained-guardians') {
-      result = core.findChainedGuardians(payload.candidateGrid, { grid: payload.grid, depth: payload.depth || 4 });
-    }
     else if (type === 'uniqueness-double-double') {
       result = core.findDoubleDoubleTrades(payload.candidateGrid, { grid: payload.grid });
     }

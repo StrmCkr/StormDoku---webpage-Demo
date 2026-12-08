@@ -72,7 +72,7 @@ for (const { name, cell, digit } of morphs) {
   assert.ok(record, name);
   assert.equal(record.tech, 'uniqueness-double-guardian', name);
   assert.equal(record.type, 'double-guardian', name);
-  assert.equal(record.classification, "Strmckr's Double Guardian's", name);
+  assert.equal(record.classification, 'Double Guardian', name);
   assert.equal(extra, undefined, name);
   assert.equal(sortNumbers(record.cells), sortNumbers(guardianTrade.map(cell)), name);
   assert.equal(record.eliminations.map(item => item.cell + ':' + item.digit).sort().join(),
@@ -1653,7 +1653,7 @@ function checkPurpleGreyTuplePincer() {
     assert.equal(record.tuplePincer.totals.join(), '1,2,2,0', morph.name);
     if (morph.name === 'original') {
       const step = context.window.StormDokuApp.uniquenessSearch.doubleGuardianStep(record, candidateGrid, context.StormDoku);
-      assert.equal(step.desc, 'Strmckr’s Pincer–Tuple Guardians: purple (12) r34c78 + grey (123) r24c123; '
+      assert.equal(step.desc, 'Pincer–Tuple Guardians: purple (12) r34c78 + grey (123) r24c123; '
         + 'orange r56c123456 takes 2 copies or 1 copy with 2 red copies in r4c123456,b6p456789; '
         + 'for (4)r6c2: either swap alone is avoidable, but every compatible tuple placement allows at least one swap => r6c2<>4');
     }
@@ -1696,7 +1696,7 @@ function checkEightDigitSectorBoundary() {
     [branch.digit, branch.lineSeats.join(), branch.secondSeats.join()].join(':')).join('|'), '3:17:41|7:17:41');
   assert.equal(atomKeys(record.eliminations), '41:1');
   assert.equal(basicsApp.uniquenessSearch.doubleGuardianStep(record, cand, core).desc,
-    "Strmckr's Double Guardian's: (23456789) sixteen-cell trade r12c12345678; "
+    "Double Guardian: (23456789) sixteen-cell trade r12c12345678; "
     + 'each digit needs 8 copies in c1,c2,c3,c4,c5,c6,c7,c8; an omitted digit needs 6 in orange and both red seats; '
     + 'omit 3 → 6×3 in orange r346789c12345678 & (3)r2c9 & (3)r5c6 or '
     + 'omit 7 → 6×7 in orange r346789c12345678 & (7)r2c9 & (7)r5c6 => r5c6<>1');
@@ -1747,7 +1747,7 @@ async function checkFiveDigitSharedLineGuardianAfterBasics() {
   assert.equal(atomKeys(record.eliminations), '75:6');
   assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
   const step = doubleGuardianStep(record, state.cand, core);
-  assert.equal(step.desc, "Strmckr's Double Guardian's: (12579) ten-cell trade r13467c45; each digit needs 5 copies in r1,r3,r4,r6,r7; an omitted digit needs 4 in orange and the shared red seat; omit 1 → 4×1 in orange r13467c1236789 & (1)r9c4 or omit 5 → 4×5 in orange r13467c1236789 & (5)r9c4 or omit 7 → 4×7 in orange r13467c1236789 & (7)r9c4 => r9c4<>6");
+  assert.equal(step.desc, "Double Guardian: (12579) ten-cell trade r13467c45; each digit needs 5 copies in r1,r3,r4,r6,r7; an omitted digit needs 4 in orange and the shared red seat; omit 1 → 4×1 in orange r13467c1236789 & (1)r9c4 or omit 5 → 4×5 in orange r13467c1236789 & (5)r9c4 or omit 7 → 4×7 in orange r13467c1236789 & (7)r9c4 => r9c4<>6");
   assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
   assert.equal(atomKeys(state.lastRemoved), '75:6');
   console.log(step.desc);
@@ -1774,7 +1774,7 @@ async function checkFiveDigitSharedSecondGuardianAfterBasics() {
   assert.equal(atomKeys(record.eliminations), '40:5,40:6,40:7,59:5');
   assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
   const step = doubleGuardianStep(record, state.cand, core);
-  assert.equal(step.desc, "Strmckr's Double Guardian's: (14567) ten-cell trade r46c25679; each digit needs 5 copies in c2,c5,c6,c7,c9; an omitted digit needs 2 in orange and the required red seats; omit 1 (2 digit placements) → 2×1 in orange r12c9,r19c2 & (1)r6c3 & (1)r5c5 & (1)r7c6 or omit 4 (2 digit placements) → 2×4 in orange r3c79,r9c2 & (4)r6c3 & (4)r5c5 & (4)r7c6 => r5c5<>567, r7c6<>5");
+  assert.equal(step.desc, "Double Guardian: (14567) ten-cell trade r46c25679; each digit needs 5 copies in c2,c5,c6,c7,c9; an omitted digit needs 2 in orange and the required red seats; omit 1 (2 digit placements) → 2×1 in orange r12c9,r19c2 & (1)r6c3 & (1)r5c5 & (1)r7c6 or omit 4 (2 digit placements) → 2×4 in orange r3c79,r9c2 & (4)r6c3 & (4)r5c5 & (4)r7c6 => r5c5<>567, r7c6<>5");
   assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
   assert.equal(atomKeys(state.lastRemoved), '40:5,40:6,40:7,59:5');
   console.log(step.desc);
@@ -1785,12 +1785,12 @@ async function checkLargerSharedSecondGuardiansAfterBasics() {
     {
       id: 'sixDigitSharedSecondGuardianExample', left: 36, digits: '1,2,3,5,6,8', size: 12,
       orangeCount: 4, seats: '27', branches: '1:53:1|8:53:1', removed: '27:2,53:4',
-      eureka: "Strmckr's Double Guardian's: (123568) twelve-cell trade r124579c89; each digit needs 6 copies in r1,r2,r4,r5,r7,r9; an omitted digit needs 4 in orange and the required red seats; omit 1 (1 digit placements) → 4×1 in orange r1c7,r2c2,r5c4,r7c5 & (1)r6c9 & (1)r4c1 or omit 8 (1 digit placements) → 4×8 in orange r1c5,r2c7,r5c6,r9c4 & (8)r6c9 & (8)r4c1 => r4c1<>2, r6c9<>4",
+      eureka: "Double Guardian: (123568) twelve-cell trade r124579c89; each digit needs 6 copies in r1,r2,r4,r5,r7,r9; an omitted digit needs 4 in orange and the required red seats; omit 1 (1 digit placements) → 4×1 in orange r1c7,r2c2,r5c4,r7c5 & (1)r6c9 & (1)r4c1 or omit 8 (1 digit placements) → 4×8 in orange r1c5,r2c7,r5c6,r9c4 & (8)r6c9 & (8)r4c1 => r4c1<>2, r6c9<>4",
     },
     {
       id: 'sevenDigitSharedSecondGuardianExample', left: 32, digits: '1,3,4,5,6,7,8', size: 14,
       orangeCount: 3, seats: '29,42,70', branches: '1:72:1|3:72:2', removed: '42:6',
-      eureka: "Strmckr's Double Guardian's: (1345678) fourteen-cell trade r79c2346789; each digit needs 7 copies in c2,c3,c4,c6,c7,c8,c9; an omitted digit needs 3 in orange and the required red seats; omit 1 (1 digit placements) → 3×1 in orange r1c9,r3c2,r6c4 & (1)r9c1 & (1)r4c3 & (1)r5c7 & (1)r8c8 or omit 3 (2 digit placements) → 3×3 in orange r13c26,r2c9 & (3)r9c1 & (3)r4c3 & (3)r5c7 & (3)r8c8 => r5c7<>6",
+      eureka: "Double Guardian: (1345678) fourteen-cell trade r79c2346789; each digit needs 7 copies in c2,c3,c4,c6,c7,c8,c9; an omitted digit needs 3 in orange and the required red seats; omit 1 (1 digit placements) → 3×1 in orange r1c9,r3c2,r6c4 & (1)r9c1 & (1)r4c3 & (1)r5c7 & (1)r8c8 or omit 3 (2 digit placements) → 3×3 in orange r13c26,r2c9 & (3)r9c1 & (3)r4c3 & (3)r5c7 & (3)r8c8 => r5c7<>6",
     },
   ];
   for (const example of examples) {
@@ -1840,7 +1840,7 @@ async function checkNineDigitGivensAfterBasics() {
   assert.equal(atomKeys(record.eliminations), '0:4,1:1,1:8,28:4');
   assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
   const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
-  assert.equal(step.desc, "Strmckr's Double Guardian's: (123456789) 18-cell trade r23c1234789,r1c2378; "
+  assert.equal(step.desc, "Double Guardian: (123456789) 18-cell trade r23c1234789,r1c2378; "
     + 'r1c2 must take 4 to break the swap; orange takes one copy of the retained digit in each affected house; '
     + 'omit 1 → 2×8 and 0×1 in orange r1c8,r2c2 & (1)r1c1 & (1)r4c2 or '
     + 'omit 8 → 2×1 and 0×8 in orange r1c7,r3c2 & (8)r1c1 & (8)r4c2 => r1c2=4, r1c1<>4, r4c2<>4');
@@ -1893,7 +1893,7 @@ async function checkPincerTupleGuardiansAfterBasics() {
       .every(branch => !(branch.support[cell] & (1 << digit))));
   }
   const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
-  assert.equal(step.desc, 'Strmckr’s Pincer–Tuple Guardians: purple (12) r34c78 + grey (123) r24c123; '
+      assert.equal(step.desc, 'Pincer–Tuple Guardians: purple (12) r34c78 + grey (123) r24c123; '
     + 'orange r56c123456 takes 2 copies or 1 copy with 2 red copies in r4c123456,b6p456789; '
     + 'then verify the remaining digit seats by row, column and box; for the six candidate values ((2)r2c1, (3)r2c2, (1)r2c3, (3)r4c3, (7)r4c5, (7)r5c3), each absent from the neither-swap support: '
     + 'either swap alone is avoidable, but every compatible tuple placement allows at least one swap => r2c3<>1, r2c1<>2, r2c2<>3, r4c3<>3, r4c5<>7, r5c3<>7');
@@ -1941,7 +1941,7 @@ async function checkSixteenCellEightDigitGivensAfterBasics() {
   assert.equal(atomKeys(record.eliminations), '37:9,40:3,40:5,67:9');
   assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
   const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
-  assert.equal(step.desc, "Strmckr's Double Guardian's: (12345678) sixteen-cell trade r123c2345,r235c6,r5c5; r5c5 must take 9 to break the swap; orange takes one copy of the retained digit in each affected house; omit 3 → 2×5 and 0×3 in orange r2c5,r5c6 & (3)r5c2 & (3)r8c5 or omit 5 → 2×3 and 0×5 in orange r3c5,r5c6 & (5)r5c2 & (5)r8c5 => r5c5=9, r5c2<>9, r8c5<>9");
+  assert.equal(step.desc, "Double Guardian: (12345678) sixteen-cell trade r123c2345,r235c6,r5c5; r5c5 must take 9 to break the swap; orange takes one copy of the retained digit in each affected house; omit 3 → 2×5 and 0×3 in orange r2c5,r5c6 & (3)r5c2 & (3)r8c5 or omit 5 → 2×3 and 0×5 in orange r3c5,r5c6 & (5)r5c2 & (5)r8c5 => r5c5=9, r5c2<>9, r8c5<>9");
   assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
   assert.equal(atomKeys(state.lastRemoved), '37:9,40:3,40:5,67:9');
 }
@@ -1956,7 +1956,7 @@ async function checkSurplusGuardianAfterBasics() {
   assert.equal(atomKeys(record.eliminations), '2:5,2:8');
   assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
   const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
-  assert.equal(step.desc, "Strmckr's Double Guardian's: (123456789) 20-cell trade r13c1456789,r2c35678,r1c3; trade house compatibility excludes r13c4<>2, r2c3<>2, r3c6<>9; r1c3 must take 2 to break the swap; orange takes one copy of the retained digit in each affected house; omit 8 → 2×5 and 0×8 in orange r1c4,r2c3 & (8)r1c2 & (8)r4c3 or omit 5 → 2×8 and 0×5 in orange r1c9,r2c3 & (5)r1c2 & (5)r4c3 => r1c3=2");
+  assert.equal(step.desc, "Double Guardian: (123456789) 20-cell trade r13c1456789,r2c35678,r1c3; trade house compatibility excludes r13c4<>2, r2c3<>2, r3c6<>9; r1c3 must take 2 to break the swap; orange takes one copy of the retained digit in each affected house; omit 8 → 2×5 and 0×8 in orange r1c4,r2c3 & (8)r1c2 & (8)r4c3 or omit 5 → 2×8 and 0×5 in orange r1c9,r2c3 & (5)r1c2 & (5)r4c3 => r1c3=2");
   assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
   assert.equal(atomKeys(state.lastRemoved), '2:5,2:8');
 }

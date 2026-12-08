@@ -372,67 +372,6 @@
   }
 
   function doubleGuardianStep(record, candidates, core) {
-    if (record.chain) {
-      const chain = record.chain;
-      const guardians = record.guardians || [];
-      const mark = item => `(${item.digit})${core.cellName(item.cell)}`;
-      const chainText = (chain.forcingPlacements || []).map(step => {
-        const blockers = (step.blockers || []).map(blocker =>
-          `${core.cellName(blocker.cell)} off by ${core.cellName(blocker.source)}`).join(', ');
-        return `${core.cellName(step.cell)}=${step.digit}${blockers ? ` [${blockers}]` : ''}`;
-      }).join(' -> ');
-      const base = record.baseCertificate;
-      const components = record.sourceClass === 'Entangled Guardians' || record.sourceClass === 'Layered Entangled Guardians'
-        ? (base.entangledGuardians?.trade || base.layered?.trade || [])
-        : [base];
-      const groups = components.map(component => ({
-        trade: component.cells || [],
-        orange: component.doubleGuardian?.orangeCells || component.tuplePincer?.orange || [],
-        red: [...new Set((component.doubleGuardian?.branches || []).flatMap(branch => [
-          ...(branch.lineSeats || []), ...(branch.secondSeats || []), ...(branch.additionalRedSeats || []),
-        ]))].concat(component.doubleDouble?.escapes || []),
-      }));
-      if (!groups.length) groups.push({ trade: record.cells, orange: [], red: guardians.map(item => item.cell) });
-      if (groups.every(group => !group.red.length)) groups[0].red = [...new Set(guardians.map(item => item.cell))];
-      const root = `(${chain.externalDigit})${core.cellName(chain.externalCell)}`;
-      const forcingOnAtoms = (chain.forcingPlacements || []).map(step => `${step.cell}:${step.digit}`);
-      const forcingOffAtoms = (chain.forcingPlacements || []).flatMap(step =>
-        (step.blockers || []).map(blocker => `${blocker.cell}:${step.digit}`));
-      return {
-        tech: record.tech, name: record.classification, structureName: record.classification,
-        desc: `${record.classification}: ${record.sourceClass} ${core.cellGroupName(record.cells)}; ${root} -> ${chainText}; `
-          + `all Guardian breakers ${guardians.map(mark).join(', ')} are unavailable, so the certified trade remains switchable => ${core.formatRemovals(record.eliminations)}`,
-        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
-        at: [...new Set([...record.cells, chain.externalCell, ...guardians.map(item => item.cell),
-          ...(chain.forcingPlacements || []).map(item => item.cell),
-          ...(chain.forcingPlacements || []).flatMap(item => (item.blockers || []).map(blocker => blocker.source))])],
-        vertices: record.cells,
-        digits: record.digits,
-        externalGuardAtoms: guardians.map(mark),
-        uniquenessForcingOnAtoms: forcingOnAtoms,
-        uniquenessForcingOffAtoms: forcingOffAtoms,
-        guardianChainRootAtoms: [`${chain.externalCell}:${chain.externalDigit}`],
-        guardianSeatPreview: {
-          groups,
-          legend: 'Purple marks the certified exchange; orange marks counted cells; red marks digit-specific Guardian or trade-breaker cells; the blue chain is the implication path.',
-          letters: true,
-        },
-        doubleGuardianPreview: {
-          orangeCells: [...new Set(groups.flatMap(group => group.orange))],
-          guardianCells: [...new Set(guardians.map(item => item.cell))],
-          orangeAtoms: [],
-          countLabel: 'chain disables every listed Guardian breaker',
-        },
-        uniquenessStrongLinks: (chain.forcingPlacements || []).map(step => ({
-          activeCells: (step.blockers || []).map(blocker => blocker.source),
-          linkedCells: [step.cell],
-          startingDigits: [step.digit],
-          linkDigits: [step.digit],
-          linkType: 0,
-        })),
-        uniquenessRecord: record,
-      };
-    }
     if (record.doubleGuardianProofs) {
       const steps = record.doubleGuardianProofs.map(proof => doubleGuardianStep(proof, candidates, core));
       const previews = steps.map(step => step.doubleGuardianPreview);
@@ -1263,7 +1202,7 @@
         const eliminations = core.formatRemovals(record.eliminations || []);
         const isType9 = type === 9 || type === 'extended-9';
         const proofs = isType9 ? type9Proofs(record) : [];
-        button.textContent = record.chain || record.doubleGuardian || record.doubleDouble || record.entangledGuardians || record.layered || record.tuplePincer || record.countClasses || record.guardianSeats
+        button.textContent = record.doubleGuardian || record.doubleDouble || record.entangledGuardians || record.layered || record.tuplePincer || record.countClasses || record.guardianSeats
           ? `${index + 1}. ${doubleGuardianStep(record, state.candidates, core).desc}`
           : isType9 ? (index + 1) + '. ' + (proofs.length > 1
           ? record.classification + ' · ' + core.cellGroupName(record.cells) + ' => ' + eliminations
@@ -1619,7 +1558,7 @@
       });
       if (elements.doubleGuardianResults) {
         const report = currentReport('doubleGuardianReport');
-        renderFamily(elements.doubleGuardianResults, report?.searchLabel || "Strmckr's Double Guardian's", [report], children =>
+        renderFamily(elements.doubleGuardianResults, report?.searchLabel || 'Double Guardian', [report], children =>
           appendResultList(children, report.results.map((record, index) => ({ record, index })), 'double-guardian'));
       }
       renderAvoidable();
@@ -1702,8 +1641,7 @@
       const entangled = type === 'double-guardian' && family === 'entangled-guardians';
       const layeredEntangled = type === 'double-guardian' && family === 'layered-entangled';
       const pincerTuple = type === 'double-guardian' && family === 'pincer-tuple';
-      const chainedGuardians = type === 'double-guardian' && family === 'chained-guardians';
-      const label = chainedGuardians ? "Strmckr's Chained Guardians" : layeredEntangled ? 'Layered Entangled Guardians' : pincerTuple ? 'Pincer–Tuple Guardians' : entangled ? 'Entangled Guardians' : doubleDouble ? 'Double Double' : type === 'double-guardian' ? "Strmckr's Double Guardian's"
+      const label = layeredEntangled ? 'Layered Entangled Guardians' : pincerTuple ? 'Pincer–Tuple Guardians' : entangled ? 'Entangled Guardians' : doubleDouble ? 'Double Double' : type === 'double-guardian' ? 'Double Guardian'
         : type === 3 ? type3Label(family)
         : type === 'extended-1' ? 'Extended Unique Rectangle Type 1'
         : type === 'extended-2-5' ? 'Extended Unique Rectangle Type 2 | 5'
@@ -1723,8 +1661,7 @@
       actions.setStatus(`Searching ${label}...`);
       actions.scheduleSearch(async () => {
         try {
-          const operation = chainedGuardians ? 'uniqueness-chained-guardians'
-            : layeredEntangled ? 'uniqueness-layered-entangled-guardians'
+          const operation = layeredEntangled ? 'uniqueness-layered-entangled-guardians'
             : pincerTuple ? 'uniqueness-entangled-guardians'
             : entangled ? 'uniqueness-entangled-guardians'
             : doubleDouble ? 'uniqueness-double-double' : type === 'double-guardian' ? 'uniqueness-double-guardian'
@@ -1952,7 +1889,6 @@
     elements.entangledGuardiansButton?.addEventListener('click', event => run('double-guardian', event, 'entangled-guardians'));
     elements.layeredEntangledButton?.addEventListener('click', event => run('double-guardian', event, 'layered-entangled'));
     elements.pincerTupleButton?.addEventListener('click', event => run('double-guardian', event, 'pincer-tuple'));
-    elements.chainedGuardiansButton?.addEventListener('click', event => run('double-guardian', event, 'chained-guardians'));
     elements.type9Button?.addEventListener('click', event => run(9, event));
     elements.type3Button.addEventListener('click', event => run(3, event, '3a'));
     elements.type3XzButton.addEventListener('click', event => run(3, event, '3b'));

@@ -2375,14 +2375,6 @@
       box-shadow: inset 0 0 0 1px #a16207;
     }
 
-    .mark.guardian-chain-root-digit {
-      color: #1e3a8a;
-      background: #bfdbfe;
-      box-shadow: inset 0 0 0 2px #2563eb;
-      border: 1px solid #1d4ed8;
-      border-radius: 4px;
-      font-weight: 900;
-    }
 
     .cell.strong-link-active-cell {
       background: rgba(147, 197, 253, .24);

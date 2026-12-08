@@ -2701,114 +2701,6 @@
     };
   }
 
-  // Chained Guardians is the Guardian-family wrapper around the external
-  // guardian implication engine.  A base certificate supplies the complete
-  // set of breaker atoms.  The chain search may then prove that an outside
-  // candidate makes every one of those atoms unavailable.  Since the base
-  // certificate already certifies a switchable trade, that implication leaves
-  // the trade unbroken and uniqueness rejects the outside candidate.
-  //
-  // This deliberately accepts only explicit digit-tagged Guardian atoms.  A
-  // red cell without a digit (for example a raw Double Double escape) is not
-  // silently promoted to a Guardian.  Such classes are reported as pending
-  // rather than being proved by an unrelated matching or forcing search.
-  function findChainedGuardians(candidateGrid, { grid = [], depth = 4 } = {}) {
-    const candidates = Array.from({ length: 81 }, (_, cell) =>
-      [...new Set(candidateGrid?.[cell] || [])]);
-    const unsupportedClasses = new Set();
-    const targets = [];
-    const seenTargets = new Set();
-    const addTarget = (sourceClass, source, cells, digits, guardians) => {
-      const atoms = [...new Map((guardians || [])
-        .filter(item => Number.isInteger(item.cell) && Number.isInteger(item.digit))
-        .map(item => [`${item.cell}:${item.digit}`, { cell: item.cell, digit: item.digit }])).values()];
-      if (!atoms.length || !cells?.length) return false;
-      const key = `${sourceClass}|${[...new Set(cells)].sort((a, b) => a - b).join(',')}|${atoms.map(item => `${item.cell}:${item.digit}`).sort().join(',')}`;
-      if (seenTargets.has(key)) return false;
-      seenTargets.add(key);
-      targets.push({ sourceClass, source, cells: [...new Set(cells)].sort((a, b) => a - b),
-        digits: [...new Set(digits || [])].sort((a, b) => a - b), guardians: atoms });
-      return true;
-    };
-    const branchAtoms = record => (record?.doubleGuardian?.branches || []).flatMap(branch =>
-      [...(branch.lineSeats || []), ...(branch.secondSeats || []), ...(branch.additionalRedSeats || [])]
-        .map(cell => ({ cell, digit: branch.digit })));
-
-    const base = findDoubleGuardianRectangles(candidateGrid, { grid, includeAll: true });
-    if (base.unsupportedVariants?.length) return { results: [], unsupportedVariants: base.unsupportedVariants };
-    for (const record of base.results || []) {
-      addTarget('Double Guardian', record, record.cells, record.digits, branchAtoms(record));
-    }
-
-    // Entangled and Layered certificates are collections of already-certified
-    // Double Guardian components.  Their breaker set is the union of the
-    // component red atoms, so the same chain rule applies to the collection.
-    const entangledReports = [
-      findEntangledGuardians(candidateGrid, { grid }),
-      findEntangledGuardians(candidateGrid, { grid, layeredOnly: true }),
-    ];
-    for (const entangled of entangledReports) for (const record of entangled.results || []) {
-      if (record.entangledGuardians?.trade?.length) {
-        const trade = record.entangledGuardians.trade;
-        addTarget('Entangled Guardians', record,
-          trade.flatMap(item => item.cells), trade.flatMap(item => item.digits), trade.flatMap(branchAtoms));
-      } else if (record.layered?.trade?.length) {
-        const trade = record.layered.trade;
-        addTarget('Layered Entangled Guardians', record,
-          trade.flatMap(item => item.cells), trade.flatMap(item => item.digits), trade.flatMap(branchAtoms));
-      } else if (record.tuplePincer) {
-        // Pincer–Tuple exposes digit-specific red seats only in its explicit
-        // count-seat certificate.  Raw red-cell lists are intentionally not
-        // guessed into atoms.
-        const countSeats = record.tuplePincer.countSeats;
-        const atoms = countSeats?.flatMap(entry => (entry.digits || []).flatMap(item =>
-          (item.red || []).map(cell => ({ cell, digit: item.digit }))) || []);
-        if (!atoms?.length && Array.isArray(record.tuplePincer.branchProof?.branches)) {
-          const redCells = record.tuplePincer.red || [];
-          const branches = record.tuplePincer.branchProof.branches.filter(branch => branch.passed !== false);
-          const branchAtomsByCell = redCells.flatMap(cell => [...new Set(branches
-            .map(branch => branch.tuple?.[cell]).filter(Number.isInteger))]
-            .map(digit => ({ cell, digit })));
-          if (branchAtomsByCell.length === redCells.length) atoms.push(...branchAtomsByCell);
-        }
-        if (atoms?.length) {
-          addTarget('Pincer–Tuple Guardians', record, record.cells, record.digits, atoms);
-        } else {
-          unsupportedClasses.add('Pincer–Tuple Guardians');
-        }
-      }
-    }
-
-    const doubleDouble = findDoubleDoubleTrades(candidateGrid, { grid });
-    for (const record of doubleDouble.results || []) {
-      addTarget('Double Double', record, record.cells, record.digits,
-        (record.doubleDouble.escapes || []).map(cell => ({ cell, digit: record.doubleDouble.digit })));
-    }
-    const search = createExternalGuardianSearch(candidates, Math.max(1, Math.floor(depth)), false);
-    const results = [];
-    for (const target of targets) {
-      const chains = search(target.cells, target.guardians)
-        .filter(chain => (chain.forcingPlacements || []).length);
-      for (const chain of chains) {
-        const eliminations = (chain.eliminations || []).filter(item => candidates[item.cell]?.includes(item.digit));
-        if (!eliminations.length) continue;
-        results.push({
-          tech: 'uniqueness-chained-guardians',
-          classification: "Strmckr's Chained Guardians",
-          type: 'chained-guardians',
-          sourceClass: target.sourceClass,
-          cells: target.cells,
-          digits: target.digits,
-          guardians: target.guardians,
-          baseCertificate: target.source,
-          chain,
-          eliminations,
-        });
-      }
-    }
-    return { results, unsupportedClasses: [...unsupportedClasses] };
-  }
-
   // Direct paired guardians are shared by UR-family searches that reuse the
   // external-guardian engine. Each guardian is the third occurrence of the
   // same digit in a house containing two cells of the trade. The two guardians
@@ -2905,7 +2797,7 @@
       }
       if (!eliminations.length && !includeAll) return;
       results.push({
-        tech: 'uniqueness-double-guardian', classification: "Strmckr's Double Guardian's",
+        tech: 'uniqueness-double-guardian', classification: 'Double Guardian',
         type: 'double-guardian', size: anchors.length + corners.length, digits,
         cells: [...anchors, ...corners].sort((a, b) => a - b),
         doubleGuardian: proof,
@@ -3650,7 +3542,7 @@
       if (!eliminations.length) return !sweeps;
       const cells = [...top, ...lower, ...upperGreen, ...grey].sort((a, b) => a - b);
       results.push({
-        tech: 'uniqueness-entangled-guardians', classification: 'Strmckr’s Pincer–Tuple Guardians', type: 'double-guardian',
+        tech: 'uniqueness-entangled-guardians', classification: 'Pincer–Tuple Guardians', type: 'double-guardian',
         cells, digits, eliminations,
         tuplePincer: { purple: [...top, ...lower], grey: [...upperGreen, ...grey], pair, orange, red, totals,
           remainingHouseMatches: Boolean(sweeps), branchProof: { overlap, branches: proofBranches } },
@@ -3794,7 +3686,7 @@
               })),
             }));
             results.push({
-              tech: 'uniqueness-entangled-guardians', classification: 'Strmckr’s Pincer–Tuple Guardians', type: 'double-guardian',
+              tech: 'uniqueness-entangled-guardians', classification: 'Pincer–Tuple Guardians', type: 'double-guardian',
               cells: [...new Set([...purple, ...greyTrade, ...thirdCells])].sort((a, b) => a - b),
               digits, eliminations: [{ cell, digit }],
               tuplePincer: { purple, grey: greyTrade, pair, orange, red, remainingHouseMatches: true,
@@ -6072,7 +5964,6 @@
   core.guardianForcingRecord = guardianForcingRecord;
   core.groupGuardianAssumptions = groupGuardianAssumptions;
   core.createExternalGuardianSearch = createExternalGuardianSearch;
-  core.findChainedGuardians = findChainedGuardians;
   core.findPairedExternalGuardians = findPairedExternalGuardians;
   core.findDoubleGuardianRectangles = findDoubleGuardianRectangles;
   core.findDoubleDoubleTrades = findDoubleDoubleTrades;

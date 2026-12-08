@@ -93,7 +93,6 @@
         const isAlsDofDigit = highlights.isAlsDof && highlights.alsDofMarks.has(atomKey);
         const isAhsRecordDigit = highlights.isAhsRecord && highlights.ahsRecordMarks.has(atomKey);
         const isExternalGuardDigit = highlights.externalGuardAtoms?.has(atomKey);
-        const isGuardianChainRootDigit = highlights.guardianChainRootAtoms?.has(atomKey);
         const isForcingOnDigit = highlights.uniquenessForcingOnAtoms?.has(atomKey);
         const isForcingOffDigit = highlights.uniquenessForcingOffAtoms?.has(atomKey);
         const isAhsDofRecordDigit = highlights.isAhsDof && highlights.ahsDofRecordMarks.has(atomKey);
@@ -212,10 +211,6 @@
         if (isExternalGuardDigit) {
           mark.classList.add('uniqueness-external-guard-digit');
           mark.title = highlights.doubleGuardianPreview ? 'Double Guardian seat' : 'External Unique Rectangle guardian';
-        }
-        if (isGuardianChainRootDigit) {
-          mark.classList.add('guardian-chain-root-digit');
-          mark.title = 'Chained Guardians: outside candidate';
         }
         const guardianMatching = highlights.guardianSeatPreview?.houseSeats.get(atomKey);
         if (hasCandidate && guardianMatching?.length) {

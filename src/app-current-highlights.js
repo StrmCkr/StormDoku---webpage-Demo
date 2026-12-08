@@ -246,7 +246,6 @@
         endofins,
         patternDigits,
         externalGuardAtoms,
-        guardianChainRootAtoms: new Set(activeStep?.guardianChainRootAtoms || []),
         uniquenessForcingOnAtoms,
         uniquenessForcingOffAtoms,
         isChromatic: !!chromaticRecord,
