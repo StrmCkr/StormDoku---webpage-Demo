@@ -205,18 +205,17 @@
           mark.classList.add('ahs-record-digit');
           applyAhsColorVars(mark, highlights.ahsRecordColor);
         }
-        if (hasCandidate && highlights.doubleGuardianPreview?.escapeAtom === atomKey) {
-          mark.classList.add('double-guardian-escape-digit');
+        if (hasCandidate && highlights.doubleGuardianPreview?.escapeAtoms?.has(atomKey)) {
           mark.title = 'Resolved Single · Double Guardian escape';
         }
-        if (hasCandidate && highlights.doubleGuardianPreview?.orangeAtoms.has(atomKey)) {
-          mark.classList.add('double-guardian-orange-digit');
-          mark.title = 'One of the orange seats for digit ' + digit
-            + ' (exactly ' + highlights.doubleGuardianPreview.orangeCount + ' in this branch)';
-        }
         if (isExternalGuardDigit) {
-          mark.classList.add('uniqueness-external-guard-digit');
           mark.title = highlights.doubleGuardianPreview ? 'Double Guardian seat' : 'External Unique Rectangle guardian';
+        }
+        const guardianMatching = highlights.guardianSeatPreview?.houseSeats.get(atomKey);
+        if (hasCandidate && guardianMatching?.length) {
+          const names = guardianMatching.map(unit => `${'rcb'[Math.floor(unit / 9)]}${unit % 9 + 1}`);
+          mark.title = [mark.title, `House matching under the trial: ${names.join(', ')}`]
+            .filter(Boolean).join(' · ');
         }
         if (isForcingOnDigit) {
           mark.classList.add('uniqueness-forcing-on-digit');

@@ -13,7 +13,7 @@
       });
     }
 
-    function load({ fromLink = false } = {}) {
+    function load({ fromLink = false, exampleCandidates } = {}) {
       if (elements.warningDialog.open) return;
       actions.syncVariantSettingsFromControls();
       core.configureVariants(actions.getVariantSettings());
@@ -59,13 +59,26 @@
             return;
           }
 
+          let savedCandidates = null;
+          if (grid && exampleCandidates) {
+            const marks = exampleCandidates.trim().split(/\s+/);
+            const legal = core.allCandidates(grid);
+            if (marks.length !== 81 || !marks.every((text, cell) => grid[cell] ? text === '0'
+              : /^[1-9]+$/.test(text) && [...text].every(digit => legal[cell].includes(Number(digit)))
+                && text.includes(String(dlxResult.solution[cell])))) {
+              actions.setStatus('Saved example pencilmarks do not fit the givens.', 'warn');
+              return;
+            }
+            savedCandidates = marks.map((text, cell) => grid[cell] ? [] : [...new Set([...text].map(Number))]);
+          }
           installGrid(loadedGrid, dlxResult.solution);
           actions.hideSolution();
           actions.resetCandidates(
             parsed729
               ? `Loaded unique 729 candidate data and preserved ${parsed729.givenCells.length} space-proven givens.`
-              : 'Loaded unique puzzle and rebuilt candidates.',
-            parsed729?.candidates || null,
+              : savedCandidates ? 'Loaded unique example with saved pencilmarks.'
+                : 'Loaded unique puzzle and rebuilt candidates.',
+            parsed729?.candidates || savedCandidates,
           );
         } catch (error) {
           if (actions.isSearchCancelled(error)) return;

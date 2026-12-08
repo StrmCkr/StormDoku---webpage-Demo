@@ -731,7 +731,7 @@
     const searchWorkerLifecycle = workerRuntime.createSearchWorkerLifecycle({
       state: appNamespace.workerState,
       diagnostics: appNamespace.searchDiagnostics,
-      workerPath: './src/search-worker.js?v=20261202-01',
+      workerPath: './src/search-worker.js?v=20261207-08',
       onProgressActivity: () => interactiveSearchProgress?.(),
     });
 
@@ -1935,6 +1935,11 @@
         type7Button: uniquenessType7BuildEl,
         type8Button: uniquenessType8BuildEl,
         doubleGuardianButton: document.getElementById('uniquenessDoubleGuardianBuild'),
+        doubleDoubleButton: document.getElementById('uniquenessDoubleDoubleBuild'),
+        entangledGuardiansButton: document.getElementById('uniquenessEntangledGuardiansBuild'),
+        layeredEntangledButton: document.getElementById('uniquenessLayeredEntangledBuild'),
+        pincerTupleButton: document.getElementById('uniquenessPincerTupleBuild'),
+        chainedGuardiansButton: document.getElementById('uniquenessChainedGuardiansBuild'),
         doubleGuardianResults: document.getElementById('uniquenessDoubleGuardianResults'),
         type9Button: uniquenessType9BuildEl,
         type3MenuToggle: uniquenessType3MenuToggleEl,

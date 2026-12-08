@@ -2701,6 +2701,114 @@
     };
   }
 
+  // Chained Guardians is the Guardian-family wrapper around the external
+  // guardian implication engine.  A base certificate supplies the complete
+  // set of breaker atoms.  The chain search may then prove that an outside
+  // candidate makes every one of those atoms unavailable.  Since the base
+  // certificate already certifies a switchable trade, that implication leaves
+  // the trade unbroken and uniqueness rejects the outside candidate.
+  //
+  // This deliberately accepts only explicit digit-tagged Guardian atoms.  A
+  // red cell without a digit (for example a raw Double Double escape) is not
+  // silently promoted to a Guardian.  Such classes are reported as pending
+  // rather than being proved by an unrelated matching or forcing search.
+  function findChainedGuardians(candidateGrid, { grid = [], depth = 4 } = {}) {
+    const candidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])]);
+    const unsupportedClasses = new Set();
+    const targets = [];
+    const seenTargets = new Set();
+    const addTarget = (sourceClass, source, cells, digits, guardians) => {
+      const atoms = [...new Map((guardians || [])
+        .filter(item => Number.isInteger(item.cell) && Number.isInteger(item.digit))
+        .map(item => [`${item.cell}:${item.digit}`, { cell: item.cell, digit: item.digit }])).values()];
+      if (!atoms.length || !cells?.length) return false;
+      const key = `${sourceClass}|${[...new Set(cells)].sort((a, b) => a - b).join(',')}|${atoms.map(item => `${item.cell}:${item.digit}`).sort().join(',')}`;
+      if (seenTargets.has(key)) return false;
+      seenTargets.add(key);
+      targets.push({ sourceClass, source, cells: [...new Set(cells)].sort((a, b) => a - b),
+        digits: [...new Set(digits || [])].sort((a, b) => a - b), guardians: atoms });
+      return true;
+    };
+    const branchAtoms = record => (record?.doubleGuardian?.branches || []).flatMap(branch =>
+      [...(branch.lineSeats || []), ...(branch.secondSeats || []), ...(branch.additionalRedSeats || [])]
+        .map(cell => ({ cell, digit: branch.digit })));
+
+    const base = findDoubleGuardianRectangles(candidateGrid, { grid, includeAll: true });
+    if (base.unsupportedVariants?.length) return { results: [], unsupportedVariants: base.unsupportedVariants };
+    for (const record of base.results || []) {
+      addTarget('Double Guardian', record, record.cells, record.digits, branchAtoms(record));
+    }
+
+    // Entangled and Layered certificates are collections of already-certified
+    // Double Guardian components.  Their breaker set is the union of the
+    // component red atoms, so the same chain rule applies to the collection.
+    const entangledReports = [
+      findEntangledGuardians(candidateGrid, { grid }),
+      findEntangledGuardians(candidateGrid, { grid, layeredOnly: true }),
+    ];
+    for (const entangled of entangledReports) for (const record of entangled.results || []) {
+      if (record.entangledGuardians?.trade?.length) {
+        const trade = record.entangledGuardians.trade;
+        addTarget('Entangled Guardians', record,
+          trade.flatMap(item => item.cells), trade.flatMap(item => item.digits), trade.flatMap(branchAtoms));
+      } else if (record.layered?.trade?.length) {
+        const trade = record.layered.trade;
+        addTarget('Layered Entangled Guardians', record,
+          trade.flatMap(item => item.cells), trade.flatMap(item => item.digits), trade.flatMap(branchAtoms));
+      } else if (record.tuplePincer) {
+        // Pincer–Tuple exposes digit-specific red seats only in its explicit
+        // count-seat certificate.  Raw red-cell lists are intentionally not
+        // guessed into atoms.
+        const countSeats = record.tuplePincer.countSeats;
+        const atoms = countSeats?.flatMap(entry => (entry.digits || []).flatMap(item =>
+          (item.red || []).map(cell => ({ cell, digit: item.digit }))) || []);
+        if (!atoms?.length && Array.isArray(record.tuplePincer.branchProof?.branches)) {
+          const redCells = record.tuplePincer.red || [];
+          const branches = record.tuplePincer.branchProof.branches.filter(branch => branch.passed !== false);
+          const branchAtomsByCell = redCells.flatMap(cell => [...new Set(branches
+            .map(branch => branch.tuple?.[cell]).filter(Number.isInteger))]
+            .map(digit => ({ cell, digit })));
+          if (branchAtomsByCell.length === redCells.length) atoms.push(...branchAtomsByCell);
+        }
+        if (atoms?.length) {
+          addTarget('Pincer–Tuple Guardians', record, record.cells, record.digits, atoms);
+        } else {
+          unsupportedClasses.add('Pincer–Tuple Guardians');
+        }
+      }
+    }
+
+    const doubleDouble = findDoubleDoubleTrades(candidateGrid, { grid });
+    for (const record of doubleDouble.results || []) {
+      addTarget('Double Double', record, record.cells, record.digits,
+        (record.doubleDouble.escapes || []).map(cell => ({ cell, digit: record.doubleDouble.digit })));
+    }
+    const search = createExternalGuardianSearch(candidates, Math.max(1, Math.floor(depth)), false);
+    const results = [];
+    for (const target of targets) {
+      const chains = search(target.cells, target.guardians)
+        .filter(chain => (chain.forcingPlacements || []).length);
+      for (const chain of chains) {
+        const eliminations = (chain.eliminations || []).filter(item => candidates[item.cell]?.includes(item.digit));
+        if (!eliminations.length) continue;
+        results.push({
+          tech: 'uniqueness-chained-guardians',
+          classification: "Strmckr's Chained Guardians",
+          type: 'chained-guardians',
+          sourceClass: target.sourceClass,
+          cells: target.cells,
+          digits: target.digits,
+          guardians: target.guardians,
+          baseCertificate: target.source,
+          chain,
+          eliminations,
+        });
+      }
+    }
+    return { results, unsupportedClasses: [...unsupportedClasses] };
+  }
+
   // Direct paired guardians are shared by UR-family searches that reuse the
   // external-guardian engine. Each guardian is the third occurrence of the
   // same digit in a house containing two cells of the trade. The two guardians
@@ -2760,7 +2868,7 @@
     return results;
   }
 
-  function findDoubleGuardianRectangles(candidateGrid, { grid = [] } = {}) {
+  function findDoubleGuardianRectangles(candidateGrid, { grid = [], includeAll = false } = {}) {
     const unsupportedVariants = [
       'diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive',
     ].filter(name => core.getVariantSettings?.()[name]);
@@ -2785,7 +2893,8 @@
       if (!branches.length) return;
       // A seat occupied in every guardian branch keeps only the branch digits.
       const placements = branches.map(branch =>
-        [branch.lineSeats, branch.secondSeats].filter(seats => seats.length === 1).map(seats => seats[0]));
+        [branch.lineSeats, branch.secondSeats].filter(seats => seats.length === 1).map(seats => seats[0])
+          .concat(branch.additionalRedSeats || []));
       const retained = branches.map(branch => branch.digit);
       const eliminations = placements[0].filter(cell => !fixed[cell]
         && placements.every(seats => seats.includes(cell))).flatMap(cell =>
@@ -2794,7 +2903,7 @@
         eliminations.push(...domains[proof.escape.cell].filter(digit => digit !== proof.escape.digit)
           .map(digit => ({ cell: proof.escape.cell, digit })));
       }
-      if (!eliminations.length) return;
+      if (!eliminations.length && !includeAll) return;
       results.push({
         tech: 'uniqueness-double-guardian', classification: "Strmckr's Double Guardian's",
         type: 'double-guardian', size: anchors.length + corners.length, digits,
@@ -2864,6 +2973,70 @@
       }
     }
 
+    function sharedLineOrangeCover(anchors, corners, digits, escapes, crossLines, crossHouses) {
+      const orangeCount = digits.length - 1;
+      const branches = escapes.filter(({ digit }) =>
+        crossLines.filter(({ cells }) => cells.some(cell => domains[cell].includes(digit))).length >= orangeCount);
+      const lineSeat = branches[0]?.lineSeats[0];
+      if (!branches.length || branches.some(({ lineSeats }) => lineSeats.length !== 1 || lineSeats[0] !== lineSeat)) return;
+      // The closed line supplies one copy in the selected houses. The
+      // open line supplies its omitted digit at the shared red seat.
+      const orangeCells = crossLines.flatMap(({ cells }) => cells).sort((a, b) => a - b);
+      report(anchors, corners, digits, {
+        crossHouses, orangeCells, orangeCount, sharedLineSeat: lineSeat,
+        branches: branches.map(branch => ({ ...branch, secondSeats: [],
+          orangeAtoms: orangeCells.filter(cell => domains[cell].includes(branch.digit))
+            .map(cell => `${cell}:${branch.digit}`) })),
+      });
+    }
+
+    function templateOrangeCover(anchors, corners, digits, escapes, crossLines, crossHouses) {
+      const outside = crossLines.flatMap(({ cells }) => cells).sort((a, b) => a - b);
+      // A digit omitted in the open trade must still have a placement in
+      // every row, column and box. Keep all such placements for each branch.
+      const branches = escapes.flatMap(({ digit, lineSeats }) => {
+        const rows = core.ROWS.map(row => row.filter(cell =>
+          !corners.includes(cell) && domains[cell].includes(digit))).sort((a, b) => a.length - b.length);
+        const occurrences = Array(81).fill(0);
+        const cells = [];
+        let templateCount = 0;
+        function place(row, columns, boxes) {
+          if (row === 9) {
+            templateCount++;
+            for (const cell of cells) occurrences[cell]++;
+            return;
+          }
+          for (const cell of rows[row]) {
+            const column = 1 << (cell % 9);
+            const box = 1 << (Math.floor(cell / 27) * 3 + Math.floor(cell % 9 / 3));
+            if ((columns & column) || (boxes & box)) continue;
+            cells.push(cell);
+            place(row + 1, columns | column, boxes | box);
+            cells.pop();
+          }
+        }
+        place(0, 0, 0);
+        if (!templateCount) return [];
+        return [{ digit, lineSeats: lineSeats.filter(cell => occurrences[cell]), templateCount,
+          required: outside.filter(cell => occurrences[cell] === templateCount),
+          supported: outside.filter(cell => occurrences[cell]) }];
+      });
+      if (branches.length < 2) return;
+      const sharedSecondRedSeats = branches[0].required.filter(seat => branches.every(branch => branch.required.includes(seat)));
+      if (!sharedSecondRedSeats.length) return;
+      const [secondSeat, ...additionalRedSeats] = sharedSecondRedSeats;
+      const proofBranches = branches.map(({ digit, lineSeats, templateCount, supported }) => {
+        const orangeCells = supported.filter(cell => !sharedSecondRedSeats.includes(cell));
+        return { digit, lineSeats, secondSeats: [secondSeat], additionalRedSeats, templateCount, orangeCells,
+          orangeAtoms: orangeCells.map(cell => `${cell}:${digit}`) };
+      });
+      report(anchors, corners, digits, {
+        crossHouses, orangeCount: digits.length - 1 - sharedSecondRedSeats.length,
+        orangeCells: [...new Set(proofBranches.flatMap(branch => branch.orangeCells))].sort((a, b) => a - b),
+        placementCover: true, sharedSecondRedSeats, branches: proofBranches,
+      });
+    }
+
     function scanLongerTrades(lines, lineName, crossName) {
       for (const [anchorIndex, line] of lines.entries()) {
         const groups = new Map();
@@ -2878,8 +3051,24 @@
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(offset);
         });
-        for (const [key, offsets] of groups) {
-          const digits = [...key].map(Number);
+        const scopes = [...groups].map(([key, offsets]) => ({ digits: [...key].map(Number), offsets }));
+        const slots = line.flatMap((cell, index) =>
+          !fixed[cell] && domains[cell].length >= 2 && domains[cell].length <= 8 ? [index] : []);
+        // A naked set can have different masks at different seats. A swap
+        // still works if each parallel pair has the same trade-digit mask.
+        function collectMaskedScopes(offsets, start, union) {
+          if (offsets.length >= 5 && union.size === offsets.length
+            && offsets.some(offset => domains[line[offset]].length !== union.size)) {
+            scopes.push({ digits: [...union].sort((a, b) => a - b), offsets });
+          }
+          if (offsets.length === 8 || union.size > 8 || offsets.length + slots.length - start < Math.max(5, union.size)) return;
+          for (let j = start; j < slots.length; j++) {
+            const offset = slots[j];
+            collectMaskedScopes([...offsets, offset], j + 1, new Set([...union, ...domains[line[offset]]]));
+          }
+        }
+        collectMaskedScopes([], 0, new Set());
+        for (const { digits, offsets } of scopes) {
           if (offsets.length !== digits.length) continue;
           if (new Set(offsets.map(offset => Math.floor(offset / 3))).size !== 3) continue;
           const anchors = offsets.map(offset => line[offset]);
@@ -2888,8 +3077,8 @@
             if (openIndex === anchorIndex) continue;
             const openLine = lines[openIndex];
             const corners = offsets.map(offset => openLine[offset]);
-            if (!corners.every(cell => !fixed[cell]
-              && digits.every(digit => domains[cell].includes(digit)))) continue;
+            if (!corners.every((cell, index) => !fixed[cell]
+              && digits.every(digit => domains[cell].includes(digit) === domains[anchors[index]].includes(digit)))) continue;
             const lineRegion = openLine.filter(cell => !corners.includes(cell));
             const crossLines = lines.flatMap((house, index) =>
               index === anchorIndex || index === openIndex ? []
@@ -2905,7 +3094,14 @@
             });
             const crossHouses = offsets.map(offset => crossName + (offset + 1));
             const scan = digits.length === 4 ? commonOrangeCover : digitOrangeCovers;
+            const before = results.length;
             scan(anchors, corners, digits, escapes, crossLines, crossHouses, lineName);
+            if (digits.length >= 5 && escapes.length >= 2 && results.length === before) {
+              templateOrangeCover(anchors, corners, digits, escapes, crossLines, crossHouses);
+            }
+            if (digits.length >= 5 && results.length === before) {
+              sharedLineOrangeCover(anchors, corners, digits, escapes, crossLines, crossHouses);
+            }
           }
         }
       }
@@ -2973,14 +3169,14 @@
         const paired = [[0, 1], [0, 2], [1, 2]].map(bands => ({
           pool: bands.flatMap(band => pools[band]), bandOf, bands, twoBand: true,
         }));
-        return [...single, ...paired].filter(({ pool, twoBand }) => pool.length >= (twoBand ? 25 : 16));
+        return [...single, ...paired].filter(({ pool, twoBand }) => pool.length >= (twoBand ? 15 : 16));
       });
       const fullBoardPool = domains.flatMap((marks, cell) =>
         !fixed[cell] && marks.length === 2 ? [cell] : []);
       if (fullBoardPool.length >= 29) scopes.push({ pool: fullBoardPool, fullBoard: true });
 
-      function certifyTrade({ pool, twoBand, fullBoard }, escapeCell, pair) {
-        const pairAt = cell => cell === escapeCell ? pair : domains[cell];
+      function certifyTrade({ pool, twoBand, fullBoard, projected }, escapeCell, pair) {
+        const pairAt = cell => cell === escapeCell ? pair : projected?.get(cell) || domains[cell];
         const seats = Array.from({ length: 18 }, () => Array.from({ length: 10 }, () => []));
         for (const cell of [...pool, escapeCell]) for (const digit of pairAt(cell)) {
           for (const line of lineIndices(cell)) seats[line][digit].push(cell);
@@ -3008,9 +3204,11 @@
         const extra = domains[escapeCell].find(value => !pair.includes(value));
         const eightDigitTrade = digits.length === 8 && (cells.length === 20
           || ((cells.length === 17 || cells.length === 19) && !digits.includes(extra)));
-        const nineDigitTrade = digits.length === 9 && [18, 21, 22, 23, 24, 25].includes(cells.length);
-        const twoBandTrade = cells.length === 26 ? digits.length === 7
-          : cells.length >= 27 && digits.length === 8;
+        const nineDigitTrade = digits.length === 9 && ([18, 21, 22, 23, 24, 25].includes(cells.length)
+          || (projected && cells.length === 20));
+        const twoBandTrade = (cells.length === 16 && digits.length === 8)
+          || (cells.length === 26 && digits.length === 7)
+          || (cells.length >= 27 && digits.length === 8);
         if (fullBoard ? cells.length < 30
           : twoBand ? !twoBandTrade : !(eightDigitTrade || nineDigitTrade)) return null;
         const alternate = new Map(cells.map(cell =>
@@ -3047,18 +3245,11 @@
       }
 
       const seen = new Set();
-      for (const [escapeCell, marks] of domains.entries()) {
-        if (fixed[escapeCell] || marks.length !== 3) continue;
-        const matchingScopes = scopes.filter(({ bands, bandOf, fullBoard }) =>
-          fullBoard || bands.includes(bandOf(escapeCell)));
-        for (const scope of matchingScopes) for (const extra of marks) {
-          const pair = marks.filter(digit => digit !== extra);
-          const trade = certifyTrade(scope, escapeCell, pair);
-          if (!trade) continue;
+      function reportTrade(trade, escapeCell, extra, pair, surplus = []) {
           const { cells, digits, fillings } = trade;
           const affected = lineIndices(escapeCell).map(line => lines[line]);
           const outside = affected.map(line => line.filter(cell => !cells.includes(cell)));
-          if (outside.flat().some(cell => !domains[cell].length)) continue;
+          if (outside.flat().some(cell => !domains[cell].length)) return;
           const branches = fillings.map(filling => {
             const digit = filling.get(escapeCell);
             const orangeDigit = pair.find(value => value !== digit);
@@ -3071,10 +3262,10 @@
               secondSeats: outside[1].filter(cell => domains[cell].includes(digit)),
             };
           });
-          if (branches.some(branch => branch.lineSeats.length !== 1 || branch.secondSeats.length !== 1)) continue;
+          if (branches.some(branch => branch.lineSeats.length !== 1 || branch.secondSeats.length !== 1)) return;
           const tradeCells = cells.slice().sort((a, b) => a - b);
           const key = [escapeCell, extra, tradeCells.join(',')].join(':');
-          if (seen.has(key)) continue;
+          if (seen.has(key)) return;
           seen.add(key);
           report(tradeCells, [], digits, {
             escape: { cell: escapeCell, digit: extra },
@@ -3082,7 +3273,87 @@
             orangeCells: [...new Set(branches.flatMap(branch => branch.orangeCells))].sort((a, b) => a - b),
             orangeCount: 2,
             branches,
+            ...(surplus.length && { surplus }),
           });
+      }
+
+      for (const [escapeCell, marks] of domains.entries()) {
+        if (fixed[escapeCell] || marks.length !== 3) continue;
+        const matchingScopes = scopes.filter(({ bands, bandOf, fullBoard }) =>
+          fullBoard || bands.includes(bandOf(escapeCell)));
+        for (const scope of matchingScopes) for (const extra of marks) {
+          const pair = marks.filter(digit => digit !== extra);
+          const trade = certifyTrade(scope, escapeCell, pair);
+          if (trade) reportTrade(trade, escapeCell, extra, pair);
+        }
+      }
+
+      // A pair of sector fillings proposes a trade. Only the separate exhaustive
+      // check on the original trade-cell marks certifies the wider domains.
+      const houseIds = domains.map((_, cell) => [rowOf(cell), 9 + colOf(cell),
+        18 + 3 * Math.floor(rowOf(cell) / 3) + Math.floor(colOf(cell) / 3)]);
+      function enumerate(cells, visit, budget) {
+        const used = new Uint16Array(27), values = new Uint8Array(81);
+        const open = cells.slice();
+        function search(depth) {
+          if (--budget < 0) return false;
+          if (depth === open.length) return visit(values);
+          let best = depth, options = [], min = 10;
+          for (let k = depth; k < open.length; k++) {
+            const cell = open[k];
+            const legal = domains[cell].filter(digit => houseIds[cell].every(id => !(used[id] & (1 << digit))));
+            if (!legal.length) return true;
+            if (legal.length < min) { best = k; options = legal; min = legal.length; }
+          }
+          [open[depth], open[best]] = [open[best], open[depth]];
+          const cell = open[depth];
+          for (const digit of options) {
+            values[cell] = digit;
+            houseIds[cell].forEach(id => { used[id] |= 1 << digit; });
+            const complete = search(depth + 1);
+            houseIds[cell].forEach(id => { used[id] ^= 1 << digit; });
+            if (!complete) return false;
+          }
+          [open[depth], open[best]] = [open[best], open[depth]];
+          return true;
+        }
+        return search(0);
+      }
+
+      for (const lines of [core.ROWS, core.COLS]) for (const start of [0, 3, 6]) {
+        const sector = lines.slice(start, start + 3).flat();
+        if (sector.filter(cell => domains[cell].length > 1).length < 18
+          || !sector.some(cell => domains[cell].length > 2)) continue;
+        const models = [];
+        enumerate(sector, values => { models.push(values.slice()); return models.length < 16; }, 6000);
+        for (const [index, a] of models.entries()) for (const b of models.slice(index + 1)) {
+          const changed = sector.filter(cell => a[cell] !== b[cell]);
+          // The projected surplus-mark extension is deliberately bounded to
+          // the newly verified 20--25 cell family.  Smaller trades belong to
+          // the older, separately certified forms and must not be relabelled
+          // by this exploratory route.
+          if (changed.length < 20 || changed.length > 25) continue;
+          for (const line of lines.slice(start, start + 3)) for (const red of line.filter(cell => changed.includes(cell))) {
+            const projected = new Map(changed.filter(cell => cell !== red).map(cell => [cell, [a[cell], b[cell]]]));
+            const pair = [a[red], b[red]];
+            for (const escape of line.filter(cell => !fixed[cell] && !changed.includes(cell)
+              && pair.every(digit => domains[cell].includes(digit)))) {
+              const extra = a[escape];
+              if (domains[escape].length !== 3 || pair.includes(extra)) continue;
+              const trade = certifyTrade({ pool: [...projected.keys()], projected }, escape, pair);
+              if (!trade || trade.cells.length !== changed.length) continue;
+              const surplus = [...projected].flatMap(([cell, marks]) => domains[cell]
+                .filter(digit => !marks.includes(digit)).map(digit => ({ cell, digit })));
+              // Require a genuine surplus-mark witness.  A single widened
+              // mark is too weak to distinguish this route from the older
+              // ordinary trade forms and can appear transiently before
+              // Basics has finished.
+              if (surplus.length < 4) continue;
+              const valid = enumerate(trade.cells, values => trade.fillings.some(filling => trade.cells.every(cell =>
+                values[cell] === filling.get(cell) || (cell === escape && values[cell] === extra))), 8000);
+              if (valid) reportTrade(trade, escape, extra, pair, surplus);
+            }
+          }
         }
       }
     }
@@ -3191,6 +3462,1089 @@
     scanLongerTrades(core.ROWS, 'r', 'c');
     scanLongerTrades(core.COLS, 'c', 'r');
     return { results };
+  }
+
+  function findTuplePincerJoins(candidateGrid, grid, domains) {
+    const results = [];
+    const mask = digits => digits.reduce((value, digit) => value | (1 << digit), 0);
+    const masks = domains.map(mask);
+    const bitAt = cell => 1 << (cell % 27);
+    const partAt = cell => Math.floor(cell / 27);
+    const bands = [0, 1, 2];
+    const lines = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    const inBand = (line, band) => Math.floor(line / 3) === band;
+    const houses = [...core.ROWS, ...core.COLS, ...core.BOXES];
+    const peers = Array.from({ length: 81 }, (_, cell) => new Set(core.peersOf(cell)));
+
+    function placements(digit) {
+      const order = core.ROWS.map(row => row.filter(cell => masks[cell] & (1 << digit)))
+        .sort((a, b) => a.length - b.length);
+      const choices = [];
+      const cells = [];
+      function visit(columns, boxes) {
+        if (choices.length >= 1500) return;
+        if (cells.length === 9) {
+          const occupied = [0, 0, 0];
+          for (const cell of cells) occupied[partAt(cell)] |= bitAt(cell);
+          choices.push({ cells: cells.slice(), occupied });
+          return;
+        }
+        for (const cell of order[cells.length]) {
+          const colBit = 1 << (cell % 9);
+          const boxBit = 1 << (partAt(cell) * 3 + Math.floor(cell % 9 / 3));
+          if ((columns & colBit) || (boxes & boxBit)) continue;
+          cells.push(cell);
+          visit(columns | colBit, boxes | boxBit);
+          cells.pop();
+        }
+      }
+      visit(0, 0);
+      return choices;
+    }
+
+    function visitHouseMatchings(cells, support, work, visit) {
+      const picked = new Uint16Array(cells.length);
+      function match(position, used) {
+        if (--work.left < 0) return;
+        if (position === cells.length) {
+          visit(picked);
+          return;
+        }
+        let candidates = support[cells[position]] & ~used;
+        while (candidates && work.left >= 0) {
+          const bit = candidates & -candidates;
+          candidates ^= bit;
+          picked[position] = bit;
+          match(position + 1, used | bit);
+        }
+      }
+      match(0, 0);
+    }
+
+    function remainingSupports(selected, occupied, digits, witnesses, work, sweeps, trace) {
+      let support = new Uint16Array(81);
+      for (let digit = 1; digit <= 9; digit++) {
+        if (digits.includes(digit)) continue;
+        if (!witnesses.has(digit)) witnesses.set(digit, placements(digit));
+        const choices = witnesses.get(digit);
+        if (choices.length >= 1500) return undefined;
+        const available = [0, 0, 0];
+        for (const choice of choices) {
+          if (--work.left < 0) return undefined;
+          if (choice.occupied.some((bits, part) => bits & occupied[part])) continue;
+          choice.occupied.forEach((bits, part) => { available[part] |= bits; });
+        }
+        if (!available.some(Boolean)) {
+          if (trace) trace.failure = { digit, placements: choices.map(choice => choice.cells) };
+          return null;
+        }
+        for (let cell = 0; cell < 81; cell++) {
+          if (available[partAt(cell)] & bitAt(cell)) support[cell] |= 1 << digit;
+        }
+      }
+      if (trace) trace.initial = Array.from(support);
+
+      // For each house retain every candidate that belongs to at least one
+      // matching of its remaining cells and digits. Use the intersection of
+      // the houses' marks for the next sweep, without assuming uniqueness.
+      for (let sweep = 0; sweep < sweeps; sweep++) {
+        const next = support.slice();
+        for (const [houseIndex, house] of houses.entries()) {
+          const cells = house.filter(cell => !selected[cell]);
+          const seen = new Uint16Array(cells.length);
+          let matched = false;
+          visitHouseMatchings(cells, support, work, picked => {
+            matched = true;
+            for (let i = 0; i < cells.length; i++) seen[i] |= picked[i];
+          });
+          if (work.left < 0) return undefined;
+          if (!matched) {
+            if (trace) trace.failure = { house: houseIndex, sweep, cells, masks: cells.map(cell => support[cell]) };
+            return null;
+          }
+          if (trace) {
+            const removals = cells.flatMap((cell, i) => {
+              const removed = next[cell] & ~seen[i];
+              return removed ? [{ cell, removed }] : [];
+            });
+            if (removals.length) trace.steps.push({
+              house: houseIndex, sweep, cells, masks: cells.map(cell => support[cell]), removals,
+            });
+          }
+          cells.forEach((cell, i) => { next[cell] &= seen[i]; });
+        }
+        const empty = next.findIndex((value, cell) => !value && !selected[cell]);
+        if (empty !== -1) {
+          if (trace) trace.failure = { empty, sweep };
+          return null;
+        }
+        if (next.every((value, cell) => value === support[cell])) return next;
+        support = next;
+      }
+      return support;
+    }
+
+    function certify({ digits, pair, upperGreen, grey, top, lower, orange, red, overlap, witnesses }, sweeps = 0, collect = false) {
+      const tupleMask = mask(digits);
+      const required = masks.flatMap((value, cell) => value && !(value & ~tupleMask) ? [cell] : []);
+      const support = Array.from({ length: 4 }, () => new Uint16Array(81));
+      const totals = [0, 0, 0, 0];
+      const models = [];
+      const selected = new Uint8Array(81);
+      const [one, two, three] = digits.map(digit => witnesses.get(digit));
+      if ([one, two, three].some(choices => choices.length >= 1500)) return;
+
+      let examined = 0;
+      const workLimit = 250000;
+      const matchingWork = { left: 600000 };
+      // Keep a complete trace or announce that the display limit was reached.
+      // The certificate itself runs against its existing work limits.
+      let proofBranches = collect ? null : [];
+      for (const a of one) for (const b of two) {
+        if (a.occupied.some((bits, part) => bits & b.occupied[part])) continue;
+        const occupied = a.occupied.map((bits, part) => bits | b.occupied[part]);
+        for (const c of three) {
+          if (++examined > workLimit) return;
+          if (occupied.some((bits, part) => bits & c.occupied[part])) continue;
+          if (required.some(cell => !((occupied[partAt(cell)] | c.occupied[partAt(cell)]) & bitAt(cell)))) continue;
+          const choices = [a, b, c];
+          choices.forEach(({ cells }, i) => cells.forEach(cell => { selected[cell] = digits[i]; }));
+          const purple = lower.every(cell => pair.includes(selected[cell]));
+          const gray = grey.every((cell, i) => selected[cell] && (masks[cell] & (1 << selected[upperGreen[i]]))
+            && (masks[upperGreen[i]] & (1 << selected[cell])));
+          const category = Number(purple) + 2 * Number(gray);
+          if (proofBranches?.length === 320) proofBranches = null;
+          const trace = proofBranches ? { tuple: Array.from(selected), category, steps: [] } : null;
+          const remainder = sweeps ? remainingSupports(selected, occupied.map((bits, part) => bits | c.occupied[part]),
+            digits, witnesses, matchingWork, sweeps, trace) : null;
+          if (remainder === undefined) return;
+          if (trace) {
+            trace.passed = !sweeps || remainder !== null;
+            if (trace.passed) trace.support = masks.map((value, cell) => selected[cell] ? 1 << selected[cell]
+              : remainder ? remainder[cell] : value & ~tupleMask);
+            if (trace.support) trace.support = Array.from(trace.support);
+            proofBranches.push(trace);
+          }
+          if (sweeps && remainder === null) {
+            for (const { cells } of choices) for (const cell of cells) selected[cell] = 0;
+            continue;
+          }
+
+          totals[category]++;
+          if (collect) {
+            if (models.length >= 120) return;
+            models.push({ selected: selected.slice(), remainder, category });
+          }
+          masks.forEach((value, cell) => {
+            support[category][cell] |= selected[cell] ? 1 << selected[cell]
+              : remainder ? remainder[cell] : value & ~tupleMask;
+          });
+          for (const { cells } of choices) for (const cell of cells) selected[cell] = 0;
+        }
+      }
+      if (!totals[0] || !totals[1] || !totals[2]) return;
+      if (collect) return models;
+      const eliminations = candidateGrid.flatMap((_, cell) => grid[cell] ? [] : domains[cell]
+        .filter(digit => (support[1][cell] & support[2][cell] & ~support[0][cell]) & (1 << digit))
+        .map(digit => ({ cell, digit })));
+      if (!eliminations.length) return !sweeps;
+      const cells = [...top, ...lower, ...upperGreen, ...grey].sort((a, b) => a - b);
+      results.push({
+        tech: 'uniqueness-entangled-guardians', classification: 'Strmckr’s Pincer–Tuple Guardians', type: 'double-guardian',
+        cells, digits, eliminations,
+        tuplePincer: { purple: [...top, ...lower], grey: [...upperGreen, ...grey], pair, orange, red, totals,
+          remainingHouseMatches: Boolean(sweeps), branchProof: { overlap, branches: proofBranches } },
+      });
+    }
+
+    function alignedExchanges(purple, grey, digits) {
+      const tupleMask = mask(digits);
+      const key = cells => cells.slice().sort((a, b) => a - b).join();
+      const seen = new Set([key(purple), key(grey)]);
+      const exchanges = [];
+      for (const lineSet of [core.ROWS, core.COLS]) {
+        for (let a = 0; a < 8; a++) for (let b = a + 1; b < 9; b++) {
+          const common = lines.filter(i => {
+            const bits = masks[lineSet[a][i]] & masks[lineSet[b][i]] & tupleMask;
+            return Boolean(bits & (bits - 1));
+          });
+          function add(indices) {
+            if (!inBand(a, Math.floor(b / 3)) && indices.some(i => !inBand(i, Math.floor(indices[0] / 3)))) return;
+            const left = indices.map(i => lineSet[a][i]);
+            const right = indices.map(i => lineSet[b][i]);
+            const id = key([...left, ...right]);
+            if (seen.has(id)) return;
+            seen.add(id);
+            exchanges.push({ left, right, cells: [...left, ...right] });
+          }
+          for (let i = 0; i < common.length - 1; i++) for (let j = i + 1; j < common.length; j++) {
+            add([common[i], common[j]]);
+            for (let k = j + 1; k < common.length; k++) add([common[i], common[j], common[k]]);
+          }
+        }
+      }
+      return exchanges;
+    }
+
+    function findThreeExchangeJoins(pincer) {
+      const { digits, pair, top, lower, upperGreen, grey, orange, red } = pincer;
+      const purple = [...top, ...lower];
+      const greyTrade = [...upperGreen, ...grey];
+      const exchanges = alignedExchanges(purple, greyTrade, digits);
+      if (!exchanges.length) return;
+      const models = certify(pincer, 1, true);
+      if (!models) return;
+      const rules = houses.map((_, index) => [index]);
+      for (let a = 0; a < houses.length - 1; a++) for (let b = a + 1; b < houses.length; b++) {
+        if (houses[a].some(cell => houses[b].includes(cell))) rules.push([a, b]);
+      }
+      const work = { left: 900000 };
+      for (const model of models) {
+        const { selected, category } = model;
+        model.trades = new Map();
+        if (category & 1) model.trades.set(0, pair);
+        if (category & 2) model.trades.set(1, digits);
+        exchanges.forEach(({ left, right }, index) => {
+          const values = left.map(cell => selected[cell]);
+          const other = right.map(cell => selected[cell]);
+          if (values.some(digit => !digit) || mask(values) !== mask(other)) return;
+          if (left.every((cell, i) => (masks[cell] & (1 << other[i])) && (masks[right[i]] & (1 << values[i])))) {
+            model.trades.set(index + 2, values.sort((a, b) => a - b));
+          }
+        });
+        model.checkedHouses = new Map();
+        model.checkedRules = new Map();
+      }
+      const alternatives = [...new Set(models.flatMap(model => [...model.trades.keys()]))];
+      if (alternatives.length < 3) return;
+
+      function matches(model, house) {
+        if (!model.checkedHouses.has(house)) {
+          const cells = houses[house].filter(cell => !model.selected[cell]);
+          const options = [];
+          visitHouseMatchings(cells, model.remainder, work, picked => { options.push(picked.slice()); });
+          model.checkedHouses.set(house, { cells, options });
+        }
+        return model.checkedHouses.get(house);
+      }
+
+      function rejects(model, ruleIndex) {
+        if (model.checkedRules.has(ruleIndex)) return model.checkedRules.get(ruleIndex);
+        const [a, b] = rules[ruleIndex];
+        const left = matches(model, a);
+        let fails = !left.options.length;
+        if (!fails && b != null) {
+          const right = matches(model, b);
+          // Two partial matchings must agree at shared cells and obey peer
+          // conflicts across the houses. A completion supplies such a pair.
+          fails = !left.options.some(x => right.options.some(y => {
+            if (--work.left < 0) return true;
+            return left.cells.every((cell, i) => right.cells.every((other, j) => cell === other ? x[i] === y[j]
+              : x[i] !== y[j] || !peers[cell].has(other)));
+          }));
+        }
+        model.checkedRules.set(ruleIndex, fails);
+        return fails;
+      }
+
+      function findChecks(cases, gaps, only, third) {
+        const options = gaps.length ? rules.flatMap((_, i) => gaps.some(model => rejects(model, i)) ? [i] : []) : [];
+        const checks = gaps.length ? options.flatMap((a, i) => [[a], ...options.slice(i + 1).map(b => [a, b])]) : [[]];
+        for (const check of checks) {
+          if (work.left < 0) return null;
+          const passes = model => !check.some(i => rejects(model, i));
+          if (gaps.some(passes) || !only.every(group => group.some(passes))) continue;
+          const survivors = cases.filter(passes);
+          if (work.left < 0) return null;
+          // Exclude every pair of available aligned exchanges, including
+          // alternative exchanges beyond the three selected for this proof.
+          const pairCovers = alternatives.some((a, i) => alternatives.slice(i + 1)
+            .some(b => survivors.every(model => model.trades.has(a) || model.trades.has(b))));
+          if (pairCovers) continue;
+          const counts = [0, 1, third].map(id => survivors.filter(model =>
+            model.trades.has(id) && [0, 1, third].every(other => other === id || !model.trades.has(other))).length);
+          return { check, counts, survivors };
+        }
+        return null;
+      }
+
+      for (let cell = 0; cell < 81 && work.left >= 0; cell++) {
+        if (grid[cell]) continue;
+        for (const digit of domains[cell]) {
+          const bit = 1 << digit;
+          const cases = models.filter(model => (model.selected[cell] ? 1 << model.selected[cell] : model.remainder[cell]) & bit);
+          if (cases.length < 3 || !cases.some(model => model.trades.has(0) && !model.trades.has(1))
+              || !cases.some(model => model.trades.has(1) && !model.trades.has(0))) continue;
+          for (const third of alternatives.filter(id => id >= 2)) {
+            const members = [0, 1, third];
+            const gaps = cases.filter(model => members.every(id => !model.trades.has(id)));
+            const only = members.map(id => cases.filter(model => model.trades.has(id)
+              && members.every(other => other === id || !model.trades.has(other))));
+            if (only.some(group => !group.length)) continue;
+            const proof = findChecks(cases, gaps, only, third);
+            if (!proof) continue;
+            const thirdCells = exchanges[third - 2].cells;
+            const thirdDigits = [...new Set(cases.flatMap(model => model.trades.get(third) || []))].sort((a, b) => a - b);
+            const countSeats = proof.survivors.map(model => ({
+              exchanges: members.flatMap((id, index) => model.trades.has(id) ? [index + 1] : []),
+              digits: digits.map(value => ({
+                digit: value,
+                orange: orange.filter(seat => model.selected[seat] === value),
+                red: red.filter(seat => model.selected[seat] === value),
+              })),
+            }));
+            results.push({
+              tech: 'uniqueness-entangled-guardians', classification: 'Strmckr’s Pincer–Tuple Guardians', type: 'double-guardian',
+              cells: [...new Set([...purple, ...greyTrade, ...thirdCells])].sort((a, b) => a - b),
+              digits, eliminations: [{ cell, digit }],
+              tuplePincer: { purple, grey: greyTrade, pair, orange, red, remainingHouseMatches: true,
+                third: { cells: thirdCells, digits: thirdDigits }, checks: proof.check.map(i => rules[i]),
+                counts: proof.counts, countSeats },
+            });
+            break;
+          }
+        }
+      }
+    }
+
+    const checked = new Set();
+    const witnesses = new Map();
+    for (const transposed of [false, true]) {
+      const cell = (row, col) => transposed ? 9 * col + row : 9 * row + col;
+      const lockedTriple = cells => {
+        const digits = [...new Set(cells.flatMap(i => domains[i]))].sort((a, b) => a - b);
+        return digits.length === 3 ? digits : null;
+      };
+      for (const column of lines) for (const greenBand of bands) {
+        const verticalGreen = lines.filter(row => inBand(row, greenBand)).map(row => cell(row, column));
+        const digits = lockedTriple(verticalGreen);
+        if (!digits) continue;
+        const tupleMask = mask(digits);
+        const stack = Math.floor(column / 3);
+        const pincerCols = lines.filter(col => inBand(col, stack) && col !== column);
+        for (const upperBand of bands.filter(band => band !== greenBand)) {
+          const lowerBand = bands.find(band => band !== upperBand && band !== greenBand);
+          for (const greenRow of lines.filter(row => inBand(row, upperBand))) {
+            for (const greenStack of bands.filter(band => band !== stack)) {
+              const greenCols = lines.filter(col => inBand(col, greenStack));
+              const upperGreen = greenCols.map(col => cell(greenRow, col));
+              if (upperGreen.some(i => domains[i].length < 2 || masks[i] & ~tupleMask)) continue;
+              for (const topRow of lines.filter(row => row !== greenRow && inBand(row, upperBand))) {
+                const top = pincerCols.map(col => cell(topRow, col));
+                const pair = domains[top[0]];
+                if (pair.length !== 2 || masks[top[0]] !== masks[top[1]] || masks[top[0]] & ~tupleMask) continue;
+                const pairMask = masks[top[0]];
+                for (const lowerRow of lines.filter(row => inBand(row, lowerBand))) {
+                  const lower = pincerCols.map(col => cell(lowerRow, col));
+                  if (lower.some(i => (masks[i] & pairMask) !== pairMask)) continue;
+                  const grey = greenCols.map(col => cell(lowerRow, col));
+                  if (grey.some((i, j) => domains[i].filter(digit => masks[upperGreen[j]] & (1 << digit)).length < 2)) continue;
+                  const key = [...top, ...lower, ...upperGreen, ...grey].join();
+                  if (checked.has(key)) continue;
+                  checked.add(key);
+                  const orange = [], red = [], overlap = [];
+                  for (const row of lines.filter(row => inBand(row, lowerBand))) for (const col of lines) {
+                    if (row !== lowerRow && !inBand(col, stack)) orange.push(cell(row, col));
+                    if ((row === lowerRow) !== inBand(col, stack)) red.push(cell(row, col));
+                    if (row === lowerRow && inBand(col, stack)) overlap.push(cell(row, col));
+                  }
+                  for (const digit of digits) if (!witnesses.has(digit)) witnesses.set(digit, placements(digit));
+                  const pincer = { digits, pair, upperGreen, grey, top, lower, orange, red, overlap, witnesses };
+                  if (certify(pincer)) certify(pincer, 4);
+                  findThreeExchangeJoins(pincer);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    const covered = new Set(results.filter(record => !record.tuplePincer.third)
+      .flatMap(record => record.eliminations.map(({ cell, digit }) => cell * 10 + digit)));
+    return results.filter(record => !record.tuplePincer.third
+      || record.eliminations.every(({ cell, digit }) => !covered.has(cell * 10 + digit)));
+  }
+
+  function findEntangledGuardians(candidateGrid, { grid = [], layeredOnly = false } = {}) {
+    const { results: certificates, unsupportedVariants } = findDoubleGuardianRectangles(candidateGrid, { grid, includeAll: true });
+    if (unsupportedVariants?.length) return { results: [], unsupportedVariants };
+    const peers = Array.from({ length: 81 }, (_, cell) => new Set(core.peersOf(cell)));
+    const domains = peers.map((neighbors, cell) => grid[cell] ? [grid[cell]]
+      : [...new Set(candidateGrid[cell] || [])].filter(digit => ![...neighbors].some(peer => grid[peer] === digit)));
+    const tupleJoins = layeredOnly ? [] : findTuplePincerJoins(candidateGrid, grid, domains);
+    if (certificates.length < 2) return { results: tupleJoins };
+    const conflicts = (a, b) => a.cell === b.cell ? a.digit !== b.digit
+      : a.digit === b.digit && peers[a.cell].has(b.cell);
+    const atomKey = ({ cell, digit }) => cell * 10 + digit;
+    const candidates = candidateGrid.flatMap((marks, cell) => grid[cell] ? []
+      : (marks || []).filter(digit => ![...peers[cell]].some(peer => grid[peer] === digit))
+        .map(digit => ({ cell, digit })));
+    const makeComponents = includeOrange => certificates.map(record => ({
+      record,
+      // Every completion must realize one choice of a red seat in each house.
+      ways: record.doubleGuardian.branches.flatMap(({ digit, lineSeats, secondSeats, additionalRedSeats = [], orangeCells, orangeDigit }) =>
+        lineSeats.flatMap(cell => secondSeats.flatMap(other => {
+          const proof = record.doubleGuardian;
+          const atoms = [{ cell, digit }, { cell: other, digit }, ...additionalRedSeats.map(cell => ({ cell, digit }))];
+          if (proof.escape) {
+            atoms.push(proof.escape);
+            if (includeOrange) atoms.push(...orangeCells.map(cell => ({ cell, digit: orangeDigit })));
+          }
+          // A one-copy cover also contributes a choice of exactly one orange seat.
+          const orange = includeOrange && proof.orangeCount === 1 ? proof.orangeCells.filter(i =>
+            grid[i] ? grid[i] === digit : candidateGrid[i]?.includes(digit)
+              && ![...peers[i]].some(peer => grid[peer] === digit)) : [null];
+          return orange.flatMap(i => {
+            const placement = i === null ? atoms : [...atoms, { cell: i, digit }];
+            return placement.some((a, j) => placement.slice(j + 1).some(b => conflicts(a, b)))
+              ? [] : [{ digit, atoms: placement }];
+          });
+        }))),
+    })).filter(({ ways }) => ways.length);
+    const components = makeComponents(false);
+    const blocks = (way, candidate) => way.atoms.some(atom => conflicts(atom, candidate));
+    const compatibleWays = (a, b) => !a.atoms.some(u => b.atoms.some(v => conflicts(u, v)));
+    function layeredSeatChoices(ways) {
+      const splits = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
+      for (const split of splits) {
+        const pairs = split.map(([i, j]) => ways[i].flatMap(left =>
+          ways[j].filter(right => compatibleWays(left, right)).map(right => ({ atoms: [...left.atoms, ...right.atoms] }))));
+        if (pairs.some((pair, i) => !pair.length
+          || pair.length === ways[split[i][0]].length * ways[split[i][1]].length)) continue;
+        if (common(pairs[0]).some(a => common(pairs[1]).some(b => conflicts(a, b)))) continue;
+
+        const clashes = new Map();
+        const pending = new Set();
+        for (const [i, left] of pairs[0].entries()) for (const [j, right] of pairs[1].entries()) {
+          const pairing = i * pairs[1].length + j;
+          pending.add(pairing);
+          for (const a of left.atoms) for (const b of right.atoms) {
+            if (!conflicts(a, b)) continue;
+            const key = `${atomKey(a)}:${atomKey(b)}`;
+            if (!clashes.has(key)) clashes.set(key, { a, b, pairings: new Set() });
+            clashes.get(key).pairings.add(pairing);
+          }
+        }
+        const cover = [];
+        // Keep the published proof short. Every pairing must be covered even
+        // if the greedy selection fails to find a short certificate.
+        while (pending.size && cover.length < 4) {
+          const best = [...clashes.values()].reduce((best, clash) => {
+            const count = [...clash.pairings].filter(pairing => pending.has(pairing)).length;
+            return count > best.count ? { clash, count } : best;
+          }, { count: 0 });
+          if (!best.clash) break;
+          const { a, b, pairings } = best.clash;
+          cover.push([a, b]);
+          for (const pairing of pairings) pending.delete(pairing);
+        }
+        if (pending.size) continue;
+        const choices = pairs.map((pair, side) => {
+          const signatures = [...new Map(pair.map(({ atoms }) => {
+            const indices = cover.flatMap((clash, index) =>
+              atoms.some(atom => atomKey(atom) === atomKey(clash[side])) ? [index] : []);
+            return [indices.join(), indices];
+          })).values()];
+          return signatures.filter(indices => !signatures.some(other =>
+            other.length < indices.length && other.every(index => indices.includes(index))));
+        });
+        if (choices.every(layer => layer.length >= 2)) return { split, cover, choices };
+      }
+      return null;
+    }
+    const pairWitness = (left, right) => {
+      for (const a of left) for (const b of right) if (compatibleWays(a, b)) return [a, b];
+      return null;
+    };
+    function jointWitness(ways, links) {
+      const order = ways.map((options, index) => ({ options, index })).sort((a, b) => a.options.length - b.options.length);
+      const picked = [];
+      function visit(depth) {
+        if (depth === order.length) return true;
+        const { options, index } = order[depth];
+        for (const way of options) {
+          if (!picked.every((other, i) => {
+            const previous = order[i].index;
+            return links && !links.some(edge => edge.includes(index) && edge.includes(previous))
+              || compatibleWays(way, other);
+          })) continue;
+          picked.push(way);
+          if (visit(depth + 1)) return true;
+          picked.pop();
+        }
+        return false;
+      }
+      if (!visit(0)) return null;
+      const witness = [];
+      order.forEach(({ index }, i) => { witness[index] = picked[i]; });
+      return witness;
+    }
+    const common = ways => ways[0].atoms.filter(atom => ways.every(way => way.atoms.some(other => atomKey(atom) === atomKey(other))));
+    const joinSeatWays = (left, right) => left.flatMap(a =>
+      right.filter(b => compatibleWays(a, b)).map(b => ({ atoms: [...a.atoms, ...b.atoms] })));
+    function coveringSeats(seats, ways) {
+      const needed = new Set(ways);
+      const cover = [];
+      while (needed.size) {
+        const best = seats.reduce((best, atom) => {
+          const blocked = [...needed].filter(way => blocks(way, atom));
+          return blocked.length > best.blocked.length ? { atom, blocked } : best;
+        }, { blocked: [] });
+        if (!best.blocked.length) return null;
+        cover.push(best.atom);
+        for (const way of best.blocked) needed.delete(way);
+      }
+      return cover;
+    }
+    function threeLayerProof(ways, counts) {
+      const indices = [0, 1, 2, 3, 4];
+      const joins = ways.map((left, i) => ways.map((right, j) =>
+        i === j ? [] : joinSeatWays(left, right)));
+      let best = null;
+      for (const shared of indices) {
+        const rest = indices.filter(i => i !== shared);
+        for (let a = 0; a < rest.length; a++) for (let b = 0; b < rest.length; b++) {
+          if (a === b) continue;
+          const [x, y] = [rest[a], rest[b]];
+          const split = [[shared, x], rest.filter(i => i !== x && i !== y), [y, shared]];
+          const layers = split.map(([i, j]) => joins[i][j]);
+          if (layers.some((layer, index) => {
+            const [i, j] = split[index];
+            return !layer.length || layer.length === ways[i].length * ways[j].length;
+          })) continue;
+          const witnesses = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => pairWitness(layers[i], layers[j]));
+          if (witnesses.some(witness => !witness)) continue;
+          const combined = joinSeatWays(layers[0], layers[1]);
+          const seats = common(combined);
+          const thirdAtoms = [...new Map(layers[2].flatMap(way => way.atoms)
+            .map(atom => [atomKey(atom), atom])).values()];
+          for (const forced of thirdAtoms) {
+            const closing = coveringSeats(combined.flatMap(way => way.atoms).filter(atom => conflicts(atom, forced)), combined);
+            if (!closing || closing.length > 3) continue;
+            const missing = layers[2].filter(way => !way.atoms.some(atom => atomKey(atom) === atomKey(forced)));
+            if (!missing.length) continue;
+            const premises = coveringSeats(seats, missing);
+            if (!premises || premises.length > 3 || layers[2].every(way => premises.some(atom => blocks(way, atom)))) continue;
+            const red = counts[y].doubleGuardian.branches.some(branch => branch.digit === forced.digit
+              && [...branch.lineSeats, ...branch.secondSeats, ...(branch.additionalRedSeats || [])].includes(forced.cell));
+            const score = premises.length + closing.length - Number(red) - Number(closing.some(atom => atom.cell === forced.cell));
+            if (!best || score < best.score) best = { split, shared, premises, forced, closing, witnesses, score };
+          }
+        }
+      }
+      return best;
+    }
+    const omissions = ways => [...new Set(ways.map(way => way.digit))].sort((a, b) => a - b);
+    const targets = candidates.filter(candidate => !components.some(({ ways }) => ways.every(way => blocks(way, candidate))));
+    const sectors = components.filter(({ record }) => record.doubleGuardian.orangeHouses?.length && !record.doubleGuardian.escape);
+    const results = [];
+
+    for (let i = 0; i < sectors.length; i++) for (let j = i + 1; j < sectors.length; j++) {
+      const [a, b] = [sectors[i], sectors[j]];
+      if (a.record.cells.join() === b.record.cells.join()
+        || a.record.doubleGuardian.orangeCells.join() === b.record.doubleGuardian.orangeCells.join()) continue;
+      const compatible = a.ways.map(x => b.ways.map(y => !x.atoms.some(u => y.atoms.some(v => conflicts(u, v)))));
+      if (!compatible.some(row => row.some(Boolean)) || compatible.every(row => row.every(Boolean))) continue;
+
+      const proofs = targets.flatMap(candidate => {
+        const left = a.ways.filter(way => !blocks(way, candidate));
+        const right = b.ways.filter(way => !blocks(way, candidate));
+        if (left.some(x => right.some(y => compatible[a.ways.indexOf(x)][b.ways.indexOf(y)]))) return [];
+        const forcedLeft = common(left), forcedRight = common(right);
+        const leftConflict = forcedLeft.find(u => forcedRight.some(v => conflicts(u, v)));
+        return [{
+          candidate,
+          omissions: [left, right].map(omissions),
+          conflict: leftConflict ? [leftConflict, forcedRight.find(v => conflicts(leftConflict, v))] : null,
+        }];
+      });
+      if (!proofs.length) continue;
+      const trade = [a.record, b.record];
+      results.push({
+        tech: 'uniqueness-entangled-guardians', classification: 'Entangled Guardians', type: 'double-guardian',
+        cells: [...new Set(trade.flatMap(record => record.cells))].sort((x, y) => x - y),
+        digits: [...new Set(trade.flatMap(record => record.digits))].sort((x, y) => x - y),
+        entangledGuardians: { trade, proofs },
+        eliminations: proofs.map(proof => proof.candidate),
+      });
+    }
+
+    const full = makeComponents(true);
+    const sectorCounts = full.filter(({ record }) => record.doubleGuardian.orangeHouses?.length
+      && record.doubleGuardian.orangeCount === 1 && !record.doubleGuardian.escape);
+    const joinable = [...sectorCounts, ...full.filter(({ record }) => record.doubleGuardian.escape)];
+    const genericJoinable = full.filter(({ record }) =>
+      record.doubleGuardian.orangeHouses?.length || record.doubleGuardian.escape);
+    const threeLayerResults = [];
+    const genericLayeredResults = [];
+    // General N-way layer search.  The existing 3/4/5-construct forms have
+    // shorter named certificates; this bounded pass extends the same finite
+    // count-branch rule to larger collections and keeps only minimal sets:
+    // every N-1 subset has a compatible witness, while all N have none.
+    if (layeredOnly && genericJoinable.length >= 6) {
+      const maxGenericLayers = Math.min(9, genericJoinable.length);
+      const maxGenericResults = 12;
+      for (const candidate of targets) {
+        if (genericLayeredResults.length >= maxGenericResults) break;
+        const available = genericJoinable.map(component => component.ways.filter(way => !blocks(way, candidate)));
+        if (available.some(ways => !ways.length)) continue;
+        for (let targetSize = 6; targetSize <= maxGenericLayers; targetSize += 1) {
+          if (genericLayeredResults.length >= maxGenericResults) break;
+          const selected = [];
+          const visit = start => {
+            if (genericLayeredResults.length >= maxGenericResults) return;
+            if (selected.length === targetSize) {
+              const trade = selected.map(index => genericJoinable[index].record);
+              const orangeKeys = trade.map(record => record.doubleGuardian.orangeCells.join());
+              if (new Set(trade.map(record => record.cells.join())).size !== targetSize
+                || new Set(orangeKeys).size < 2) return;
+              const ways = selected.map(index => available[index]);
+              if (jointWitness(ways)) return;
+              const subsetWitnesses = ways.map((_, omitted) =>
+                jointWitness(ways.filter((__, index) => index !== omitted)));
+              if (subsetWitnesses.some(witness => !witness)) return;
+              const orangeFrequency = new Map();
+              for (const key of orangeKeys) orangeFrequency.set(key, (orangeFrequency.get(key) || 0) + 1);
+              const sharedOrange = [...orangeFrequency.entries()]
+                .filter(([, count]) => count > 1)
+                .map(([key]) => key.split(',').filter(Boolean).map(Number));
+              const redFrequency = new Map();
+              for (const record of trade) {
+                for (const cell of [...new Set(record.doubleGuardian.branches.flatMap(branch => [
+                  ...branch.lineSeats,
+                  ...branch.secondSeats,
+                  ...(branch.additionalRedSeats || []),
+                ]))]) redFrequency.set(cell, (redFrequency.get(cell) || 0) + 1);
+              }
+              const sharedRed = [...redFrequency.entries()]
+                .filter(([, count]) => count > 1)
+                .map(([cell]) => Number(cell));
+              genericLayeredResults.push({
+                tech: 'uniqueness-layered-entangled-guardians',
+                classification: 'Layered Entangled Guardians',
+                type: 'double-guardian',
+                cells: [...new Set(trade.flatMap(record => record.cells))].sort((a, b) => a - b),
+                digits: [...new Set(trade.flatMap(record => record.digits))].sort((a, b) => a - b),
+                layered: {
+                  trade,
+                  proof: {
+                    candidate,
+                    generic: {
+                      requiredCount: targetSize,
+                      omittedWitnesses: subsetWitnesses,
+                      sharedOrange,
+                      sharedRed,
+                    },
+                  },
+                },
+                eliminations: [candidate],
+              });
+              return;
+            }
+            for (let index = start; index <= joinable.length - (targetSize - selected.length); index += 1) {
+              const record = genericJoinable[index].record;
+              if (selected.some(previous => {
+                const other = genericJoinable[previous].record;
+                return other.cells.join() === record.cells.join()
+                  || other.doubleGuardian.orangeCells.join() === record.doubleGuardian.orangeCells.join();
+              })) continue;
+              selected.push(index);
+              visit(index + 1);
+              selected.pop();
+              if (genericLayeredResults.length >= maxGenericResults) return;
+            }
+          };
+          visit(0);
+        }
+      }
+    }
+    if (layeredOnly && joinable.length >= 5) for (const candidate of targets) {
+      const narrowed = joinable.map(component => component.ways.filter(way => !blocks(way, candidate)));
+      if (narrowed.some(ways => !ways.length)) continue;
+      function select(indices, start) {
+        if (indices.length === 5) {
+          const ways = indices.map(i => narrowed[i]);
+          const counts = indices.map(i => joinable[i].record);
+          if (jointWitness(ways) || !jointWitness(indices.map(i => joinable[i].ways))) return null;
+          const countWitnesses = ways.map((_, i) => jointWitness(ways.filter((_, j) => i !== j)));
+          if (countWitnesses.some(witness => !witness)) return null;
+          const threeLayers = threeLayerProof(ways, counts);
+          if (!threeLayers) return null;
+          return {
+            tech: 'uniqueness-layered-entangled-guardians',
+            classification: 'Layered Entangled Guardians',
+            type: 'double-guardian',
+            cells: [...new Set(counts.flatMap(record => record.cells))].sort((a, b) => a - b),
+            digits: [...new Set(counts.flatMap(record => record.digits))].sort((a, b) => a - b),
+            layered: { trade: counts, proof: { candidate, threeLayers, countWitnesses } },
+            eliminations: [candidate],
+          };
+        }
+        for (let i = start; i <= joinable.length - 5 + indices.length; i++) {
+          const record = joinable[i].record;
+          if (indices.some(j => joinable[j].record.cells.join() === record.cells.join()
+            || joinable[j].record.doubleGuardian.orangeCells.join() === record.doubleGuardian.orangeCells.join())) continue;
+          const result = select([...indices, i], i + 1);
+          if (result) return result;
+        }
+        return null;
+      }
+      const record = select([], 0);
+      if (record) threeLayerResults.push(record);
+    }
+    const pairIndices = [[0, 1], [0, 2], [1, 2]];
+    const fourCountLinks = [...pairIndices, [0, 3], [1, 3], [2, 3]];
+    const countIndices = [0, 1, 2, 3];
+    const stars = countIndices.map(center => fourCountLinks.filter(edge => edge.includes(center)));
+    const paths = fourCountLinks.flatMap(([left, right]) => {
+      const [first, second] = countIndices.filter(index => index !== left && index !== right);
+      return [
+        [[left, right], [left, first], [right, second]],
+        [[left, right], [left, second], [right, first]],
+      ];
+    });
+    if (joinable.length >= 3) {
+      for (const candidate of targets) {
+        const remaining = new Map(full.map(component => [component, component.ways.filter(way => !blocks(way, candidate))]));
+        // Reject the candidate if *any* available one- or two-count proof suffices.
+        if (full.some((a, i) => remaining.get(a).length === 0
+          || full.slice(i + 1).some(b => !pairWitness(remaining.get(a), remaining.get(b))))) continue;
+        for (let i = 0; i < joinable.length; i++) for (let j = i + 1; j < joinable.length; j++) for (let k = j + 1; k < joinable.length; k++) {
+          const selected = [joinable[i], joinable[j], joinable[k]];
+          const trade = selected.map(component => component.record);
+          const escapeCount = trade.filter(record => record.doubleGuardian.escape).length;
+          if (new Set(trade.map(record => record.cells.join())).size !== 3
+            || new Set(trade.map(record => record.doubleGuardian.orangeCells.join())).size !== 3) continue;
+          const ways = selected.map(component => remaining.get(component));
+          if (jointWitness(ways) || !jointWitness(selected.map(component => component.ways))) continue;
+
+          let path = null;
+          if (escapeCount) {
+            const indices = [0, 1, 2];
+            const isRed = (index, { cell, digit }) => trade[index].doubleGuardian.branches.some(branch =>
+              branch.digit === digit && (branch.lineSeats.includes(cell) || branch.secondSeats.includes(cell)));
+            for (const source of indices.filter(index => trade[index].doubleGuardian.escape)) {
+              const others = indices.filter(index => index !== source);
+              for (const premise of common(ways[source]).filter(atom => isRed(source, atom))) {
+                for (const middle of others) {
+                  const target = others.find(index => index !== middle);
+                  const narrowed = ways[middle].filter(way => !blocks(way, premise));
+                  if (!narrowed.length || narrowed.length === ways[middle].length) continue;
+                  const mandatory = common(narrowed);
+                  const blocked = ways[target].map(way => {
+                    const red = way.atoms.find(atom => isRed(target, atom)
+                      && mandatory.some(other => conflicts(atom, other)));
+                    return red && { red, by: mandatory.find(atom => conflicts(atom, red)) };
+                  });
+                  if (!blocked.every(Boolean)) continue;
+                  const forced = mandatory.filter(atom => blocked.some(({ by }) => atom === by)).map(atom => ({
+                    ...atom,
+                    role: isRed(middle, atom) ? 'red'
+                      : atom.cell === trade[middle].doubleGuardian.escape?.cell ? 'escape' : 'orange',
+                  }));
+                  const opposing = [...new Map(blocked.map(({ red }) => [atomKey(red), red])).values()]
+                    .sort((a, b) => atomKey(a) - atomKey(b));
+                  path = { source, middle, target, premise, forced, opposing, omissions: omissions(narrowed) };
+                  break;
+                }
+                if (path) break;
+              }
+              if (path) break;
+            }
+          }
+          let link = null;
+          // Where possible, explain the rejected triple by one forced placement
+          // narrowing both of the other proofs, then an unavoidable peer clash.
+          for (let n = 0; n < 3 && !path && !link; n++) for (const pivot of common(ways[n])) {
+            const others = [0, 1, 2].filter(i => i !== n);
+            const [left, right] = others.map(index => ways[index].filter(way => !blocks(way, pivot)));
+            if (!left.length || !right.length || pairWitness(left, right)) continue;
+            const forced = common(left).find(atom => right.every(way => blocks(way, atom)));
+            if (!forced) continue;
+            const opposing = [...new Map(right.map(way => way.atoms.find(atom => conflicts(atom, forced)))
+              .map(atom => [atomKey(atom), atom])).values()].sort((a, b) => atomKey(a) - atomKey(b));
+            link = { source: n, pivot, others, omissions: [left, right].map(omissions), forced, opposing };
+            break;
+          }
+          results.push({
+            tech: 'uniqueness-entangled-guardians', classification: 'Entangled Guardians', type: 'double-guardian',
+            cells: [...new Set(trade.flatMap(record => record.cells))].sort((a, b) => a - b),
+            digits: [...new Set(trade.flatMap(record => record.digits))].sort((a, b) => a - b),
+            entangledGuardians: { trade, proofs: [{ candidate, omissions: ways.map(omissions), link, path,
+              pairWitnesses: pairIndices.map(([x, y]) => pairWitness(ways[x], ways[y])) }] },
+            eliminations: [candidate],
+          });
+        }
+
+        if (joinable.length < 4) continue;
+        let smaller = false;
+        for (let i = 0; i < full.length && !smaller; i++) for (let j = i + 1; j < full.length && !smaller; j++) {
+          for (let k = j + 1; k < full.length; k++) {
+            if (!jointWitness([full[i], full[j], full[k]].map(component => remaining.get(component)))) {
+              smaller = true;
+              break;
+            }
+          }
+        }
+        if (smaller) continue;
+
+        for (let i = 0; i < sectorCounts.length; i++) for (let j = i + 1; j < joinable.length; j++) {
+          for (let k = j + 1; k < joinable.length; k++) for (let l = k + 1; l < joinable.length; l++) {
+            const selected = [joinable[i], joinable[j], joinable[k], joinable[l]];
+            const trade = selected.map(component => component.record);
+            if (new Set(trade.map(record => record.cells.join())).size !== 4
+              || new Set(trade.map(record => record.doubleGuardian.orangeCells.join())).size !== 4) continue;
+            const ways = selected.map(component => remaining.get(component));
+            if (jointWitness(ways) || !jointWitness(selected.map(component => component.ways))) continue;
+            // Dropping links relaxes the proof. A failing tree therefore
+            // suffices, even if the full compatibility graph has a cycle.
+            const tree = trade.some(record => record.doubleGuardian.escape)
+              ? [...stars, ...paths].find(edges => !jointWitness(ways, edges))
+                ?.map(([left, right]) => [Math.min(left, right), Math.max(left, right)])
+                .sort(([left, right], [otherLeft, otherRight]) => left - otherLeft || right - otherRight)
+              : null;
+
+            const routes = [];
+            // A single forced placement from one count can fix an atom of a
+            // second count. Look for two such routes that use disjoint pairs.
+            for (let source = 0; source < 4; source++) for (const premise of common(ways[source])) {
+              for (let target = 0; target < 4; target++) {
+                if (target === source) continue;
+                const filtered = ways[target].filter(way => !blocks(way, premise));
+                if (!filtered.length || filtered.length === ways[target].length) continue;
+                const before = new Set(common(ways[target]).map(atomKey));
+                for (const forced of common(filtered)) if (!before.has(atomKey(forced))) {
+                  routes.push({ source, target, premise, forced });
+                }
+              }
+            }
+            let links = null;
+            for (const a of routes) {
+              const b = routes.find(b => new Set([a.source, a.target, b.source, b.target]).size === 4
+                && conflicts(a.forced, b.forced));
+              if (b) { links = [a, b]; break; }
+            }
+            results.push({
+              tech: 'uniqueness-entangled-guardians', classification: 'Entangled Guardians', type: 'double-guardian',
+              cells: [...new Set(trade.flatMap(record => record.cells))].sort((a, b) => a - b),
+              digits: [...new Set(trade.flatMap(record => record.digits))].sort((a, b) => a - b),
+              entangledGuardians: { trade, proofs: [{ candidate, omissions: ways.map(omissions), links, tree,
+                ...(layeredOnly && !links && { seatChoices: layeredSeatChoices(ways) }),
+                tripleWitnesses: ways.map((_, index) => jointWitness(ways.filter((_, i) => i !== index))) }] },
+              eliminations: [candidate],
+            });
+          }
+        }
+      }
+    }
+    if (!results.length && !threeLayerResults.length && !genericLayeredResults.length) return { results: tupleJoins };
+    const type5 = [
+      ...findUniquenessType5(candidateGrid).results,
+      ...findExtendedUniquenessType2And5(candidateGrid).results.filter(record => record.type === 5),
+      ...findDoubleDoubleTrades(candidateGrid, { grid }).results,
+    ];
+    const covered = new Set(type5.flatMap(record => record.eliminations.map(atomKey)));
+    return { results: [...tupleJoins,
+      ...genericLayeredResults.filter(record => !covered.has(atomKey(record.eliminations[0]))),
+      ...threeLayerResults.filter(record => !covered.has(atomKey(record.eliminations[0]))), ...results.flatMap(record => {
+      const proofs = record.entangledGuardians.proofs.filter(proof => !covered.has(atomKey(proof.candidate)));
+      if (layeredOnly) return proofs.flatMap(proof => {
+        // Each count is necessary in the local proof.
+        if ((!proof.links && !proof.seatChoices) || !proof.tripleWitnesses?.every(Boolean)) return [];
+        return [{
+          ...record,
+          tech: 'uniqueness-layered-entangled-guardians',
+          classification: 'Layered Entangled Guardians',
+          entangledGuardians: undefined,
+          layered: { trade: record.entangledGuardians.trade, proof },
+          eliminations: [proof.candidate],
+        }];
+      });
+      return proofs.length ? [{ ...record, entangledGuardians: { ...record.entangledGuardians, proofs },
+        eliminations: proofs.map(proof => proof.candidate) }] : [];
+    })] };
+  }
+
+  function findDoubleDoubleTrades(candidateGrid, { grid = [] } = {}) {
+    const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
+      .filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+
+    const peers = Array.from({ length: 81 }, (_, cell) => core.peersOf(cell));
+    const domains = peers.map((neighbors, cell) => grid[cell] ? []
+      : [...new Set(candidateGrid?.[cell] || [])].filter(digit => !neighbors.some(peer => grid[peer] === digit)));
+    const units = [...core.ROWS, ...core.COLS, ...core.BOXES];
+    const rowOf = cell => Math.floor(cell / 9);
+    const colOf = cell => cell % 9;
+    const boxOf = cell => Math.floor(cell / 27) * 3 + Math.floor((cell % 9) / 3);
+    const found = new Map();
+
+    function certify(cells, pair, rectangles, pivots) {
+      const escapes = cells.filter(cell => domains[cell].length === 3);
+      if (escapes.length !== 2) return;
+      const digit = domains[escapes[0]].find(value => !pair.includes(value));
+      if (!domains[escapes[1]].includes(digit)) return;
+
+      // Both colours must occur once in every affected house.
+      const affected = units.map(unit => cells.filter(cell => unit.includes(cell))).filter(group => group.length);
+      if (affected.some(group => group.length !== 2)) return;
+      const sides = new Map([[cells[0], 0]]);
+      for (const [cell, side] of sides) for (const group of affected) {
+        if (!group.includes(cell)) continue;
+        const other = group.find(peer => peer !== cell);
+        if (!sides.has(other)) sides.set(other, 1 - side);
+        else if (sides.get(other) === side) return;
+      }
+      if (sides.size !== cells.length) return;
+      const eliminations = peers[escapes[0]].filter(cell => !sides.has(cell)
+        && peers[escapes[1]].includes(cell) && domains[cell].includes(digit))
+        .map(cell => ({ cell, digit }));
+      if (!eliminations.length) return;
+
+      const key = `${pair.join(',')}:${cells.join(',')}:${digit}`;
+      const existing = found.get(key);
+      // Prefer a decomposition that shows an elimination at a cancelled cell.
+      const covers = shared => eliminations.filter(item => shared.includes(item.cell)).length;
+      if (existing && covers(existing.doubleDouble.pivots) >= covers(pivots)) return;
+      found.set(key, {
+        tech: 'uniqueness-double-double', classification: 'Double Double', type: 'double-guardian',
+        size: cells.length, digits: pair, cells, eliminations,
+        doubleDouble: {
+          pivot: pivots[0], pivots, escapes, digit, rectangles,
+          fillings: [0, 1].map(side => cells.map(cell => pair[sides.get(cell) ^ side])),
+        },
+      });
+    }
+
+    for (let pivot = 0; pivot < 81; pivot++) {
+      const row = Math.floor(pivot / 9), column = pivot % 9;
+      const byPair = new Map();
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+        if (r === row || c === column) continue;
+        const corners = [row * 9 + c, r * 9 + column, r * 9 + c];
+        if (new Set([pivot, ...corners].map(boxOf)).size !== 2) continue;
+        if (corners.some(cell => domains[cell].length < 2 || domains[cell].length > 3)) continue;
+        const anchor = corners.find(cell => domains[cell].length === 2);
+        if (anchor === undefined) continue;
+        const pair = domains[anchor].slice().sort((a, b) => a - b);
+        if (!corners.every(cell => pair.every(digit => domains[cell].includes(digit)))) continue;
+        const key = pair.join(',');
+        if (!byPair.has(key)) byPair.set(key, { pair, rectangles: [] });
+        byPair.get(key).rectangles.push(corners);
+      }
+
+      for (const { pair, rectangles } of byPair.values()) {
+        for (let i = 0; i < rectangles.length; i++) for (let j = i + 1; j < rectangles.length; j++) {
+          const left = rectangles[i], right = rectangles[j];
+          if (left.some(cell => right.includes(cell))) continue;
+          const cells = [...left, ...right].sort((a, b) => a - b);
+          certify(cells, pair, [left, right].map(group => [pivot, ...group].sort((a, b) => a - b)), [pivot]);
+        }
+      }
+    }
+
+    function isRectangle(cells) {
+      return new Set(cells).size === 4 && new Set(cells.map(rowOf)).size === 2
+        && new Set(cells.map(colOf)).size === 2 && new Set(cells.map(boxOf)).size === 2;
+    }
+
+    function certifyThreeRectangles(path, pair) {
+      // Fold each end rectangle's three consecutive cells into its fourth
+      // corner. Two disjoint folds must leave the middle rectangle.
+      const ears = path.flatMap((_, i) => {
+        const corners = [path[i], path[(i + 1) % 8], path[(i + 2) % 8]];
+        const [first, middle, last] = corners;
+        const pivot = rowOf(first) === rowOf(middle)
+          ? rowOf(last) * 9 + colOf(first) : rowOf(first) * 9 + colOf(last);
+        const rectangle = [...corners, pivot];
+        return !path.includes(pivot) && isRectangle(rectangle) ? [{ corners, pivot, rectangle }] : [];
+      });
+      for (let i = 0; i < ears.length; i++) for (let j = i + 1; j < ears.length; j++) {
+        const [a, b] = [ears[i], ears[j]];
+        if (a.corners.some(cell => b.corners.includes(cell))) continue;
+        const middle = path.filter(cell => !a.corners.includes(cell) && !b.corners.includes(cell))
+          .concat(a.pivot, b.pivot);
+        if (!isRectangle(middle)) continue;
+        const ordered = [a, b].sort((x, y) => Math.min(...x.rectangle) - Math.min(...y.rectangle));
+        certify(path.slice().sort((x, y) => x - y), pair,
+          [ordered[0].rectangle, middle, ordered[1].rectangle].map(group => group.slice().sort((x, y) => x - y)),
+          ordered.map(ear => ear.pivot));
+      }
+    }
+
+    function certifyFourRectangles(path, pair) {
+      const cells = path.slice().sort((a, b) => a - b);
+      function fold(cycle, rectangles, pivots) {
+        if (cycle.length === 4) {
+          if (isRectangle(cycle)) certify(cells, pair,
+            [...rectangles, cycle].map(group => group.slice().sort((a, b) => a - b)), pivots);
+          return;
+        }
+        for (let i = 0; i < cycle.length; i++) {
+          const rotated = cycle.slice(i).concat(cycle.slice(0, i));
+          const [first, middle, last] = rotated;
+          const pivot = rowOf(first) === rowOf(middle)
+            ? rowOf(last) * 9 + colOf(first) : rowOf(first) * 9 + colOf(last);
+          if (cells.includes(pivot) || pivots.includes(pivot)) continue;
+          const rectangle = [first, middle, last, pivot];
+          if (isRectangle(rectangle)) fold([pivot, ...rotated.slice(3)], [...rectangles, rectangle], [...pivots, pivot]);
+        }
+      }
+      fold(path, [], []);
+    }
+
+    for (let a = 1; a <= 8; a++) for (let b = a + 1; b <= 9; b++) {
+      const pair = [a, b];
+      const eligible = domains.flatMap((marks, cell) => marks.length >= 2 && marks.length <= 3
+        && pair.every(digit => marks.includes(digit)) ? [cell] : []);
+      if (eligible.filter(cell => domains[cell].length === 2).length < 6) continue;
+      const extras = new Map();
+      for (const cell of eligible.filter(i => domains[i].length === 3)) {
+        const extra = domains[cell].find(digit => !pair.includes(digit));
+        if (!extras.has(extra)) extras.set(extra, []);
+        extras.get(extra).push(cell);
+      }
+      for (const [extra, escapes] of extras) {
+        if (escapes.length < 2) continue;
+        const pool = eligible.filter(i => domains[i].length === 2 || domains[i].includes(extra));
+        const rows = core.ROWS.map(row => row.filter(i => pool.includes(i)));
+        const cols = core.COLS.map(col => col.filter(i => pool.includes(i)));
+        const rowCount = rows.filter(row => row.length >= 2).length;
+        const colCount = cols.filter(col => col.length >= 2).length;
+        const binaryCount = pool.filter(cell => domains[cell].length === 2).length;
+        for (const size of [8, 10]) {
+          if (rowCount < size / 2 || colCount < size / 2 || binaryCount < size - 2) continue;
+          for (const start of pool) {
+            const path = [start];
+            function walk(nEscapes) {
+              if (path.length === size) {
+                if (nEscapes === 2) {
+                  if (size === 8) certifyThreeRectangles(path, pair);
+                  else certifyFourRectangles(path, pair);
+                }
+                return;
+              }
+              const cell = path[path.length - 1];
+              const neighbors = path.length % 2 ? rows[rowOf(cell)] : cols[colOf(cell)];
+              for (const peer of neighbors) {
+                if (peer <= start || path.includes(peer)) continue;
+                if ((path.length === size - 1) !== (colOf(peer) === colOf(start))) continue;
+                const nextEscapes = nEscapes + (domains[peer].length === 3 ? 1 : 0);
+                if (nextEscapes > 2 || nextEscapes + size - 1 - path.length < 2) continue;
+                if (path.filter(i => rowOf(i) === rowOf(peer)).length >= 2
+                  || path.filter(i => colOf(i) === colOf(peer)).length >= 2
+                  || path.filter(i => boxOf(i) === boxOf(peer)).length >= 2) continue;
+                path.push(peer);
+                walk(nextEscapes);
+                path.pop();
+              }
+            }
+            walk(domains[start].length === 3 ? 1 : 0);
+          }
+        }
+      }
+    }
+    return { results: [...found.values()] };
   }
 
   function findUniquenessType8(candidateGrid, options = {}) {
@@ -4718,8 +6072,11 @@
   core.guardianForcingRecord = guardianForcingRecord;
   core.groupGuardianAssumptions = groupGuardianAssumptions;
   core.createExternalGuardianSearch = createExternalGuardianSearch;
+  core.findChainedGuardians = findChainedGuardians;
   core.findPairedExternalGuardians = findPairedExternalGuardians;
   core.findDoubleGuardianRectangles = findDoubleGuardianRectangles;
+  core.findDoubleDoubleTrades = findDoubleDoubleTrades;
+  core.findEntangledGuardians = findEntangledGuardians;
   core.findUniquenessType8 = findUniquenessType8;
   core.findExtendedUniquenessType8 = (candidateGrid, options = {}) =>
     findUniquenessType8(candidateGrid, { ...options, extended: true });

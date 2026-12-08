@@ -23,7 +23,8 @@ importScripts(
   './msls-core.js?v=20261202-01',
   './chromatic-core.js?v=20261202-01',
   './chromatic-als-core.js?v=20261202-01',
-  './uniqueness-core.js?v=20261202-01',
+  './guardian-seat-certificate.js?v=20261207-02',
+  './uniqueness-core.js?v=20261207-08',
   './bug-core.js?v=20261202-01',
   './mug-core.js?v=20261202-01',
   './bug-types-core.js?v=20261202-01',
@@ -1015,6 +1016,22 @@ self.onmessage = event => {
     else if (type === 'uniqueness-type-8') result = core.findUniquenessType8(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-double-guardian') {
       result = core.findDoubleGuardianRectangles(payload.candidateGrid, { grid: payload.grid });
+    }
+    else if (type === 'uniqueness-chained-guardians') {
+      result = core.findChainedGuardians(payload.candidateGrid, { grid: payload.grid, depth: payload.depth || 4 });
+    }
+    else if (type === 'uniqueness-double-double') {
+      result = core.findDoubleDoubleTrades(payload.candidateGrid, { grid: payload.grid });
+    }
+    else if (type === 'uniqueness-layered-entangled-guardians') {
+      result = core.findEntangledGuardians(payload.candidateGrid, { grid: payload.grid, layeredOnly: true });
+    }
+    else if (type === 'uniqueness-entangled-guardians') {
+      result = core.findEntangledGuardians(payload.candidateGrid, { grid: payload.grid });
+      if (!result.unsupportedVariants?.length) {
+        const countResults = globalThis.StormDokuGuardianSeats.searchGuardianCountClasses(payload.candidateGrid, payload.grid);
+        result = { ...result, results: [...countResults, ...result.results] };
+      }
     }
     else if (type === 'uniqueness-type-9') result = core.findUniquenessType9(payload.candidateGrid, { ...payload, onProgress });
     else if (type === 'uniqueness-extended-type-9') {

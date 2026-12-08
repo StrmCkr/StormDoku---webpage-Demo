@@ -197,14 +197,35 @@
         orangeCells: new Set(doubleGuardian.orangeCells),
         orangeAtoms: new Set(doubleGuardian.orangeAtoms || []),
         orangeCount: doubleGuardian.orangeCount,
-        escapeAtom: doubleGuardian.escapeAtom,
+        escapeAtoms: new Set(doubleGuardian.escapeAtoms || [doubleGuardian.escapeAtom].filter(Boolean)),
         guardianCells: new Set(doubleGuardian.guardianCells),
-        labelCell: doubleGuardian.orangeCells[doubleGuardian.orangeCells.length - 1],
+        labelCell: doubleGuardian.countLabel
+          ? doubleGuardian.orangeCells[doubleGuardian.orangeCells.length - 1] : undefined,
         countLabel: doubleGuardian.countLabel,
       } : null;
+      const seatProof = activeStep?.guardianSeatPreview;
+      const guardianSeatPreview = seatProof ? {
+        cells: new Map(),
+        houseSeats: new Map(seatProof.houseSeats || []),
+        legend: seatProof.legend,
+        groupColours: seatProof.groupColours || [
+          '#7847b8', '#2868ae', '#248377', '#a44285', '#52762a', '#555ba3',
+        ],
+      } : null;
+      seatProof?.groups.forEach((group, index) => {
+        const label = group.label || (seatProof.letters
+          ? String.fromCharCode(65 + index) : String(index + 1));
+        for (const [key, role] of [['trade', 'T'], ['orange', 'O'], ['red', 'R']]) {
+          for (const cell of new Set(group[key] || [])) {
+            if (!guardianSeatPreview.cells.has(cell)) guardianSeatPreview.cells.set(cell, []);
+            guardianSeatPreview.cells.get(cell).push({ label: role + label, index, role });
+          }
+        }
+      });
       return {
         activeDigits: activeDigitHighlights,
         doubleGuardianPreview,
+        guardianSeatPreview,
         symmetryPreview,
         exocetPreview: activeStep?.exocetPreview || null,
         isHydra: !!hydraRecord,

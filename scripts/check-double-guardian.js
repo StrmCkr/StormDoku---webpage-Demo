@@ -277,7 +277,10 @@ assert.equal(fiveDigitStep.externalGuardAtoms.length, 8);
 assert.equal(fiveDigitStep.elim.items.map(item => item.cell + ':' + item.digit).join(), '16:9,45:4,45:9');
 const extraFiveDigitSeat = fiveDigitGrid.map(values => [...values]);
 extraFiveDigitSeat[46].push(1);
-assert.equal(doubleGuardianReport(extraFiveDigitSeat).length, 0);
+const [fiveLineOnly, extraFiveReport] = doubleGuardianReport(extraFiveDigitSeat);
+assert.equal(extraFiveReport, undefined);
+assert.equal(fiveLineOnly.doubleGuardian.sharedLineSeat, 16);
+assert.equal(fiveLineOnly.eliminations.map(({ cell, digit }) => cell + ':' + digit).join(), '16:9');
 console.log('Five-digit Double Guardian passed ' + morphs.length + ' morphs, extra-seat, digit-specific Eureka and highlight checks.');
 
 const sixDigitExample = index.match(/id="sixDigitDoubleGuardianExample"\s+data-example-puzzle="([^"]+)"/);
@@ -325,7 +328,10 @@ assert.equal(sixDigitStep.externalGuardAtoms.length, 6);
 assert.equal(sixDigitStep.elim.items.map(item => item.cell + ':' + item.digit).join(), '14:8,19:1,19:3,19:5,19:8');
 const extraSixDigitSeat = sixDigitGrid.map(values => [...values]);
 extraSixDigitSeat[18].push(2);
-assert.equal(doubleGuardianReport(extraSixDigitSeat).length, 0);
+const [sixLineOnly, extraSixReport] = doubleGuardianReport(extraSixDigitSeat);
+assert.equal(extraSixReport, undefined);
+assert.equal(sixLineOnly.doubleGuardian.sharedLineSeat, 14);
+assert.equal(sixLineOnly.eliminations.map(({ cell, digit }) => cell + ':' + digit).join(), '14:8');
 console.log('Six-digit Double Guardian passed ' + morphs.length + ' morphs, extra-seat, digit-specific Eureka and highlight checks.');
 
 const sevenDigitExample = index.match(/id="sevenDigitDoubleGuardianExample"\s+data-example-puzzle="([^"]+)"/);
@@ -373,7 +379,10 @@ assert.equal(sevenDigitStep.externalGuardAtoms.length, 4);
 assert.equal(sevenDigitStep.elim.items.map(item => item.cell + ':' + item.digit).join(), '14:8,19:1,19:3,19:5,19:6,19:7,19:9');
 const extraSevenDigitSeat = sevenDigitGrid.map(values => [...values]);
 extraSevenDigitSeat[18].push(2);
-assert.equal(doubleGuardianReport(extraSevenDigitSeat).length, 0);
+const [sevenLineOnly, extraSevenReport] = doubleGuardianReport(extraSevenDigitSeat);
+assert.equal(extraSevenReport, undefined);
+assert.equal(sevenLineOnly.doubleGuardian.sharedLineSeat, 14);
+assert.equal(sevenLineOnly.eliminations.map(({ cell, digit }) => cell + ':' + digit).join(), '14:8');
 console.log('Seven-digit Double Guardian passed ' + morphs.length + ' morphs, extra-seat, digit-specific Eureka and highlight checks.');
 
 const bandTradeExample = index.match(/id="bandTradeDoubleGuardianExample"\s+data-example-puzzle="([^"]+)"/);
@@ -485,7 +494,11 @@ const preparation = [
 ];
 assert.equal(core.countSolutionsDlx(nineDigitGivens, 2), 1);
 for (const { kind, sector, cells, digits, digit, box } of preparation) {
-  assert.equal(doubleGuardianReport(fromGivens, nineDigitGivens).length, 0);
+  // The exploratory surplus-mark route may already see the wider trade in
+  // the raw candidate state; this pre-Basics guard is only asserting that no
+  // ordinary Double Guardian certificate is available yet.
+  assert.equal(doubleGuardianReport(fromGivens, nineDigitGivens)
+    .filter(item => !item.doubleGuardian?.surplus).length, 0);
   const unit = core.UNITS[sector];
   let items;
   if (kind === 'claiming') {
@@ -928,10 +941,99 @@ const fullBoardStep = context.window.StormDokuApp.uniquenessSearch.doubleGuardia
 assert.match(fullBoardStep.desc, /79-cell trade.*omit 3 → 2×8.*omit 8 → 2×3.*=> r1c1=6, r1c2<>6, r9c1<>6$/);
 console.log('79-cell Double Guardian passed original and transposed worker checks, both orange/red branches, and Eureka formatting.');
 
+const doubleDouble = core.parse729Data(`
+12 489 3789 12 3579 359 49 6 578
+123 2458 167 39 268 2678 12 357 479
+2579 2569 567 123 56789 4 12 359 578
+589 2589 4 2368 37 237 6789 589 1
+67 167 78 4589 1489 189 3 2 4579
+2379 1238 3579 2456 279 189 459 578 469
+13458 3689 123 7 4569 1268 568 18 2569
+15679 5789 1568 2389 1235 1258 56789 4 259
+1469 567 2589 249 146 159 68 17 3
+`);
+assert.ok(doubleDouble?.valid);
+assert.equal(doubleDouble.givenCells.length, 9);
+function doubleDoubleReport(candidateGrid, grid = doubleDouble.grid) {
+  response = null;
+  context.self.onmessage({ data: { id: 3, type: 'uniqueness-double-double', payload: { candidateGrid, grid } } });
+  assert.ok(response?.result, response?.error);
+  return response.result.results;
+}
+for (const mapCell of [identity, transpose]) {
+  const candidates = [], grid = [];
+  doubleDouble.candidates.forEach((marks, cell) => {
+    candidates[mapCell(cell)] = marks;
+    grid[mapCell(cell)] = doubleDouble.grid[cell];
+  });
+  const [record, extra] = doubleDoubleReport(candidates, grid);
+  assert.ok(record);
+  assert.equal(extra, undefined);
+  assert.equal(record.doubleDouble.pivot, mapCell(12));
+  assert.equal(sortNumbers(record.doubleDouble.escapes), sortNumbers([9, 21].map(mapCell)));
+  assert.equal(sortNumbers(record.cells), sortNumbers([0, 3, 9, 15, 21, 24].map(mapCell)));
+  assert.equal(record.eliminations.map(({ cell, digit }) => `${cell}:${digit}`).join(), `${mapCell(12)}:3`);
+  for (const house of core.UNITS) {
+    const counts = record.doubleDouble.fillings.map(filling => sortNumbers(record.cells
+      .flatMap((cell, i) => house.includes(cell) ? [filling[i]] : [])));
+    assert.equal(counts[0], counts[1]);
+  }
+}
+const doubleDoubleRecord = doubleDoubleReport(doubleDouble.candidates)[0];
+const doubleDoubleStep = context.window.StormDokuApp.uniquenessSearch.doubleGuardianStep(doubleDoubleRecord, doubleDouble.candidates, core);
+assert.match(doubleDoubleStep.desc, /^Double Double: \(12\).*shared r2c4 unchanged; 6-cell trade .*\(3\)r2c1 and \(3\)r3c4 must be true => r2c4<>3$/);
+const withoutSharedCandidate = doubleDouble.candidates.map(marks => [...marks]);
+withoutSharedCandidate[12] = withoutSharedCandidate[12].filter(digit => digit !== 3);
+assert.equal(doubleDoubleReport(withoutSharedCandidate).length, 0);
+const differentEscape = doubleDouble.candidates.map(marks => [...marks]);
+differentEscape[21] = [1, 2, 8];
+assert.equal(doubleDoubleReport(differentEscape).length, 0);
+console.log(doubleDoubleStep.desc);
+
+const tripleTrade = [0, 3, 9, 13, 30, 33, 40, 42];
+const tripleMarks = Array.from({ length: 81 }, (_, i) => tripleTrade.includes(i) ? [1, 2] : [1, 2, 4, 5, 6, 7, 8, 9]);
+tripleMarks[9] = [1, 2, 3];
+tripleMarks[30] = [1, 2, 3];
+tripleMarks[12] = [3, 9];
+for (const mapCell of [identity, transpose]) {
+  const candidates = [];
+  tripleMarks.forEach((marks, cell) => { candidates[mapCell(cell)] = marks; });
+  const hits = doubleDoubleReport(candidates, Array(81).fill(0)).filter(record => record.size === 8);
+  assert.equal(hits.length, 1);
+  const [record] = hits;
+  assert.equal(record.doubleDouble.rectangles.length, 3);
+  assert.equal(record.doubleDouble.pivots.length, 2);
+  assert.ok(record.doubleDouble.pivots.includes(mapCell(12)));
+  assert.equal(sortNumbers(record.cells), sortNumbers(tripleTrade.map(mapCell)));
+  assert.equal(record.eliminations.map(({ cell, digit }) => `${cell}:${digit}`).join(), `${mapCell(12)}:3`);
+}
+
 context.setTimeout = setTimeout;
 for (const file of ['app-promotion-controller', 'app-cycle-application', 'app-cycle-controls']) {
   vm.runInContext(fs.readFileSync(require.resolve('../src/' + file), 'utf8'), context);
 }
+const fourRectangleTrade = [0, 3, 9, 13, 30, 33, 40, 43, 69, 70];
+const fourRectangleMarks = Array.from({ length: 81 }, (_, i) =>
+  fourRectangleTrade.includes(i) ? [1, 2] : [1, 2, 4, 5, 6, 7, 8, 9]);
+fourRectangleMarks[9] = [1, 2, 3];
+fourRectangleMarks[30] = [1, 2, 3];
+fourRectangleMarks[12] = [3, 9];
+for (const mapCell of [identity, transpose]) {
+  const candidates = [];
+  fourRectangleMarks.forEach((marks, cell) => { candidates[mapCell(cell)] = marks; });
+  const hits = doubleDoubleReport(candidates, Array(81).fill(0)).filter(record => record.size === 10);
+  assert.equal(hits.length, 1);
+  const [record] = hits;
+  assert.equal(record.doubleDouble.rectangles.length, 4);
+  assert.equal(new Set(record.doubleDouble.pivots).size, 3);
+  assert.equal(sortNumbers(record.cells), sortNumbers(fourRectangleTrade.map(mapCell)));
+  assert.equal(record.eliminations.map(({ cell, digit }) => `${cell}:${digit}`).join(), `${mapCell(12)}:3`);
+  for (const pivot of record.doubleDouble.pivots) {
+    assert.ok(!record.cells.includes(pivot));
+    assert.equal(record.doubleDouble.rectangles.filter(rectangle => rectangle.includes(pivot)).length, 2);
+  }
+}
+
 const basicsApp = context.window.StormDokuApp;
 const atomKeys = items => Array.from(items, ({ cell, digit }) => cell + ':' + digit).sort().join();
 
@@ -997,6 +1099,10 @@ async function runGivensExampleThroughBasics(exampleId, givenCount) {
 
 async function checkTwentyCellGivensAfterBasics() {
   const state = await runGivensExampleThroughBasics('twentyCellDoubleGuardianGivensExample', 34);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 37);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
   for (const cell of [15, 16, 60]) assert.equal(state.cand[cell].join(), '2,5,6');
   const record = doubleGuardianReport(state.cand, state.puzzle)
     .find(item => item.size === 20 && item.digits.join() === '1,3,4,5,6,7,8,9');
@@ -1022,6 +1128,35 @@ async function checkTwentyCellGivensAfterBasics() {
   assert.match(step.desc, /omit 6 → 2×5 and 0×6 in orange r2c3,r3c7/);
   assert.equal(step.doubleGuardianPreview.guardianCells.join(), '16,60');
   assert.equal(atomKeys(step.elim.items), eliminations);
+
+  // Widen four cells outside the trade. The same certificate then has
+  // two switchable completions that violate its uniqueness deduction.
+  const relaxedGrid = state.puzzle.slice();
+  const relaxedCandidates = core.cloneCandidates(state.cand);
+  for (const [cell, digit] of [[41, 5], [43, 6], [46, 5], [50, 6]]) {
+    const previous = relaxedGrid[cell] ? [relaxedGrid[cell]] : relaxedCandidates[cell];
+    relaxedGrid[cell] = 0;
+    relaxedCandidates[cell] = [...new Set([...previous, digit])].sort((a, b) => a - b);
+  }
+  const relaxedRecord = doubleGuardianReport(relaxedCandidates, relaxedGrid).find(item =>
+    item.cells.join() === record.cells.join() && item.digits.join() === record.digits.join());
+  assert.ok(relaxedRecord);
+  assert.equal(basicsApp.uniquenessSearch.doubleGuardianStep(relaxedRecord, relaxedCandidates, core).desc, step.desc);
+  const witnesses = [
+    '325914678148367529976582413684291357713845962259736841867159234491623785532478196',
+    '328567419175984623946312578684291357713845962259736841867159234491623785532478196',
+  ].map(value => Array.from(value, Number));
+  const givens = Array.from('320000000100000000006002000080091300003046900209730840007109004090603780030478190', Number);
+  for (const [index, witness] of witnesses.entries()) {
+    assert.ok(core.UNITS.every(house => new Set(house.map(cell => witness[cell])).size === 9));
+    assert.ok(witness.every((digit, cell) => relaxedGrid[cell]
+      ? digit === relaxedGrid[cell] : relaxedCandidates[cell].includes(digit)));
+    assert.deepEqual(givens.flatMap((digit, cell) => digit && witness[cell] !== digit ? [cell] : []), [41]);
+    assert.equal(record.cells.map(cell => witness[cell]).join(), record.doubleGuardian.fillings[index].join());
+    assert.equal(witness[16], 2);
+    assert.equal(witness[60], 2);
+  }
+  assert.equal(witnesses[0].flatMap((digit, cell) => digit !== witnesses[1][cell] ? [cell] : []).join(), record.cells.join());
   assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
   assert.equal(atomKeys(state.lastRemoved), eliminations);
   assert.equal(state.cand[15].join(), '2');
@@ -1058,7 +1193,824 @@ async function checkThreeDigitGivensAfterBasics() {
   console.log('22-given three-digit Double Guardian passed Basics, both guardians, and both applied eliminations.');
 }
 
-checkTwentyCellGivensAfterBasics().then(checkThreeDigitGivensAfterBasics).catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-});
+async function checkFourDigitGivensAfterBasics() {
+  const state = await runGivensExampleThroughBasics('fourDigitDoubleGuardianGivensExample', 26);
+  const record = doubleGuardianReport(state.cand, state.puzzle)
+    .find(item => item.size === 8 && item.digits.join() === '2,4,6,8' && item.cells.join() === '9,10,14,16,18,19,23,25');
+  assert.ok(record, 'The four-digit trade must survive Basics');
+
+  const { orangeCount, branches } = record.doubleGuardian;
+  assert.equal(orangeCount, 2);
+  assert.equal(branches.length, 1);
+  assert.equal(branches[0].digit, 2);
+  assert.equal(sortNumbers([...branches[0].lineSeats, ...branches[0].secondSeats]), '24,70');
+
+  const eliminations = '24:7,70:1,70:3,70:7,70:8';
+  assert.equal(atomKeys(record.eliminations), eliminations);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(sortNumbers(step.doubleGuardianPreview.guardianCells), '24,70');
+  assert.equal([...step.externalGuardAtoms].sort().join(), '24:2,70:2');
+  assert.equal(atomKeys(step.elim.items), eliminations);
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), eliminations);
+  assert.equal(atomKeys(state.promotionQueue), '24:2,70:2');
+  console.log('26-given four-digit Double Guardian passed Basics, both guardians, and all five applied eliminations.');
+}
+
+async function checkThreeRectangleGivensAfterBasics() {
+  const id = 'threeRectangleDoubleDoubleGivensExample';
+  const state = await runGivensExampleThroughBasics(id, 31);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 24);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  const record = doubleDoubleReport(state.cand, state.puzzle).find(item => item.size === 8);
+  assert.ok(record, 'The three-rectangle trade must survive Basics');
+  assert.equal(record.doubleDouble.rectangles.length, 3);
+  assert.equal(atomKeys(record.eliminations), '22:3');
+  const example = index.match(new RegExp(`id="${id}"\\s+data-example-puzzle="([0-9]{81})"`));
+  const forced = Array.from(example[1], Number);
+  forced[22] = 3;
+  assert.equal(core.countSolutionsDlx(forced, 1), 0);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, 'Double Double: (12) r12c15 + r15c45 + r45c47; shared r1c5,r5c4 unchanged; '
+    + '8-cell trade r45c7,r2c15,r1c14,b5p15; at least one of (3)r1c4 and (3)r5c5 must be true => r3c5<>3');
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '22:3');
+  console.log(step.desc);
+}
+
+async function checkEntangledGuardiansAfterBasics() {
+  const id = 'entangledGuardiansGivensExample';
+  const state = await runGivensExampleThroughBasics(id, 27);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 23);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  response = null;
+  context.self.onmessage({ data: { id: 5, type: 'uniqueness-entangled-guardians',
+    payload: { candidateGrid: state.cand, grid: state.puzzle } } });
+  assert.ok(response?.result, response?.error);
+  const record = response.result.results.find(item => item.entangledGuardians.trade.every(trade => trade.digits.join() === '2,7'));
+  assert.ok(record, 'Two independent sector counts must survive Basics and join');
+  assert.equal(atomKeys(record.eliminations), '67:2');
+  assert.ok(record.entangledGuardians.trade.every(trade => !trade.eliminations.some(({ cell, digit }) => cell === 67 && digit === 2)));
+  assert.equal(record.entangledGuardians.proofs[0].omissions.map(branch => branch.join()).join('|'), '7|7');
+  assert.equal(atomKeys(record.entangledGuardians.proofs[0].conflict), '66:7,69:7');
+  const independent = [...core.findUniquenessType5(state.cand).results,
+    ...core.findExtendedUniquenessType2And5(state.cand).results.filter(item => item.type === 5),
+    ...doubleDoubleReport(state.cand, state.puzzle)];
+  assert.ok(independent.every(item => !item.eliminations.some(({ cell, digit }) => cell === 67 && digit === 2)));
+  const example = index.match(new RegExp(`id="${id}"\\s+data-example-puzzle="([0-9]{81})"`));
+  const forced = Array.from(example[1], Number);
+  forced[67] = 2;
+  assert.equal(core.countSolutionsDlx(forced, 1), 0);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, 'Entangled Guardians: (27) r28c45 [orange r79c123789 (b7+b9)] + (27) r78c57 [orange r123456c46 (b2+b5)]; '
+    + 'candidate (2)r8c5 is impossible: omit 7 in first and 7 in second; (7)r8c7 conflicts with (7)r8c4 => r8c5<>2');
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '67:2');
+  console.log(step.desc);
+}
+
+async function checkThreeEntangledGuardiansAfterBasics() {
+  const id = 'threeEntangledGuardiansGivensExample';
+  const state = await runGivensExampleThroughBasics(id, 27);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 35);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  response = null;
+  context.self.onmessage({ data: { id: 5, type: 'uniqueness-entangled-guardians',
+    payload: { candidateGrid: state.cand, grid: state.puzzle } } });
+  assert.ok(response?.result, response?.error);
+  const records = response.result.results;
+  assert.ok(records.every(record => record.entangledGuardians.trade.length === 3 || !record.eliminations.some(item => item.cell === 38 && item.digit === 6)));
+  const record = records.find(item => item.entangledGuardians.trade[0].cells.join() === '55,58,64,67');
+  assert.ok(record);
+  assert.equal(record.entangledGuardians.trade.length, 3);
+  assert.equal(atomKeys(record.eliminations), '38:6');
+  const { pairWitnesses } = record.entangledGuardians.proofs[0];
+  const clashes = (a, b) => a.cell === b.cell ? a.digit !== b.digit : a.digit === b.digit && core.peersOf(a.cell).includes(b.cell);
+  assert.equal(pairWitnesses.length, 3);
+  for (const pair of pairWitnesses) {
+    const atoms = [...pair.flatMap(way => way.atoms), { cell: 38, digit: 6 }];
+    assert.ok(atoms.every((a, i) => atoms.slice(i + 1).every(b => !clashes(a, b))));
+  }
+  const standalone = [...core.findUniquenessType5(state.cand).results,
+    ...core.findExtendedUniquenessType2And5(state.cand).results.filter(item => item.type === 5),
+    ...doubleDoubleReport(state.cand, state.puzzle)];
+  assert.ok(standalone.every(item => !item.eliminations.some(({ cell, digit }) => cell === 38 && digit === 6)));
+  const example = index.match(new RegExp(`id="${id}"\\s+data-example-puzzle="([0-9]{81})"`));
+  const forced = Array.from(example[1], Number);
+  forced[38] = 6;
+  assert.equal(core.countSolutionsDlx(forced, 1), 0);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, 'Entangled Guardians: (68) r78c25 [orange r123456c13 (b1+b4)] + (68) r23c28 [orange r456789c13 (b4+b7)] + '
+    + '(68) r23c68 [orange r456789c45 (b5+b8)]; candidate (6)r5c3 is impossible: C requires (8)r1c4; A must omit 6 and B must omit 6; '
+    + '(6)r7c1 conflicts with (6)r7c2 or (6)r8c2 => r5c3<>6');
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '38:6');
+  console.log(step.desc);
+}
+
+async function checkFourEntangledGuardiansAfterBasics() {
+  const id = 'fourEntangledGuardiansGivensExample';
+  const state = await runGivensExampleThroughBasics(id, 32);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 28);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  response = null;
+  context.self.onmessage({ data: { id: 5, type: 'uniqueness-entangled-guardians',
+    payload: { candidateGrid: state.cand, grid: state.puzzle } } });
+  assert.ok(response?.result, response?.error);
+  const records = response.result.results;
+  const record = records.find(item => atomKeys(item.eliminations) === '55:7');
+  assert.ok(record);
+  assert.equal(record.entangledGuardians.trade.length, 4);
+  assert.equal(new Set(record.entangledGuardians.trade.map(item => item.doubleGuardian.orangeCells.join())).size, 4);
+  const { tripleWitnesses, links } = record.entangledGuardians.proofs[0];
+  assert.equal(tripleWitnesses.length, 4);
+  const clash = (a, b) => a.cell === b.cell ? a.digit !== b.digit : a.digit === b.digit && core.peersOf(a.cell).includes(b.cell);
+  for (const witness of tripleWitnesses) {
+    assert.equal(witness.length, 3);
+    const atoms = [...witness.flatMap(way => way.atoms), { cell: 55, digit: 7 }];
+    assert.ok(atoms.every((a, i) => atoms.slice(i + 1).every(b => !clash(a, b))));
+  }
+  assert.equal(atomKeys(links.map(link => link.forced)), '68:5,70:5');
+  const standalone = [...records.filter(item => item.entangledGuardians.trade.length < 4),
+    ...core.findUniquenessType5(state.cand).results,
+    ...core.findExtendedUniquenessType2And5(state.cand).results.filter(item => item.type === 5),
+    ...doubleDoubleReport(state.cand, state.puzzle)];
+  assert.ok(standalone.every(item => !item.eliminations.some(({ cell, digit }) => cell === 55 && digit === 7)));
+  const example = index.match(new RegExp(`id="${id}"\\s+data-example-puzzle="([0-9]{81})"`));
+  for (const { cell, digit } of records.flatMap(item => item.eliminations)) {
+    const forced = Array.from(example[1], Number);
+    forced[cell] = digit;
+    assert.equal(core.countSolutionsDlx(forced, 1), 0);
+  }
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, 'Entangled Guardians: (59) r27c45 [orange r89c123789 (b7+b9)] + (59) r29c45 [orange r78c123789 (b7+b9)] + '
+    + '(17) r46c15 [orange r123789c46 (b2+b8)] + (57) r79c24 [orange r123456c56 (b2+b5)]; '
+    + 'candidate (7)r7c2 is impossible: A requires (9)r7c9, therefore (5)r8c8 is required in B; C requires (7)r6c6, therefore (5)r8c6 is required in D; '
+    + '(5)r8c8 conflicts with (5)r8c6 => r7c2<>7');
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '55:7');
+  console.log(step.desc);
+}
+
+async function checkMixedEntangledGuardiansAfterBasics() {
+  const state = await runGivensExampleThroughBasics('mixedEntangledGuardiansGivensExample', 42);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 25);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+
+  const target = { cell: 28, digit: 2 };
+  const { results } = await state.runSearchWorker('uniqueness-entangled-guardians', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const records = results.filter(item => item.eliminations.some(({ cell, digit }) =>
+    cell === target.cell && digit === target.digit));
+  assert.ok(records.every(item => item.entangledGuardians.trade.length === 3));
+  const record = records.find(item => item.entangledGuardians.trade.map(trade => trade.cells.join()).join('|')
+    === '4,5,40,41|52,53,61,62|10,11,28,29');
+  assert.ok(record);
+  assert.equal(atomKeys(record.eliminations), '28:2');
+  const { path, pairWitnesses } = record.entangledGuardians.proofs[0];
+  assert.equal([path.source, path.middle, path.target].join(), '2,0,1');
+  assert.equal(atomKeys([path.premise]), '17:2');
+  assert.equal(atomKeys(path.forced), '0:2,21:2');
+  assert.equal(atomKeys(path.opposing), '54:2,57:2');
+  assert.equal(pairWitnesses.length, 3);
+  for (const pair of pairWitnesses) {
+    const atoms = [...pair.flatMap(way => way.atoms), target];
+    assert.ok(atoms.every((a, i) => atoms.slice(i + 1).every(b => a.cell === b.cell
+      ? a.digit === b.digit : a.digit !== b.digit || !core.peersOf(a.cell).includes(b.cell))));
+  }
+  assert.ok(state.verifyEliminationsByCompletion(results.flatMap(item => item.eliminations)).ok);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.doubleGuardianPreview.escapeAtoms.join(), '11:6');
+  assert.equal(step.desc, 'Entangled Guardians: (23) r15c56 [orange r23c123789 (b1+b3)] + '
+    + '(25) r67c89 [orange r89c123456 (b7+b8)] + (23) r24c23 [escape (6)r2c3; orange r2c2,r4c3]; '
+    + "candidate (2)r4c2 is impossible: C omits 2 and requires red (2)r2c9; A must omit 2, therefore red (2)r1c1 and (2)r3c4 is required; "
+    + "B's red seats (2)r7c1 or (2)r7c4 are blocked => r4c2<>2");
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '28:2');
+  console.log(step.desc);
+}
+
+function checkMixedFourCountPencilmarks() {
+  // This candidate-state fixture exercises the detector. Basics removes
+  // a necessary red 5 from the original givens before this proof can run.
+  const marks = `5 1 6 8 3 27 9 27 4
+4 2 7 59 59 6 3 8 1
+3 8 9 1 257 4 257 6 57
+17 457 45 2 157 8 6 9 3
+2 6 8 3 4 9 57 1 57
+17 9 3 6 157 57 8 4 2
+6 357 2 579 589 1 4 357 589
+89 37 1 4 6 257 257 237 89
+89 47 45 579 25789 3 1 257 6`.trim().split(/\s+/);
+  const grid = marks.map(mark => mark.length === 1 ? Number(mark) : 0);
+  const cand = marks.map(mark => mark.length === 1 ? [] : Array.from(mark, Number));
+  const target = { cell: 57, digit: 5 };
+  response = null;
+  context.self.onmessage({ data: { id: 5, type: 'uniqueness-entangled-guardians',
+    payload: { candidateGrid: cand, grid } } });
+  assert.ok(response?.result, response?.error);
+  const records = response.result.results.filter(item => item.eliminations.some(({ cell, digit }) =>
+    cell === target.cell && digit === target.digit));
+  assert.equal(records.length, 1);
+  const [record] = records;
+  assert.equal(atomKeys(record.eliminations), '57:5');
+  assert.equal(record.entangledGuardians.trade.length, 4);
+  assert.equal(record.entangledGuardians.trade.filter(item => item.doubleGuardian.escape).length, 1);
+  const { tree, tripleWitnesses } = record.entangledGuardians.proofs[0];
+  assert.equal(tree.map(edge => edge.join()).join('|'), '0,1|1,3|2,3');
+  assert.equal(tripleWitnesses.length, 4);
+  for (const triple of tripleWitnesses) {
+    const atoms = [...triple.flatMap(way => way.atoms), target];
+    assert.ok(atoms.every((a, i) => atoms.slice(i + 1).every(b => a.cell === b.cell
+      ? a.digit === b.digit : a.digit !== b.digit || !core.peersOf(a.cell).includes(b.cell))));
+  }
+  const givens = Array.from('510800004420006381089104000000200693000040000093000842602001000000400000000003106', Number);
+  assert.equal(core.countSolutionsDlx(givens, 2), 1);
+  givens[target.cell] = target.digit;
+  assert.equal(core.countSolutionsDlx(givens, 1), 0);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, cand, core);
+  assert.equal(step.desc, 'Entangled Guardians: (59) r27c45 [orange r89c123789 (b7+b9)] + '
+    + '(59) r29c45 [orange r78c123789 (b7+b9)] + '
+    + '(17) r46c15 [orange r123789c46 (b2+b8)] + '
+    + '(57) r35c79 [escape (2)r3c7; orange r3c9,r5c7]; '
+    + 'candidate (5)r7c4 is impossible: each three-count group fits; links A–B, B–D, C–D rule out every joint orange/red assignment => r7c4<>5');
+  console.log(step.desc);
+}
+
+async function checkMixedFourEntangledGuardiansAfterBasics() {
+  const state = await runGivensExampleThroughBasics('mixedFourEntangledGuardiansGivensExample', 26);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 28);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  const target = { cell: 28, digit: 2 };
+  const removesTarget = ({ eliminations }) => eliminations.some(({ cell, digit }) =>
+    cell === target.cell && digit === target.digit);
+  const { results } = await state.runSearchWorker('uniqueness-entangled-guardians', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const matching = results.filter(removesTarget);
+  assert.ok(matching.every(item => item.entangledGuardians.trade.length === 4));
+  const record = matching.find(item => item.entangledGuardians.trade.filter(trade => trade.doubleGuardian.escape).length === 1);
+  assert.ok(record);
+  assert.ok(matching.some(item => item.entangledGuardians.trade.filter(trade => trade.doubleGuardian.escape).length === 2));
+  assert.equal(atomKeys(record.eliminations), '28:2');
+  const { tree, tripleWitnesses } = record.entangledGuardians.proofs[0];
+  assert.equal(tree.map(edge => edge.join()).join('|'), '0,1|0,3|1,2');
+  assert.equal(tripleWitnesses.length, 4);
+  for (const triple of tripleWitnesses) {
+    assert.equal(triple.length, 3);
+    const atoms = [...triple.flatMap(way => way.atoms), target];
+    assert.ok(atoms.every((a, i) => atoms.slice(i + 1).every(b => a.cell === b.cell
+      ? a.digit === b.digit : a.digit !== b.digit || !core.peersOf(a.cell).includes(b.cell))));
+  }
+  const simpler = [...core.findUniquenessType5(state.cand).results,
+    ...core.findExtendedUniquenessType2And5(state.cand).results.filter(item => item.type === 5),
+    ...doubleDoubleReport(state.cand, state.puzzle)];
+  assert.ok(simpler.every(item => !removesTarget(item)));
+  assert.ok(state.verifyEliminationsByCompletion(results.flatMap(item => item.eliminations)).ok);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, 'Entangled Guardians: (23) r15c56 [orange r23c123789 (b1+b3)] + '
+    + '(27) r67c89 [orange r89c123456 (b7+b8)] + (78) r79c58 [orange r123456c79 (b3+b6)] + '
+    + '(23) r24c23 [escape (6)r2c3; orange r2c2,r4c3]; candidate (2)r4c2 is impossible: '
+    + 'each three-count group fits; links A–B, A–D, B–C rule out every joint orange/red assignment => r4c2<>2');
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '28:2');
+  console.log(step.desc);
+}
+
+async function checkLayeredGuardiansAfterBasics() {
+  const state = await runGivensExampleThroughBasics('layeredGuardiansGivensExample', 33);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 25);
+  const { results } = await state.runSearchWorker('uniqueness-layered-entangled-guardians', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const record = results.find(item => item.layered && atomKeys(item.eliminations) === '55:7');
+  assert.ok(record, 'The Layered button must find r7c2<>7 after Basics');
+  const { proof } = record.layered;
+  assert.equal(atomKeys(proof.links.map(link => link.forced)), '68:5,70:5');
+  assert.equal(proof.tripleWitnesses.length, 4);
+  for (const witness of proof.tripleWitnesses) {
+    assert.equal(witness.length, 3);
+    const atoms = [proof.candidate, ...witness.flatMap(way => way.atoms)];
+    assert.ok(atoms.every((a, index) => atoms.slice(index + 1).every(b => a.cell === b.cell
+      ? a.digit === b.digit : a.digit !== b.digit || !core.peersOf(a.cell).includes(b.cell))));
+  }
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.match(step.desc, /forces orange \(5\)r8c8 via red \(9\)r7c9/);
+  assert.match(step.desc, /forces red \(5\)r8c6 via red \(7\)r6c6/);
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '55:7');
+  console.log(step.desc);
+}
+
+async function checkLayeredSeatChoiceExample() {
+  const [, givens, saved] = index.match(/id="layeredSeatChoiceGivensExample"\s+data-example-puzzle="([0-9]{81})"\s+data-example-candidates="([^"]+)"/);
+  const input = { value: givens };
+  const state = { generationToken: 0 };
+  let loaded;
+  let loading;
+  vm.runInContext(fs.readFileSync(require.resolve('../src/app-puzzle-loader.js'), 'utf8'), context);
+  basicsApp.puzzleLoader.create({
+    core, state, elements: { input, warningDialog: { open: false } },
+    actions: {
+      syncVariantSettingsFromControls() {}, getVariantSettings: () => ({}),
+      cancelActiveSearches() {}, setBusy() {}, setStatus() {}, hideSolution() {},
+      scheduleSearch(run) { loading = run(); },
+      runCoreSearch: (_, grid, limit) => core.solveDlx(grid, limit),
+      resetCandidates: (_, marks) => { loaded = marks; },
+    },
+  }).load({ exampleCandidates: saved });
+  await loading;
+  assert.equal(state.originalPuzzle.filter(Boolean).length, 32);
+  assert.ok(state.solution);
+  assert.ok(loaded.some(marks => marks.length === 1), 'The search can run with singles still present');
+  response = null;
+  context.self.onmessage({ data: { id: 5, type: 'uniqueness-layered-entangled-guardians',
+    payload: { grid: state.originalPuzzle, candidateGrid: loaded } } });
+  assert.ok(response?.result, response?.error);
+  const result = response.result.results.find(record => record.layered?.proof.seatChoices
+    && atomKeys(record.eliminations) === '79:2');
+  assert.ok(result, 'The saved example must find r9c8<>2 without running Basics');
+  assert.notEqual(state.solution[79], 2);
+  const { proof } = result.layered;
+  assert.equal(Array.from(proof.seatChoices.choices, cases => cases.length).join(), '2,2');
+  assert.equal(proof.seatChoices.cover.length, 3);
+  assert.equal(proof.tripleWitnesses.filter(Boolean).length, 4);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(result, loaded, core);
+  assert.match(step.desc, /with \(2\)r9c8/);
+  assert.doesNotMatch(step.desc, /assume/i);
+  assert.match(step.desc, /red \(7\)r6c6 & orange \(5\)r8c8/);
+  assert.match(step.desc, /red \(5\)r8c6 & orange \(9\)r8c9/);
+  console.log(step.desc);
+}
+
+function checkThreeLayerExample() {
+  const [, givenText, saved] = index.match(/id="threeLayerGuardiansGivensExample"\s+data-example-puzzle="([0-9]{81})"\s+data-example-candidates="([^"]+)"/);
+  const grid = Array.from(givenText, Number);
+  const candidateGrid = saved.trim().split(/\s+/).map((text, cell) => grid[cell] ? [] : Array.from(text, Number));
+  assert.equal(grid.filter(Boolean).length, 31);
+  const { count, solution } = core.solveDlx(grid, 2);
+  assert.equal(count, 1);
+  assert.ok(candidateGrid.every((marks, cell) => grid[cell] || marks.includes(solution[cell])));
+  response = null;
+  context.self.onmessage({ data: { id: 6, type: 'uniqueness-layered-entangled-guardians', payload: { grid, candidateGrid } } });
+  assert.ok(response?.result, response?.error);
+  const result = response.result.results.find(record => record.layered?.proof.threeLayers && atomKeys(record.eliminations) === '55:7');
+  assert.ok(result);
+  assert.notEqual(solution[55], 7);
+  const { trade, proof } = result.layered;
+  const { split, shared, witnesses } = proof.threeLayers;
+  assert.equal(trade.length, 5);
+  assert.equal(split.length, 3);
+  assert.equal(split.filter(indices => indices.includes(shared)).length, 2);
+  assert.equal(witnesses.length, 3);
+  assert.equal(proof.countWitnesses.length, 5);
+  for (const ways of [...witnesses, ...proof.countWitnesses]) {
+    const atoms = [proof.candidate, ...ways.flatMap(way => way.atoms)];
+    assert.ok(atoms.every(({ cell, digit }) => grid[cell] === digit || candidateGrid[cell].includes(digit)));
+    assert.ok(atoms.every((a, i) => atoms.slice(i + 1).every(b => a.cell === b.cell
+      ? a.digit === b.digit : a.digit !== b.digit || !core.peersOf(a.cell).includes(b.cell))));
+  }
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(result, candidateGrid, core);
+  assert.equal(step.guardianSeatPreview.groups.length, 5);
+  assert.match(step.desc, /with \(7\)r7c2.*layer 1 B\+D, layer 2 C\+E, layer 3 A\+B/);
+  assert.match(step.desc, /red \(9\)r9c1.*red \(9\)r7c4 or red \(9\)r7c5.*red \(9\)r8c6/);
+  console.log(step.desc);
+}
+
+async function checkThreeEscapeEntangledGuardiansAfterBasics() {
+  const state = await runGivensExampleThroughBasics('threeEscapeEntangledGuardiansGivensExample', 30);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 24);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  const target = { cell: 51, digit: 2 };
+  const removesTarget = ({ eliminations }) => eliminations.some(({ cell, digit }) =>
+    cell === target.cell && digit === target.digit);
+  const { results } = await state.runSearchWorker('uniqueness-entangled-guardians', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const matching = results.filter(removesTarget);
+  assert.ok(matching.every(item => item.entangledGuardians.trade.length === 3));
+  const record = matching.find(item => item.entangledGuardians.trade.every(trade => trade.doubleGuardian.escape));
+  assert.ok(record);
+  assert.equal(atomKeys(record.eliminations), '51:2');
+  const { pairWitnesses } = record.entangledGuardians.proofs[0];
+  assert.equal(pairWitnesses.length, 3);
+  for (const pair of pairWitnesses) {
+    assert.equal(pair.length, 2);
+    const atoms = [...pair.flatMap(way => way.atoms), target];
+    assert.ok(atoms.every((a, i) => atoms.slice(i + 1).every(b => a.cell === b.cell
+      ? a.digit === b.digit : a.digit !== b.digit || !core.peersOf(a.cell).includes(b.cell))));
+  }
+  const simpler = [...core.findUniquenessType5(state.cand).results,
+    ...core.findExtendedUniquenessType2And5(state.cand).results.filter(item => item.type === 5),
+    ...doubleDoubleReport(state.cand, state.puzzle)];
+  assert.ok(simpler.every(item => !removesTarget(item)));
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.doubleGuardianPreview.escapeAtoms.join(), '4:6,11:6,26:6');
+  assert.equal(step.desc, 'Entangled Guardians: (23) r15c56 [escape (6)r1c5; orange r1c6,r5c5] + '
+    + '(23) r24c23 [escape (6)r2c3; orange r2c2,r4c3] + (23) r36c79 [escape (6)r3c9; orange r3c7,r6c9]; '
+    + "candidate (2)r6c7 is impossible: C omits 2 and requires red (2)r2c9; B must omit 2, therefore red (2)r9c3 and orange (3)r2c2 is required; "
+    + "A's red seats (3)r1c1 or (2)r9c5 are blocked => r6c7<>2");
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '51:2');
+  console.log(step.desc);
+}
+
+function checkPurpleGreyTuplePincer() {
+  const example = index.match(/id="purpleGreyTuplePincerExample"\s+data-example-puzzle="([^"]+)"/);
+  assert.ok(example, 'Missing the purple and grey tuple pincer example');
+  const parsed = context.StormDoku.parse729Data(example[1]);
+  assert.ok(parsed?.valid);
+  for (const morph of morphs) {
+    const grid = [];
+    const candidateGrid = [];
+    for (let cell = 0; cell < 81; cell++) {
+      grid[morph.cell(cell)] = parsed.grid[cell] ? morph.digit(parsed.grid[cell]) : 0;
+      candidateGrid[morph.cell(cell)] = parsed.candidates[cell].map(morph.digit);
+    }
+    response = null;
+    context.self.onmessage({ data: { id: 5, type: 'uniqueness-entangled-guardians', payload: { grid, candidateGrid } } });
+    assert.ok(response?.result, response?.error);
+    const record = response.result.results.find(item => item.tuplePincer
+      && item.eliminations.some(atom => atom.cell === morph.cell(46) && atom.digit === morph.digit(4)));
+    assert.ok(record, morph.name);
+    assert.equal(record.tuplePincer.totals.join(), '1,2,2,0', morph.name);
+    if (morph.name === 'original') {
+      const step = context.window.StormDokuApp.uniquenessSearch.doubleGuardianStep(record, candidateGrid, context.StormDoku);
+      assert.equal(step.desc, 'Strmckr’s Pincer–Tuple Guardians: purple (12) r34c78 + grey (123) r24c123; '
+        + 'orange r56c123456 takes 2 copies or 1 copy with 2 red copies in r4c123456,b6p456789; '
+        + 'for (4)r6c2: either swap alone is avoidable, but every compatible tuple placement allows at least one swap => r6c2<>4');
+    }
+  }
+
+  // Relax r1c2 to {5,8}. The full pairs witness each swap separately.
+  const control = parsed.candidates.map((digits, cell) => parsed.grid[cell] ? [parsed.grid[cell]] : digits);
+  control[1] = [5, 8];
+  const pairs = [
+    ['685142397231987456497563128356478219918235674742619835169724583523896741874351962',
+      '685142397231987456497563218356478129918235674742619835169724583523896741874351962', [24, 25, 33, 34]],
+    ['685217394231984576497563218312479685756128439948635127169742853523896741874351962',
+      '685217394312984576497563218231479685756128439948635127169742853523896741874351962', [9, 10, 11, 27, 28, 29]],
+  ];
+  for (const [left, right, changed] of pairs) {
+    for (const text of [left, right]) {
+      const solution = [...text].map(Number);
+      assert.equal(solution[46], 4);
+      assert.ok(solution.every((digit, cell) => control[cell].includes(digit)));
+      assert.ok(context.StormDoku.UNITS.every(unit => new Set(unit.map(cell => solution[cell])).size === 9));
+    }
+    assert.deepEqual([...left].flatMap((digit, cell) => digit === right[cell] ? [] : [cell]), changed);
+  }
+}
+checkPurpleGreyTuplePincer();
+
+function checkEightDigitSectorBoundary() {
+  const grid = Array(81).fill(0);
+  grid[8] = 1;
+  const cand = core.allCandidates(grid);
+  for (const cell of core.ROWS[0].slice(0, 8)) cand[cell] = [2, 3, 4, 5, 6, 7, 8, 9];
+  cand[17] = [3, 7];
+  for (const cell of core.ROWS[4].slice(0, 8)) {
+    cand[cell] = cell === 41 ? [1, 3, 7] : cand[cell].filter(digit => digit !== 3 && digit !== 7);
+  }
+  const record = doubleGuardianReport(cand, grid).find(item => item.size === 16 && item.digits.length === 8);
+  assert.ok(record);
+  assert.equal(record.doubleGuardian.orangeCount, 6);
+  assert.equal(record.doubleGuardian.branches.map(branch =>
+    [branch.digit, branch.lineSeats.join(), branch.secondSeats.join()].join(':')).join('|'), '3:17:41|7:17:41');
+  assert.equal(atomKeys(record.eliminations), '41:1');
+  assert.equal(basicsApp.uniquenessSearch.doubleGuardianStep(record, cand, core).desc,
+    "Strmckr's Double Guardian's: (23456789) sixteen-cell trade r12c12345678; "
+    + 'each digit needs 8 copies in c1,c2,c3,c4,c5,c6,c7,c8; an omitted digit needs 6 in orange and both red seats; '
+    + 'omit 3 → 6×3 in orange r346789c12345678 & (3)r2c9 & (3)r5c6 or '
+    + 'omit 7 → 6×7 in orange r346789c12345678 & (7)r2c9 & (7)r5c6 => r5c6<>1');
+}
+
+async function checkGroupedDoubleGuardianTrade() {
+  const state = await runGivensExampleThroughBasics('mixedFourEntangledGuardiansGivensExample', 26);
+  const { results } = await state.runSearchWorker('uniqueness-double-guardian', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const { groupDoubleGuardianTrades, doubleGuardianStep } = basicsApp.uniquenessSearch;
+  const records = groupDoubleGuardianTrades(results);
+  const record = records.find(item => item.cells.join() === '10,11,28,29');
+  assert.ok(record);
+  assert.equal(records.filter(item => item.cells.join() === '10,11,28,29').length, 1);
+  assert.equal(record.doubleGuardianProofs.length, 2);
+  assert.ok(record.doubleGuardianProofs.some(proof => proof.doubleGuardian.escape));
+  assert.ok(record.doubleGuardianProofs.some(proof => !proof.doubleGuardian.escape));
+  assert.equal(atomKeys(record.eliminations), '0:6,11:2,11:3,17:6,74:6');
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.doubleGuardianPreview.escapeAtoms.join(), '11:6');
+  assert.match(step.desc, /gives r1c1<>6, r2c9<>6/);
+  assert.match(step.desc, /gives r2c3=6, r2c9<>6, r9c3<>6/);
+  assert.ok(step.desc.endsWith(' => ' + core.formatRemovals(record.eliminations)));
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '0:6,11:2,11:3,17:6,74:6');
+  console.log(step.desc);
+}
+
+async function checkFiveDigitSharedLineGuardianAfterBasics() {
+  const state = await runGivensExampleThroughBasics('fiveDigitSharedLineGuardianExample', 29);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 51);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  const { results } = await state.runSearchWorker('uniqueness-double-guardian', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const { groupDoubleGuardianTrades, doubleGuardianStep } = basicsApp.uniquenessSearch;
+  const records = groupDoubleGuardianTrades(results);
+  const record = records.find(item => item.digits.join() === '1,2,5,7,9');
+  assert.ok(record);
+  assert.equal(record.size, 10);
+  assert.equal(record.doubleGuardian.sharedLineSeat, 75);
+  assert.equal(record.doubleGuardian.orangeCount, 4);
+  assert.equal(record.doubleGuardian.branches.map(branch => branch.digit).join(), '1,5,7');
+  assert.equal(atomKeys(record.eliminations), '75:6');
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, "Strmckr's Double Guardian's: (12579) ten-cell trade r13467c45; each digit needs 5 copies in r1,r3,r4,r6,r7; an omitted digit needs 4 in orange and the shared red seat; omit 1 → 4×1 in orange r13467c1236789 & (1)r9c4 or omit 5 → 4×5 in orange r13467c1236789 & (5)r9c4 or omit 7 → 4×7 in orange r13467c1236789 & (7)r9c4 => r9c4<>6");
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '75:6');
+  console.log(step.desc);
+}
+
+async function checkFiveDigitSharedSecondGuardianAfterBasics() {
+  const state = await runGivensExampleThroughBasics('fiveDigitSharedSecondGuardianExample', 29);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 38);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  const { results } = await state.runSearchWorker('uniqueness-double-guardian', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const { groupDoubleGuardianTrades, doubleGuardianStep } = basicsApp.uniquenessSearch;
+  const record = groupDoubleGuardianTrades(results).find(item =>
+    item.digits.join() === '1,4,5,6,7' && item.doubleGuardian.placementCover);
+  assert.ok(record);
+  assert.equal(record.cells.join(), '28,31,32,33,35,46,49,50,51,53');
+  assert.equal(record.doubleGuardian.orangeCount, 2);
+  assert.equal(record.doubleGuardian.sharedSecondRedSeats.join(), '40,59');
+  assert.equal(record.doubleGuardian.branches.map(branch =>
+    [branch.digit, branch.lineSeats.join(), branch.templateCount].join(':')).join('|'), '1:47:2|4:47:2');
+  assert.equal(atomKeys(record.eliminations), '40:5,40:6,40:7,59:5');
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, "Strmckr's Double Guardian's: (14567) ten-cell trade r46c25679; each digit needs 5 copies in c2,c5,c6,c7,c9; an omitted digit needs 2 in orange and the required red seats; omit 1 (2 digit placements) → 2×1 in orange r12c9,r19c2 & (1)r6c3 & (1)r5c5 & (1)r7c6 or omit 4 (2 digit placements) → 2×4 in orange r3c79,r9c2 & (4)r6c3 & (4)r5c5 & (4)r7c6 => r5c5<>567, r7c6<>5");
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '40:5,40:6,40:7,59:5');
+  console.log(step.desc);
+}
+
+async function checkLargerSharedSecondGuardiansAfterBasics() {
+  const examples = [
+    {
+      id: 'sixDigitSharedSecondGuardianExample', left: 36, digits: '1,2,3,5,6,8', size: 12,
+      orangeCount: 4, seats: '27', branches: '1:53:1|8:53:1', removed: '27:2,53:4',
+      eureka: "Strmckr's Double Guardian's: (123568) twelve-cell trade r124579c89; each digit needs 6 copies in r1,r2,r4,r5,r7,r9; an omitted digit needs 4 in orange and the required red seats; omit 1 (1 digit placements) → 4×1 in orange r1c7,r2c2,r5c4,r7c5 & (1)r6c9 & (1)r4c1 or omit 8 (1 digit placements) → 4×8 in orange r1c5,r2c7,r5c6,r9c4 & (8)r6c9 & (8)r4c1 => r4c1<>2, r6c9<>4",
+    },
+    {
+      id: 'sevenDigitSharedSecondGuardianExample', left: 32, digits: '1,3,4,5,6,7,8', size: 14,
+      orangeCount: 3, seats: '29,42,70', branches: '1:72:1|3:72:2', removed: '42:6',
+      eureka: "Strmckr's Double Guardian's: (1345678) fourteen-cell trade r79c2346789; each digit needs 7 copies in c2,c3,c4,c6,c7,c8,c9; an omitted digit needs 3 in orange and the required red seats; omit 1 (1 digit placements) → 3×1 in orange r1c9,r3c2,r6c4 & (1)r9c1 & (1)r4c3 & (1)r5c7 & (1)r8c8 or omit 3 (2 digit placements) → 3×3 in orange r13c26,r2c9 & (3)r9c1 & (3)r4c3 & (3)r5c7 & (3)r8c8 => r5c7<>6",
+    },
+  ];
+  for (const example of examples) {
+    const state = await runGivensExampleThroughBasics(example.id, 29);
+    assert.equal(state.puzzle.filter(digit => !digit).length, example.left);
+    assert.ok(state.cand.every(marks => marks.length !== 1));
+    assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+      house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+    const { results } = await state.runSearchWorker('uniqueness-double-guardian', {
+      candidateGrid: state.cand, grid: state.puzzle,
+    });
+    const { groupDoubleGuardianTrades, doubleGuardianStep } = basicsApp.uniquenessSearch;
+    const record = groupDoubleGuardianTrades(results).find(item =>
+      item.digits.join() === example.digits && item.doubleGuardian.placementCover);
+    assert.ok(record);
+    assert.equal(record.size, example.size);
+    assert.equal(record.doubleGuardian.orangeCount, example.orangeCount);
+    assert.equal(record.doubleGuardian.sharedSecondRedSeats.join(), example.seats);
+    assert.equal(record.doubleGuardian.branches.map(branch =>
+      [branch.digit, branch.lineSeats.join(), branch.templateCount].join(':')).join('|'), example.branches);
+    assert.equal(atomKeys(record.eliminations), example.removed);
+    assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+    const step = doubleGuardianStep(record, state.cand, core);
+    assert.equal(step.desc, example.eureka);
+    assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+    assert.equal(atomKeys(state.lastRemoved), example.removed);
+    console.log(step.desc);
+  }
+}
+
+async function checkNineDigitGivensAfterBasics() {
+  const state = await runGivensExampleThroughBasics('nineDigitDoubleGuardianGivensExample', 28);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 42);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+  const { results } = await state.runSearchWorker('uniqueness-double-guardian', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const record = basicsApp.uniquenessSearch.groupDoubleGuardianTrades(results)
+    .find(item => item.digits.length === 9 && item.size === 18 && item.doubleGuardian.escape);
+  assert.ok(record);
+  const { branches, escape, fillings } = record.doubleGuardian;
+  assert.equal(escape.cell + ':' + escape.digit, '1:4');
+  assert.equal(branches.map(branch =>
+    [branch.digit, branch.lineSeats.join(), branch.secondSeats.join()].join(':')).join('|'), '1:0:28|8:0:28');
+  assert.equal(atomKeys(record.eliminations), '0:4,1:1,1:8,28:4');
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, "Strmckr's Double Guardian's: (123456789) 18-cell trade r23c1234789,r1c2378; "
+    + 'r1c2 must take 4 to break the swap; orange takes one copy of the retained digit in each affected house; '
+    + 'omit 1 → 2×8 and 0×1 in orange r1c8,r2c2 & (1)r1c1 & (1)r4c2 or '
+    + 'omit 8 → 2×1 and 0×8 in orange r1c7,r3c2 & (8)r1c1 & (8)r4c2 => r1c2=4, r1c1<>4, r4c2<>4');
+
+  // Dropping r7c4=4 admits both switchable fillings as full solutions.
+  const control = Array.from('000520009000013000000007000000090306730600200600000805009000450070060010350040620', Number);
+  assert.equal(core.countSolutionsDlx(control, 16), 15);
+  const witnesses = [
+    '413526789987413562526987134145298376738654291692371845869132457274865913351749628',
+    '487526139526913784913487562145298376738654291692371845869132457274865913351749628',
+  ].map(value => Array.from(value, Number));
+  for (const [index, grid] of witnesses.entries()) {
+    assert.ok(core.UNITS.every(house => new Set(house.map(cell => grid[cell])).size === 9));
+    assert.ok(control.every((given, cell) => !given || grid[cell] === given));
+    assert.equal(record.cells.map(cell => grid[cell]).join(), fillings[index].join());
+    assert.equal(grid[0], 4);
+    assert.equal(grid[28], 4);
+  }
+  assert.equal(witnesses[0].flatMap((digit, cell) => digit !== witnesses[1][cell] ? [cell] : []).join(), record.cells.join());
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '0:4,1:1,1:8,28:4');
+  console.log(step.desc);
+}
+
+async function checkPincerTupleGuardiansAfterBasics() {
+  const state = await runGivensExampleThroughBasics('pincerTupleGuardiansGivensExample', 29);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 45);
+  assert.ok(state.cand.every(marks => marks.length !== 1));
+  assert.ok(core.UNITS.every(house => [1, 2, 3, 4, 5, 6, 7, 8, 9].every(digit =>
+    house.some(cell => state.puzzle[cell] === digit)
+      || house.filter(cell => state.cand[cell].includes(digit)).length !== 1)));
+
+  const report = await state.runSearchWorker('uniqueness-entangled-guardians', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const record = report.results.find(item => item.tuplePincer?.remainingHouseMatches);
+  assert.ok(record);
+  assert.equal(record.tuplePincer.totals.join(), '1,4,2,0');
+  const removalKeys = '10:3,11:1,29:3,31:7,38:7,9:2';
+  assert.equal(atomKeys(record.eliminations), removalKeys);
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const branchProof = record.tuplePincer.branchProof;
+  assert.equal(branchProof.overlap.join(), '33,34,35');
+  assert.equal(branchProof.branches.length, 109);
+  assert.equal(branchProof.branches.filter(branch => branch.category === 0).length, 69);
+  assert.equal(branchProof.branches.filter(branch => branch.category === 0 && branch.passed).length, 1);
+  for (const { cell, digit } of record.eliminations) {
+    assert.ok(branchProof.branches
+      .filter(branch => branch.category === 0 && branch.passed)
+      .every(branch => !(branch.support[cell] & (1 << digit))));
+  }
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, 'Strmckr’s Pincer–Tuple Guardians: purple (12) r34c78 + grey (123) r24c123; '
+    + 'orange r56c123456 takes 2 copies or 1 copy with 2 red copies in r4c123456,b6p456789; '
+    + 'then verify the remaining digit seats by row, column and box; for the six candidate values ((2)r2c1, (3)r2c2, (1)r2c3, (3)r4c3, (7)r4c5, (7)r5c3), each absent from the neither-swap support: '
+    + 'either swap alone is avoidable, but every compatible tuple placement allows at least one swap => r2c3<>1, r2c1<>2, r2c2<>3, r4c3<>3, r4c5<>7, r5c3<>7');
+  const { results } = await state.runSearchWorker('uniqueness-entangled-guardians', {
+    candidateGrid: state.cand.map((_, cell) => state.cand[transpose(cell)]),
+    grid: state.puzzle.map((_, cell) => state.puzzle[transpose(cell)]),
+  });
+  assert.equal(atomKeys(results.find(item => item.tuplePincer?.remainingHouseMatches).eliminations),
+    atomKeys(record.eliminations.map(({ cell, digit }) => ({ cell: transpose(cell), digit }))));
+
+  const example = index.match(/id="pincerTupleGuardiansGivensExample"\s+data-example-puzzle="([0-9]+)"/);
+  const clues = [...example[1]].map(Number);
+  const pairs = [
+    { freed: 42, trade: record.tuplePincer.purple, broken: record.tuplePincer.grey, width: 3, boards: [
+      '578291346231546978496387125653478219127953684849612537712869453985134762364725891',
+      '578291346231546978496387215653478129127953684849612537712869453985134762364725891',
+    ] },
+    { freed: 18, trade: record.tuplePincer.grey, broken: record.tuplePincer.purple, width: 2, boards: [
+      '579281346231546978648397215123478659756913824894652137912765483485139762367824591',
+      '579281346123546978648397215231478659756913824894652137912765483485139762367824591',
+    ] },
+  ];
+  for (const { freed, trade, broken, width, boards } of pairs) {
+    assert.equal(boards[0].split('').flatMap((value, cell) => value === boards[1][cell] ? [] : [cell]).join(), trade.join());
+    for (const board of boards.map(text => [...text].map(Number))) {
+      assert.equal(board[31], 7);
+      assert.ok(clues.every((given, cell) => !given || cell === freed || board[cell] === given));
+      assert.ok(core.UNITS.every(unit => new Set(unit.map(cell => board[cell])).size === 9));
+      assert.notEqual(sortNumbers(broken.slice(0, width).map(cell => board[cell])),
+        sortNumbers(broken.slice(width).map(cell => board[cell])));
+    }
+  }
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), removalKeys);
+  console.log(step.desc);
+}
+
+async function checkSixteenCellEightDigitGivensAfterBasics() {
+  const state = await runGivensExampleThroughBasics('eightDigitSixteenCellGuardianExample', 36);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 30);
+  const record = doubleGuardianReport(state.cand, state.puzzle).find(item =>
+    item.size === 16 && item.digits.join() === '1,2,3,4,5,6,7,8' && item.doubleGuardian?.escape?.cell === 40);
+  assert.ok(record);
+  assert.equal(record.cells.join(), '1,2,3,4,10,11,12,13,14,19,20,21,22,23,40,41');
+  assert.equal(atomKeys(record.eliminations), '37:9,40:3,40:5,67:9');
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, "Strmckr's Double Guardian's: (12345678) sixteen-cell trade r123c2345,r235c6,r5c5; r5c5 must take 9 to break the swap; orange takes one copy of the retained digit in each affected house; omit 3 → 2×5 and 0×3 in orange r2c5,r5c6 & (3)r5c2 & (3)r8c5 or omit 5 → 2×3 and 0×5 in orange r3c5,r5c6 & (5)r5c2 & (5)r8c5 => r5c5=9, r5c2<>9, r8c5<>9");
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '37:9,40:3,40:5,67:9');
+}
+
+async function checkSurplusGuardianAfterBasics() {
+  const state = await runGivensExampleThroughBasics('twentyCellSurplusGuardianExample', 34);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 32);
+  const record = doubleGuardianReport(state.cand, state.puzzle).find(item => item.size === 20
+    && item.doubleGuardian.surplus?.length === 4);
+  assert.ok(record);
+  assert.equal(atomKeys(record.doubleGuardian.surplus), '11:2,21:2,23:9,3:2');
+  assert.equal(atomKeys(record.eliminations), '2:5,2:8');
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(step.desc, "Strmckr's Double Guardian's: (123456789) 20-cell trade r13c1456789,r2c35678,r1c3; trade house compatibility excludes r13c4<>2, r2c3<>2, r3c6<>9; r1c3 must take 2 to break the swap; orange takes one copy of the retained digit in each affected house; omit 8 → 2×5 and 0×8 in orange r1c4,r2c3 & (8)r1c2 & (8)r4c3 or omit 5 → 2×8 and 0×5 in orange r1c9,r2c3 & (5)r1c2 & (5)r4c3 => r1c3=2");
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '2:5,2:8');
+}
+
+async function checkThreeCountExchangeSeatsAfterBasics() {
+  const state = await runGivensExampleThroughBasics('threePincerTupleGuardiansGivensExample', 29);
+  assert.equal(state.puzzle.filter(digit => !digit).length, 46);
+  const report = await state.runSearchWorker('uniqueness-entangled-guardians', {
+    candidateGrid: state.cand, grid: state.puzzle,
+  });
+  const record = report.results.find(item => item.tuplePincer?.third
+    && atomKeys(item.eliminations) === '40:1');
+  assert.ok(record);
+  assert.equal(record.tuplePincer.grey.length, 6);
+  assert.equal(record.tuplePincer.third.cells.length, 4);
+  for (const id of [1, 2, 3]) {
+    assert.ok(record.tuplePincer.countSeats.some(branch => branch.exchanges.join() === String(id)));
+  }
+  const step = basicsApp.uniquenessSearch.doubleGuardianStep(record, state.cand, core);
+  assert.equal(Array.from(step.doubleGuardianPreview.orangeAtoms).sort().join(),
+    '36:2,37:2,40:1,41:3,47:1,50:2');
+  assert.equal(Array.from(step.externalGuardAtoms).sort().join(),
+    '27:1,27:2,28:1,28:2,28:3,29:1,29:3,43:2,51:1,52:3');
+  assert.ok(state.verifyEliminationsByCompletion(record.eliminations).ok);
+  assert.ok(state.applyCycleChoice(state.snapshotState(), [], { step }));
+  assert.equal(atomKeys(state.lastRemoved), '40:1');
+  console.log(step.desc);
+}
+
+checkTwentyCellGivensAfterBasics()
+  .then(checkSurplusGuardianAfterBasics)
+  .then(checkSixteenCellEightDigitGivensAfterBasics)
+  .then(checkPincerTupleGuardiansAfterBasics)
+  .then(checkThreeCountExchangeSeatsAfterBasics)
+  .then(checkNineDigitGivensAfterBasics)
+  .then(checkThreeDigitGivensAfterBasics)
+  .then(checkFourDigitGivensAfterBasics)
+  .then(checkThreeRectangleGivensAfterBasics)
+  .then(checkEntangledGuardiansAfterBasics)
+  .then(checkThreeEntangledGuardiansAfterBasics)
+  .then(checkFourEntangledGuardiansAfterBasics)
+  .then(checkMixedEntangledGuardiansAfterBasics)
+  .then(checkMixedFourCountPencilmarks)
+  .then(checkMixedFourEntangledGuardiansAfterBasics)
+  .then(checkLayeredGuardiansAfterBasics)
+  .then(checkLayeredSeatChoiceExample)
+  .then(checkThreeLayerExample)
+  .then(checkThreeEscapeEntangledGuardiansAfterBasics)
+  .then(checkEightDigitSectorBoundary)
+  .then(checkGroupedDoubleGuardianTrade)
+  .then(checkFiveDigitSharedLineGuardianAfterBasics)
+  .then(checkFiveDigitSharedSecondGuardianAfterBasics)
+  .then(checkLargerSharedSecondGuardiansAfterBasics)
+  .catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });

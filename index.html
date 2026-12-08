@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>StormDoku: on-line | off-line</title>
-  <link rel="stylesheet" href="./src/app.css?v=20261202-01">
+  <link rel="stylesheet" href="./src/app.css?v=20261207-08">
 </head>
 <body>
   <header>
@@ -237,6 +237,97 @@
                   <small class="example-note">Unique puzzle. Run Basics, then search Double Guardian to find the six-cell trade and its two guardians.</small>
                 </div>
                 <div class="example-item">
+                  <button class="secondary example-load" type="button" id="threeRectangleDoubleDoubleGivensExample"
+                    data-example-puzzle="005070000090000580607000420908007000006800009410069700520706000061400070000091050">Double Double · three rectangles (31 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Double Double to find the eight-cell trade.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="entangledGuardiansGivensExample"
+                    data-example-puzzle="005036007130000000007000409070000902503010604610007003000008050000000006700040300">Entangled Guardians · two sector counts (27 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Entangled Guardians to reproduce the cross-guardian elimination.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="threeEntangledGuardiansGivensExample"
+                    data-example-puzzle="000000904007500301000100000045200600000040500003007002002701409901000000070023006">Entangled Guardians · three sector counts (27 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Entangled Guardians for a move that needs all three counts.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="mixedEntangledGuardiansGivensExample"
+                    data-example-puzzle="047800590100590800895001070400756918581900467060408300004080000008100709900005084">Entangled Guardians · two sectors and an escape (42 givens)</button>
+                  <small class="example-note">Run Basics, then search Entangled Guardians for the three-count proof of r4c2 &lt;&gt; 2.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="fourEntangledGuardiansGivensExample"
+                    data-example-puzzle="500800004420006381089100000000208693000040000093000842602001030000400000004003106">Entangled Guardians · four sector counts (32 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Entangled Guardians for moves that need all four counts.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="layeredGuardiansGivensExample"
+                    data-example-puzzle="500800004420006381089100005000208693000040000093000842602001030000400000004003106">Layered Entangled Guardians · two interacting pairs (33 givens)</button>
+                  <small class="example-note">Run Basics, then Layered Entangled. The two pairs of counts force competing 5s in row 8.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="layeredSeatChoiceGivensExample"
+                    data-example-puzzle="500800004420006381089100000000208693000040000093000842602001030000400000004003106"
+                    data-example-candidates="0 1 6 0 3 27 9 27 0
+                      0 0 7 59 59 0 0 0 0
+                      3 0 0 0 27 4 257 6 57
+                      17 4 5 0 17 0 0 0 0
+                      2 6 8 3 0 9 57 1 57
+                      17 0 0 6 157 57 0 0 0
+                      0 57 0 579 589 0 4 0 89
+                      89 3 1 0 6 25 27 257 89
+                      89 57 0 579 2589 0 0 25 0">Layered Entangled Guardians · seat choices (32 givens)</button>
+                  <small class="example-note">Loads the givens and saved pencilmarks. Click Layered Entangled to remove 2 from r9c8.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="threeLayerGuardiansGivensExample"
+                    data-example-puzzle="500000004020006381089100000040208693000000500090000842602001030001400000004003106"
+                    data-example-candidates="0 1 6 378 2378 27 9 27 0
+                      4 0 7 59 59 0 0 0 0
+                      3 0 0 0 247 247 27 6 5
+                      17 0 5 0 17 0 0 0 0
+                      2 6 8 39 349 49 0 1 7
+                      17 0 3 6 157 57 0 0 0
+                      0 57 0 5789 5789 0 4 0 89
+                      789 3 0 0 6 2579 27 257 89
+                      789 57 0 5789 25789 0 0 257 0">Layered Entangled Guardians · three layers (31 givens)</button>
+                  <small class="example-note">Loads saved pencilmarks. Click Layered Entangled for r7c2 &lt;&gt; 7, which needs all three layers.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="mixedFourEntangledGuardiansGivensExample"
+                    data-example-puzzle="000800790100590000090001000400700918081900405060000300004000000008100500900000004">Entangled Guardians · three sectors and an escape (26 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Entangled Guardians for a four-count proof of r4c2 &lt;&gt; 2.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="threeEscapeEntangledGuardiansGivensExample"
+                    data-example-puzzle="007000590100590800508041070400056018051900407009008000070080030005100000000000004">Entangled Guardians · three escapes</button>
+                  <small class="example-note">Run Basics, then search Entangled Guardians for the three-escape proof of r6c7 &lt;&gt; 2.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="pincerTupleGuardiansGivensExample"
+                    data-example-puzzle="500000340000506970400300000000408009000000804800002030002060403005100002360020091">Strmckr’s Pincer–Tuple Guardians (29 givens)</button>
+                  <small class="example-note">Run Basics, then use Pincer–Tuple Guardians to find the six removals that need both exchanges.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="threePincerTupleGuardiansGivensExample"
+                    data-example-puzzle="500200340000506970400300000000408009000000804800000030002060403905100002060020091">Strmckr’s Pincer–Tuple Guardians · three swaps (29 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Pincer–Tuple Guardians for a proof requiring purple, grey and a third exchange.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="purpleGreyTuplePincerExample"
+                    data-example-puzzle="6 5 58 12 14 27 3 9 47
+                      23 13 12 9 8 47 456 57 56
+                      49 49 7 5 6 3 12 12 8
+                      23 1358 126 4 7 89 126 1258 569
+                      479 156 689 12 23 58 468 37 479
+                      79 14 258 6 13 589 148 23 579
+                      1 69 69 7 24 24 58 58 3
+                      5 2 3 8 9 6 7 4 1
+                      8 7 4 3 5 1 9 6 2">Strmckr’s Pincer–Tuple Guardians</button>
+                  <small class="example-note">Pencilmark proof. Use Entangled Guardians on this state to show why both exchanges are needed for r6c2 &lt;&gt; 4.</small>
+                </div>
+                <div class="example-item">
                   <button class="secondary example-load" type="button" id="fourDigitDoubleGuardianExample"
                     data-example-puzzle="1234 1234 123456789 1234 123456789 123456789 1234 123456789 123456789
                       123456789 123456789 56789 123456789 12345 56789 123456789 56789 56789
@@ -250,6 +341,16 @@
                   <small class="example-note">Eight-cell trade with no givens.</small>
                 </div>
                 <div class="example-item">
+                  <button class="secondary example-load" type="button" id="fourDigitDoubleGuardianGivensExample"
+                    data-example-puzzle="500000900007500301000100000005200600000040500093007002002701409900000000070023006">Double Guardian · 4-digit (26 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Double Guardian to find the eight-cell trade and its two guardians.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="fourCycleDoubleGuardianGivensExample"
+                    data-example-puzzle="008070065009050000700000000007030020000001070096800003003580019900000000081693002">Double Guardian · four-digit cycle (28 givens)</button>
+                  <small class="example-note">Run Basics, then use Double Guardian for the eight-cell exchange and two red guardians.</small>
+                </div>
+                <div class="example-item">
                   <button class="secondary example-load" type="button" id="fiveDigitDoubleGuardianExample"
                     data-example-puzzle="12345 12345 123456789 12345 12345 123456789 12345 123456789 123456789
                       123456789 123456789 6789 123456789 123456789 6789 123456789 12359 6789
@@ -261,6 +362,46 @@
                       356789 356789 123456789 356789 356789 123456789 356789 123456789 123456789
                       136789 136789 123456789 136789 136789 123456789 136789 123456789 123456789">Double Guardian · 5-digit</button>
                   <small class="example-note">Ten-cell trade with digit-specific orange covers.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="fiveDigitSharedLineGuardianExample"
+                    data-example-puzzle="800000000960430052034008060000000006700860049000000080000000000425380690390040020">Double Guardian · 5-digit shared red seat</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Double Guardian for r9c4 &lt;&gt; 6.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="fiveDigitSharedSecondGuardianExample"
+                    data-example-puzzle="400090320096430050000100060800900030000003208300200090720000000983600000005009070">Double Guardian · 5-digit shared second red seat</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Double Guardian for r5c5 &lt;&gt; 567.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="fiveCycleDoubleGuardianGivensExample"
+                    data-example-puzzle="408090000096000050007100060000940030000003208301000000720000080083600512005809070">Double Guardian · five-digit cycle (30 givens)</button>
+                  <small class="example-note">Run Basics, then use Double Guardian to find the ten-cell exchange and its two red guardians.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="sixCycleDoubleGuardianGivensExample"
+                    data-example-puzzle="408090000096000000037100060000940030000003208301000000720000080083600512005809000">Double Guardian · six-digit cycle (29 givens)</button>
+                  <small class="example-note">Run Basics, then use Double Guardian to remove 5 from r2c9.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="sixDigitSharedSecondGuardianExample"
+                    data-example-puzzle="020086000000700000060040097056007900000108000003020670070600500601005040045093000">Double Guardian · 6-digit shared second red seat</button>
+                  <small class="example-note">Run Basics, then search Double Guardian for r4c1 &lt;&gt; 2 and r6c9 &lt;&gt; 4.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="sevenCycleDoubleGuardianGivensExample"
+                    data-example-puzzle="460780000050210400000400879700000590004070002690000708900020000502804007000090000">Double Guardian · seven-digit cycle (30 givens)</button>
+                  <small class="example-note">Run Basics, then use Double Guardian to remove 6 from r5c7.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="eightDigitSixteenCellGuardianExample"
+                    data-example-puzzle="500000304300000960900000021000027010700000842020064759670041008040702106001086070">Double Guardian · 16-cell eight-digit trade</button>
+                  <small class="example-note">Run Basics, then use Double Guardian to find the connected exchange across two bands.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="sevenDigitSharedSecondGuardianExample"
+                    data-example-puzzle="400780000050210400000400879700000590004070002690000708900020000502804007000090000">Double Guardian · 7-digit shared second red seats</button>
+                  <small class="example-note">Run Basics, then search Double Guardian for r5c7 &lt;&gt; 6.</small>
                 </div>
                 <div class="example-item">
                   <button class="secondary example-load" type="button" id="sixDigitDoubleGuardianExample"
@@ -315,6 +456,16 @@
                   <small class="example-note">18-cell trade with all nine digits and no givens.</small>
                 </div>
                 <div class="example-item">
+                  <button class="secondary example-load" type="button" id="nineDigitTwentySixGivensCycleExample"
+                    data-example-puzzle="000520009000013000000007000000090306730600200600000800009800450070060010350000620">Double Guardian · 18-cell nine-digit exchange (26 givens)</button>
+                  <small class="example-note">Run Basics, then use Double Guardian to find the connected exchange and both red guardians.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="nineDigitDoubleGuardianGivensExample"
+                    data-example-puzzle="000520009000013000000007000000090306730600200600000805009800450070060010350040620">Double Guardian · 9-digit connected trade (28 givens)</button>
+                  <small class="example-note">Unique puzzle. Run Basics, then search Double Guardian for r1c2=4 and the two red guardians.</small>
+                </div>
+                <div class="example-item">
                   <button class="secondary example-load" type="button" id="nineteenCellDoubleGuardianExample"
                     data-example-puzzle="56 289 289 28 14 37 37 45 16
                       56 123456789 24 28 14 35 38 123456789 16
@@ -339,6 +490,11 @@
                       123456789 123456789 123456789 123456789 1234789 123456789 123456789 123456789 123456789
                       123456789 123456789 123456789 123456789 1234789 123456789 123456789 123456789 123456789">Double Guardian · 20-cell trade</button>
                   <small class="example-note">Eight trade digits with an escape digit that also occurs elsewhere in the trade.</small>
+                </div>
+                <div class="example-item">
+                  <button class="secondary example-load" type="button" id="twentyCellSurplusGuardianExample"
+                    data-example-puzzle="000000000040300009067000000000420060021000047000001382004073106073195024019640730">Double Guardian · 20-cell trade with surplus marks</button>
+                  <small class="example-note">Run Basics, then use Double Guardian to find the exchange on all nine digits.</small>
                 </div>
                 <div class="example-item">
                   <button class="secondary example-load" type="button" id="twentyCellDoubleGuardianGivensExample"
@@ -2144,10 +2300,26 @@
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
                     <button id="uniquenessDoubleGuardianBuild" class="secondary search-action" type="button"
-                      title="Use house counts and paired guardian seats to prevent a swappable trade.">Search</button>
+                      title="Use house counts and paired Guardian seats to prevent a swappable trade.">Double Guardian</button>
+                    <button id="uniquenessDoubleDoubleBuild" class="secondary search-action" type="button"
+                      title="Find overlapping rectangles whose combined trade requires either of two escapes.">Double Double</button>
+                    <button id="uniquenessPincerTupleBuild" class="secondary search-action" type="button"
+                      title="Search purple/grey Pincer–Tuple exchanges with their own orange/red count certificate.">Pincer–Tuple Guardians</button>
+                    <button id="uniquenessEntangledGuardiansBuild" class="secondary search-action" type="button"
+                      title="Join sector and escape counts by checking compatibility between their orange and red seats.">Entangled Guardians</button>
+                    <button id="uniquenessLayeredEntangledBuild" class="secondary search-action" type="button"
+                      title="Find layers of orange/red counts whose seat choices cannot coexist.">Layered Entangled</button>
+                    <button id="uniquenessChainedGuardiansBuild" class="secondary search-action" type="button"
+                      title="Chained Guardians alpha is disabled until its implication path has a dedicated Guardian diagram renderer." disabled>Chained Guardians (alpha disabled)</button>
                   </div>
                 </div>
                 <div id="uniquenessDoubleGuardianResults" class="pom-results">No Strmckr's Double Guardian's search has been run.</div>
+                <div class="guardian-colour-key" aria-label="Strmckr's Guardian colour key">
+                  <span class="guardian-key-item guardian-key-orange">Orange · counted seats</span>
+                  <span class="guardian-key-item guardian-key-red">Red · guardian seats</span>
+                  <span class="guardian-key-item guardian-key-purple">Purple exchange seats</span>
+                  <span class="guardian-key-item guardian-key-groups">Top stripe segments · Guardian A, B, C…</span>
+                </div>
               </div>
             </details>
             <details class="pom-panel uniqueness-family">
@@ -2450,7 +2622,7 @@
   <script src="./src/pom-core.js?v=20261202-01"></script>
   <script src="./src/als-core.js?v=20261202-01"></script>
   <script src="./src/als-link-core.js?v=20261202-01"></script>
-  <script src="./src/als-dof-core.js?v=20261202-01"></script>
+  <script src="./src/als-dof-core.js?v=20261207-02"></script>
   <script src="./src/hydra-core.js?v=20261202-01"></script>
   <script src="./src/ahs-core.js?v=20261202-01"></script>
   <script src="./src/ahs-link-core.js?v=20261202-01"></script>
@@ -2465,7 +2637,7 @@
   <script src="./src/ahs-dof-core.js?v=20261202-01"></script>
   <script src="./src/msls-core.js?v=20261202-01"></script>
     <script src="./src/app-context.js?v=20261202-01"></script>
-    <script src="./src/app-worker-runtime.js?v=20261202-01"></script>
+    <script src="./src/app-worker-runtime.js?v=20261207-08"></script>
     <script src="./src/app-generator-runtime.js?v=20261202-01"></script>
     <script src="./src/app-puzzle-generator.js?v=20261202-01"></script>
     <script src="./src/app-ocr-assets.js?v=20261202-01"></script>
@@ -2489,17 +2661,17 @@
     <script src="./src/app-candidate-filter.js?v=20261202-01"></script>
     <script src="./src/app-technique-controls.js?v=20261202-01"></script>
     <script src="./src/app-input-loader.js?v=20261202-01"></script>
-    <script src="./src/app-puzzle-loader.js?v=20261202-01"></script>
+    <script src="./src/app-puzzle-loader.js?v=20261207-05"></script>
     <script src="./src/app-basic-events.js?v=20261202-01"></script>
     <script src="./src/app-ocr-events.js?v=20261202-01"></script>
     <script src="./src/app-variant-events.js?v=20261202-01"></script>
-    <script src="./src/app-example-events.js?v=20261202-01"></script>
+    <script src="./src/app-example-events.js?v=20261207-05"></script>
     <script src="./src/app-board-events.js?v=20261202-01"></script>
     <script src="./src/app-search-events.js?v=20261202-01"></script>
     <script src="./src/app-pom-events.js?v=20261202-01"></script>
     <script src="./src/app-pom-search.js?v=20261202-01"></script>
     <script src="./src/app-bug-search.js?v=20261202-01"></script>
-    <script src="./src/app-uniqueness-search.js?v=20261202-01"></script>
+    <script src="./src/app-uniqueness-search.js?v=20261207-11"></script>
     <script src="./src/app-als-events.js?v=20261202-01"></script>
     <script src="./src/app-als-link-events.js?v=20261202-01"></script>
     <script src="./src/app-ahs-events.js?v=20261202-01"></script>
@@ -2587,14 +2759,14 @@
     <script src="./src/app-colouring-model.js?v=20261202-01"></script>
     <script src="./src/app-colouring-sequence-assignments.js?v=20261202-01"></script>
     <script src="./src/app-highlight-context.js?v=20261202-01"></script>
-    <script src="./src/app-current-highlights.js?v=20261202-01"></script>
+    <script src="./src/app-current-highlights.js?v=20261207-08"></script>
     <script src="./src/app-analysis-state.js?v=20261202-01"></script>
     <script src="./src/app-chain-selection.js?v=20261202-01"></script>
 <script src="./src/app-selected-chain-controller.js?v=20261202-01"></script>
     <script src="./src/app-chain-report-view.js?v=20261202-01"></script>
 <script src="./src/app-chain-search-view.js?v=20261202-01"></script>
 <script src="./src/app-chain-runtime.js?v=20261202-01"></script>
-<script src="./src/app-als-dof-view.js?v=20261202-01"></script>
+<script src="./src/app-als-dof-view.js?v=20261207-01"></script>
 <script src="./src/app-hydra-view.js?v=20261202-01"></script>
 <script src="./src/app-search-results-controller.js?v=20261202-01"></script>
 <script src="./src/app-ahs-dof-view.js?v=20261202-01"></script>
@@ -2624,9 +2796,9 @@
 <script src="./src/app-panel-navigation-view.js?v=20261202-01"></script>
 <script src="./src/app-grid-view-controller.js?v=20261202-01"></script>
 <script src="./src/app-board-container-view.js?v=20261202-01"></script>
-<script src="./src/app-board-cell-view.js?v=20261202-01"></script>
-<script src="./src/app-board-candidate-view.js?v=20261202-01"></script>
-<script src="./src/app-board-renderer.js?v=20261202-01"></script>
+<script src="./src/app-board-cell-view.js?v=20261207-08"></script>
+<script src="./src/app-board-candidate-view.js?v=20261207-01"></script>
+<script src="./src/app-board-renderer.js?v=20261207-01"></script>
 <script src="./src/app-render-cycle.js?v=20261202-01"></script>
 <script src="./src/app-ocr-scan.js?v=20261202-01"></script>
 <script src="./src/app-history-controls-view.js?v=20261202-01"></script>
@@ -2726,6 +2898,6 @@
     <script src="./src/app-medusa-simple-coloring-events.js?v=20261202-01"></script>
     <script src="./src/app-medusa-multi-coloring-events.js?v=20261202-01"></script>
     <script src="./src/app-diagnostics.js?v=20261202-01"></script>
-    <script src="./src/app.js?v=20261202-01"></script>
+    <script src="./src/app.js?v=20261207-09"></script>
 </body>
 </html>

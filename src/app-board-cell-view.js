@@ -26,8 +26,23 @@
       const doubleGuardian = highlights.doubleGuardianPreview;
       if (doubleGuardian?.orangeCells.has(cell)) el.classList.add('double-guardian-orange');
       if (doubleGuardian?.guardianCells.has(cell)) el.classList.add('double-guardian-red');
-      if (doubleGuardian?.labelCell === cell) el.setAttribute('data-double-guardian-count', doubleGuardian.countLabel);
-      else el.removeAttribute('data-double-guardian-count');
+      const guardianRoles = highlights.guardianSeatPreview?.cells.get(cell);
+      if (guardianRoles?.length) {
+        const palette = highlights.guardianSeatPreview.groupColours || [
+          '#7847b8', '#2868ae', '#248377', '#a44285', '#52762a', '#555ba3',
+        ];
+        const groups = [...new Set(guardianRoles.map(item => item.index))];
+        const colors = groups.map(index => palette[index % palette.length]);
+        const stops = colors.map((color, i) =>
+          `${color} ${100 * i / colors.length}% ${100 * (i + 1) / colors.length}%`);
+        el.classList.add('guardian-seat-colour');
+        if (guardianRoles.some(item => item.role === 'T')) el.classList.add('guardian-seat-exchange');
+        el.style.setProperty('--guardian-seat-colors', `linear-gradient(90deg,${stops.join(',')})`);
+        el.style.setProperty('--guardian-seat-primary', colors[0]);
+      } else {
+        el.style.removeProperty('--guardian-seat-colors');
+        el.style.removeProperty('--guardian-seat-primary');
+      }
       if (highlights.variantXorLeftCells?.has(cell)) el.classList.add('variant-blr-left-cell');
       if (highlights.variantXorRightCells?.has(cell)) el.classList.add('variant-blr-right-cell');
       if (highlights.exocetPreview?.base.has(cell)) el.classList.add('exocet-base-cell');

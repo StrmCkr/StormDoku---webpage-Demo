@@ -17,6 +17,7 @@
     return right.every(cell => !seen.has(cell));
   }
 
+
   function cellsSeeEachOther(left, right) {
     return !!left.length
       && !!right.length
@@ -1444,6 +1445,111 @@
     });
   }
 
+  // Two DOF-1 auxiliaries may overlap on the common Z digit.  Their
+  // individual RCCs remain separate: an RCC occurrence may not occupy a
+  // physical cell shared by the two auxiliaries.  This is the compact
+  // overlapping shared-Z form, distinct from disjoint DDS coverage.
+  function sharedZOverlapCompatible(left, right, leftBridge, rightBridge) {
+    const sharedCells = intersection(left.cells || [], right.cells || []);
+    if (!sharedCells.length) return true;
+    const leftRcc = new Set(leftBridge.rightCells || []);
+    const rightRcc = new Set(rightBridge.rightCells || []);
+    return sharedCells.every(cell => !leftRcc.has(cell) && !rightRcc.has(cell));
+  }
+
+  function sharedZEliminationRecords(cand, hub, auxiliary, z) {
+    const nodes = auxiliary.map(entry => entry.node || entry);
+    const excluded = new Set([
+      ...hub.cells,
+      ...nodes.flatMap(node => node.cells),
+    ]);
+    const sourceCells = [hub, ...nodes]
+      .flatMap(node => nodeCandidateCells(cand, node, z));
+    if (!sourceCells.length) return [];
+    const records = [];
+    for (let cell = 0; cell < 81; cell += 1) {
+      if (excluded.has(cell) || !(cand[cell] || []).includes(z)) continue;
+      if (!peersEverywhere(cell, sourceCells)) continue;
+      records.push({ cell, digit: z, reasons: ['ALS-DOF shared Z'] });
+    }
+    return records;
+  }
+
+  function findAlsDofSharedZNets(cand, options = {}) {
+    const opts = normaliseOptions(options);
+    const source = options.alsList || core.alsConstructor(cand, {
+      maxSizeDOF: opts.maxDigits - 1,
+      maxSizeFox: opts.maxDigits - 1,
+    });
+    const alsList = source
+      .filter(als => (als.alsDigits || []).length >= 2)
+      .filter(als => (als.alsDigits || []).length <= opts.maxDigits)
+      .map(normaliseAls);
+    const hubs = alsList.filter(als => als.dof === 2);
+    const auxiliaries = alsList.filter(als => als.dof === 1);
+    const results = [];
+    const seen = new Set();
+
+    for (const hub of hubs) {
+      const candidates = auxiliaries.filter(node => disjoint(hub.cells, node.cells));
+      for (let leftIndex = 0; leftIndex < candidates.length; leftIndex += 1) {
+        const left = candidates[leftIndex];
+        const leftBridges = restrictedCommons(hub, left)
+          .filter(bridge => hub.digits.includes(bridge.digit));
+        if (!leftBridges.length) continue;
+        for (let rightIndex = leftIndex + 1; rightIndex < candidates.length; rightIndex += 1) {
+          const right = candidates[rightIndex];
+          const rightBridges = restrictedCommons(hub, right)
+            .filter(bridge => hub.digits.includes(bridge.digit));
+          if (!rightBridges.length) continue;
+          const commonZ = hub.digits.filter(digit =>
+            left.digits.includes(digit) && right.digits.includes(digit));
+          for (const leftBridge of leftBridges) {
+            for (const rightBridge of rightBridges) {
+              if (leftBridge.digit === rightBridge.digit) continue;
+              const zDigits = commonZ.filter(digit =>
+                digit !== leftBridge.digit && digit !== rightBridge.digit);
+              for (const z of zDigits) {
+                if (!sharedZOverlapCompatible(left, right, leftBridge, rightBridge)) continue;
+                const auxiliary = [
+                  { ...left, rccDigit: leftBridge.digit, rccDigits: [leftBridge.digit], aBridges: [leftBridge] },
+                  { ...right, rccDigit: rightBridge.digit, rccDigits: [rightBridge.digit], aBridges: [rightBridge] },
+                ];
+                const eliminations = sharedZEliminationRecords(cand, hub, auxiliary, z);
+                if (!eliminations.length) continue;
+                const key = `${hub.id}|${left.id}:${leftBridge.digit}|${right.id}:${rightBridge.digit}|${z}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                results.push({
+                  tech: 'als-dof',
+                  name: 'ALS DOF Shared-Z',
+                  type: 'ALS_DOF_SHARED_Z',
+                  mode: 'shared-z',
+                  isRing: true,
+                  ringForm: 'overlapping-shared-z',
+                  lockScope: 'z',
+                  z,
+                  size: hub.dof,
+                  primaryA: hub,
+                  primaryC: null,
+                  auxiliary,
+                  rccDigits: [leftBridge.digit, rightBridge.digit].sort((a, b) => a - b),
+                  collectionRccDigits: [z],
+                  eliminations,
+                  cells: eliminations.map(item => item.cell),
+                });
+                if (results.length >= opts.maxResults) {
+                  return { results, stats: { alsRecords: alsList.length, hubs: hubs.length, sharedZNets: results.length, truncated: true }, options: opts };
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return { results, stats: { alsRecords: alsList.length, hubs: hubs.length, sharedZNets: results.length, truncated: false }, options: opts };
+  }
+
   function findAlsDofDdsNets(cand, options = {}) {
     const opts = normaliseOptions(options);
     const source = options.alsList || core.alsConstructor(cand, {
@@ -1746,6 +1852,13 @@
     }) : { results: [], stats: { alsRecords: chain.stats.alsRecords, truncated: true } };
     results.push(...hub.results.slice(0, remaining));
     remaining = maxResults - results.length;
+    const sharedZ = remaining > 0 ? findAlsDofSharedZNets(cand, {
+      ...options,
+      alsList: options.alsList || undefined,
+      maxResults: remaining,
+    }) : { results: [], stats: { alsRecords: hub.stats.alsRecords, truncated: true } };
+    results.push(...sharedZ.results.slice(0, remaining));
+    remaining = maxResults - results.length;
     const dds = remaining > 0 ? findAlsDofDdsNets(cand, {
       ...options,
       alsList: options.alsList || undefined,
@@ -1767,16 +1880,18 @@
           hub.stats.alsRecords,
           dds.stats.alsRecords,
           almostDds.stats.alsRecords,
+          sharedZ.stats.alsRecords,
         ),
         chainNets: chain.results.length,
         hubNets: hub.results.length,
         ddsNets: dds.results.length,
+        sharedZNets: sharedZ.results.length,
         almostDdsNets: almostDds.results.length,
         truncated: chain.stats.truncated
-          || hub.stats.truncated || dds.stats.truncated
+          || hub.stats.truncated || sharedZ.stats.truncated || dds.stats.truncated
           || almostDds.stats.truncated
-          || chain.results.length
-            + hub.results.length + dds.results.length + almostDds.results.length > maxResults,
+          || chain.results.length + hub.results.length + sharedZ.results.length
+            + dds.results.length + almostDds.results.length > maxResults,
       },
       options: hub.options || chain.options || normaliseOptions(options),
     };
@@ -1977,6 +2092,13 @@
         return seesAll(item.cell, sourceCells);
       }
 
+      if (result.mode === 'shared-z') {
+        if (item.digit !== result.z) return false;
+        const sourceCells = [hub, ...auxiliary]
+          .flatMap(node => nodeCandidateCells(cand, node, item.digit));
+        return seesAll(item.cell, sourceCells);
+      }
+
       if (result.mode === 'dds') {
         for (const node of auxiliary) {
           const hubCells = nodeCandidateCells(cand, hub, item.digit);
@@ -2017,8 +2139,10 @@
     const hub = result.primaryA;
     const auxiliary = result.auxiliary || [];
     const allNodes = [hub, ...(result.primaryC ? [result.primaryC] : []), ...auxiliary];
-    const allowAuxiliaryOverlap = result.mode === 'almost-dds'
-      && result.ringForm === 'almost-dds';
+    const allowAuxiliaryOverlap = (result.mode === 'almost-dds'
+      && result.ringForm === 'almost-dds')
+      || (result.mode === 'shared-z'
+        && result.ringForm === 'overlapping-shared-z');
     const occupied = new Map();
     for (const node of allNodes) {
       for (const cell of node.cells || []) {
@@ -2298,6 +2422,42 @@
           )
           : baseline;
       }
+    } else if (result.mode === 'shared-z') {
+      if (hub.dof !== 2) errors.push('shared-Z ALS-DOF requires a DOF-2 hub');
+      if (auxiliary.length !== 2) errors.push('shared-Z ALS-DOF requires two auxiliary ALSs');
+      const z = result.z;
+      if (!hub.digits.includes(z)) errors.push(`hub does not contain Z=${z}`);
+      const bridges = [];
+      for (const node of auxiliary) {
+        if (node.dof !== 1) errors.push(`auxiliary ALS ${node.id} is not DOF 1`);
+        if (!node.digits.includes(z)) errors.push(`auxiliary ALS ${node.id} lacks Z=${z}`);
+        if (!disjoint(hub.cells, node.cells)) errors.push(`auxiliary ALS ${node.id} overlaps hub`);
+        const bridge = restrictedCommons(hub, node)
+          .find(candidate => candidate.digit === node.rccDigit);
+        if (!bridge) errors.push(`invalid RCC ${node.rccDigit} for auxiliary ALS ${node.id}`);
+        else bridges.push(bridge);
+      }
+      if (bridges.length === 2 && bridges[0].digit === bridges[1].digit) {
+        errors.push('shared-Z auxiliaries require distinct RCC digits');
+      }
+      if (bridges.length === 2) {
+        const sharedCells = intersection(auxiliary[0].cells, auxiliary[1].cells);
+        for (const bridge of bridges) {
+          if (sharedCells.some(cell => (bridge.rightCells || []).includes(cell))) {
+            errors.push('shared auxiliary cell is an RCC occurrence');
+          }
+        }
+      }
+      const listedRcc = sortedUnique(auxiliary.flatMap(node => node.rccDigits || []));
+      if (listedRcc.join(',') !== sortedUnique(result.rccDigits || []).join(',')) {
+        errors.push('shared-Z RCC list is stale');
+      }
+      if (sortedUnique(result.collectionRccDigits || []).join(',') !== String(z)) {
+        errors.push('shared-Z collection digit is stale');
+      }
+      if (!errors.length) {
+        expectedEliminations = sharedZEliminationRecords(cand, hub, auxiliary, z);
+      }
     } else if (result.mode === 'dds' || result.mode === 'almost-dds') {
       const almostDds = result.mode === 'almost-dds';
       const compactDds = result.ringForm === 'compact-collection';
@@ -2407,17 +2567,21 @@
     const sequence = objects
       .map((entry, index) => alsDofNotationNode(entry.node, index + 1, entry.rcc))
       .join(' - ');
+    const sharedZ = record.mode === 'shared-z'
+      ? `; RCC x:{${(record.rccDigits || []).join(',')}}; shared z:${record.z} (auxiliary overlap outside RCC cells)`
+      : '';
     const branches = (record.hydraBranches || []).map((branch, index) =>
       `${String.fromCharCode(65 + index)}: ${branch.sourceRole} {${branch.ls.digits.join('')}}`
       + `${core.cellGroupName(branch.ls.cells)} -> ${core.formatChainEureka(branch.chain)}`);
     return `${sequence}${record.isRing ? ' - ring' : ''}`
-      + `${branches.length ? `; ${branches.join('; ')}` : ''} => ${eliminations || '?'}`;
+      + `${sharedZ}${branches.length ? `; ${branches.join('; ')}` : ''} => ${eliminations || '?'}`;
   }
 
   core.findAlsDofAuxiliary = findAlsDofAuxiliary;
   core.findAlsDofAuxiliaryPaths = findAlsDofAuxiliaryPaths;
   core.findAlsDofChains = findAlsDofChains;
   core.findAlsDofHubNets = findAlsDofHubNets;
+  core.findAlsDofSharedZNets = findAlsDofSharedZNets;
   core.findAlsDofDdsNets = findAlsDofDdsNets;
   core.findAlsDofAlmostDdsNets = findAlsDofAlmostDdsNets;
   core.findAlsDofNets = findAlsDofNets;

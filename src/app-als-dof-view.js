@@ -13,6 +13,8 @@
     function techniqueInfo(result) {
       const mode = result?.mode === 'dds'
         ? 'Disjointed Distributed Subset'
+        : result?.mode === 'shared-z'
+          ? 'ALS DOF Shared-Z'
         : result?.mode === 'almost-dds'
           ? 'Almost Disjointed Distributed Subset'
           : result?.mode === 'chain'

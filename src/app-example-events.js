@@ -8,7 +8,7 @@
         input.value = button.dataset.exampleKey === 'blank-candidate-grid'
           ? Array.from({ length: 81 }, () => '123456789').join(' ')
           : button.dataset.examplePuzzle;
-        load();
+        load({ exampleCandidates: button.dataset.exampleCandidates });
         closePanel();
         scrollBoard();
       });

@@ -247,22 +247,516 @@
     };
   }
 
+  function groupDoubleGuardianTrades(records) {
+    const groups = new Map();
+    for (const record of records) {
+      const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b),
+        record.digits.slice().sort((a, b) => a - b)]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(record);
+    }
+    return [...groups.values()].map(proofs => {
+      if (proofs.length === 1) return proofs[0];
+      const eliminations = [...new Map(proofs.flatMap(proof => proof.eliminations)
+        .map(atom => [`${atom.cell}:${atom.digit}`, atom])).values()];
+      return { ...proofs[0], doubleGuardianProofs: proofs, eliminations };
+    });
+  }
+
+  function tupleBranchFacts(record, branch, core) {
+    const { orange, red, branchProof: { overlap } } = record.tuplePincer;
+    const names = cells => cells.map(core.cellName).join(', ') || 'none';
+    const digits = mask => core.DIGITS.filter(digit => mask & (1 << digit));
+    const houseName = index => `${'rcb'[Math.floor(index / 9)]}${index % 9 + 1}`;
+    const marks = (cells, masks) => cells.map((cell, i) =>
+      `${core.cellName(cell)}={${digits(masks[i]).join(',')}}`).join(', ');
+    function shortage(cells, masks) {
+      let best;
+      for (let subset = 1; subset < 1 << cells.length; subset++) {
+        const seats = cells.filter((_, i) => subset & (1 << i));
+        if (best && seats.length >= best.seats.length) continue;
+        const options = digits(masks.reduce((union, mask, i) => subset & (1 << i) ? union | mask : union, 0));
+        if (options.length < seats.length) best = { seats, options };
+      }
+      return best ? `${names(best.seats)} need ${best.seats.length} distinct digit${best.seats.length === 1 ? '' : 's'} and have ${best.options.length ? '{' + best.options.join(',') + '}' : 'none'}` : '';
+    }
+    const counts = record.digits.map(digit => {
+      const inOrange = orange.filter(cell => branch.tuple[cell] === digit);
+      const inRed = red.filter(cell => branch.tuple[cell] === digit);
+      const inOverlap = overlap.filter(cell => branch.tuple[cell] === digit);
+      return `${digit}: orange ${inOrange.length} at ${names(inOrange)} · red ${inRed.length} at ${names(inRed)} · intersection ${inOverlap.length} at ${names(inOverlap)}`;
+    });
+    const steps = branch.steps.flatMap(step => step.removals.flatMap(({ cell, removed }) =>
+      digits(removed).map(digit => {
+        const index = step.cells.indexOf(cell);
+        const otherCells = step.cells.filter((_, i) => i !== index);
+        const otherMasks = step.masks.filter((_, i) => i !== index).map(mask => mask & ~(1 << digit));
+        return `Pass ${step.sweep + 1} · ${houseName(step.house)} · ${core.cellName(cell)}<>${digit}. With ${digit} in that cell, ${shortage(otherCells, otherMasks)}.`;
+      })));
+    const failure = branch.failure;
+    if (failure?.digit) {
+      steps.push(`Digit ${failure.digit} has no placement left across its rows, columns and boxes.`);
+      for (const placement of failure.placements) {
+        const blocked = placement.filter(cell => branch.tuple[cell]);
+        steps.push(`Placement ${names(placement)} conflicts at ${blocked.map(cell =>
+          `${core.cellName(cell)}=${branch.tuple[cell]}`).join(', ')}.`);
+      }
+    } else if (failure?.empty !== undefined) {
+      steps.push(`Pass ${failure.sweep + 1} closes the branch. ${core.cellName(failure.empty)} has no digit left.`);
+    } else if (failure?.house !== undefined) {
+      steps.push(`Pass ${failure.sweep + 1} closes the branch in ${houseName(failure.house)}. ${shortage(failure.cells, failure.masks)}.`);
+    }
+    const support = branch.support && record.eliminations.map(({ cell }) =>
+      `${core.cellName(cell)}={${digits(branch.support[cell]).join(',')}}`).join(', ');
+    const initialCells = branch.initial && core.DIGITS.flatMap(row =>
+      Array.from({ length: 9 }, (_, col) => (row - 1) * 9 + col).filter(cell => !branch.tuple[cell]));
+    return { counts, steps, support, initial: initialCells && marks(initialCells, initialCells.map(cell => branch.initial[cell])) };
+  }
+
+  function appendTupleProof(parent, record, core, documentRef = document) {
+    const proof = record.tuplePincer.branchProof;
+    const make = (tag, text) => {
+      const element = documentRef.createElement(tag);
+      if (text) element.textContent = text;
+      return element;
+    };
+    const panel = make('details');
+    panel.className = 'tuple-branch-proof';
+    panel.appendChild(make('summary', 'Orange/red counts and branch proof'));
+    parent.appendChild(panel);
+    if (!proof.branches) {
+      panel.appendChild(make('p', 'This result exceeds the branch display limit. No partial trace is shown.'));
+      return;
+    }
+    const classes = ['Neither swap available', 'Purple only', 'Grey only', 'Both swaps available'];
+    const survivors = proof.branches.filter(branch => branch.passed);
+    panel.appendChild(make('p', `${proof.branches.length} count-compatible tuple placements are partitioned by exchange availability. ${survivors.filter(branch => branch.category === 0).length} satisfy the explicit row/column/box seat constraints with neither swap available. A completed branch with an available swap is excluded by the uniqueness premise.`));
+    panel.appendChild(make('p', `Count rule: orange ${core.cellGroupName(record.tuplePincer.orange)} and red ${core.cellGroupName(record.tuplePincer.red)} share ${core.cellGroupName(proof.overlap)}. For each tuple digit, the displayed branch has either two orange copies and zero red copies when it occupies the shared intersection, or one orange copy and two red copies otherwise. The count rule supplies the branch; the seat trace below supplies every remaining closure.`));
+    const controls = make('ul');
+    for (const { cell, digit } of record.eliminations) {
+      const counts = classes.slice(0, 3).map((_, category) => survivors.filter(branch =>
+        branch.category === category && (branch.support[cell] & (1 << digit))).length);
+      const [neither, purple, grey] = counts;
+      controls.appendChild(make('li', `(${digit})${core.cellName(cell)} · neither ${neither}, purple only ${purple}, grey only ${grey} → ${core.cellName(cell)}<>${digit}`));
+    }
+    panel.appendChild(controls);
+    for (const [category, label] of classes.entries()) {
+      const branches = proof.branches.filter(branch => branch.category === category);
+      if (!branches.length) continue;
+      const group = make('details');
+      group.appendChild(make('summary', `${label} · ${branches.filter(branch => branch.passed).length} pass / ${branches.length} branches`));
+      panel.appendChild(group);
+      for (const [index, branch] of branches.entries()) {
+        const details = make('details');
+        const failure = branch.failure;
+        const status = branch.passed ? 'passes seat checks'
+          : failure?.digit ? `no placement for ${failure.digit}`
+            : failure?.empty !== undefined ? `${core.cellName(failure.empty)} has no digit left`
+              : `no assignment in ${'rcb'[Math.floor(failure.house / 9)]}${failure.house % 9 + 1}`;
+        details.appendChild(make('summary', `Branch ${index + 1} · ${status}`));
+        details.addEventListener('toggle', () => {
+          if (!details.open || details.children.length > 1) return;
+          const facts = tupleBranchFacts(record, branch, core);
+          for (const line of facts.counts) details.appendChild(make('p', line));
+          const tuple = branch.tuple.flatMap((digit, cell) => digit ? [`${core.cellName(cell)}=${digit}`] : []);
+          details.appendChild(make('p', `Tuple placements · ${tuple.join(', ')}`));
+          if (facts.initial) details.appendChild(make('p', `Remaining digit seats before the row/column/box checks · ${facts.initial}`));
+          const steps = make('ol');
+          for (const line of facts.steps) steps.appendChild(make('li', line));
+          if (facts.steps.length) details.appendChild(steps);
+          if (facts.support) details.appendChild(make('p', `Target seats left after the displayed checks · ${facts.support}`));
+        });
+        group.appendChild(details);
+      }
+    }
+  }
+
   function doubleGuardianStep(record, candidates, core) {
-    const { orangeHouses, orangeCells, orangeCount, crossHouses, branches, escape } = record.doubleGuardian;
+    if (record.chain) {
+      const chain = record.chain;
+      const guardians = record.guardians || [];
+      const mark = item => `(${item.digit})${core.cellName(item.cell)}`;
+      const chainText = (chain.forcingPlacements || []).map(step => {
+        const blockers = (step.blockers || []).map(blocker =>
+          `${core.cellName(blocker.cell)} off by ${core.cellName(blocker.source)}`).join(', ');
+        return `${core.cellName(step.cell)}=${step.digit}${blockers ? ` [${blockers}]` : ''}`;
+      }).join(' -> ');
+      const base = record.baseCertificate;
+      const components = record.sourceClass === 'Entangled Guardians' || record.sourceClass === 'Layered Entangled Guardians'
+        ? (base.entangledGuardians?.trade || base.layered?.trade || [])
+        : [base];
+      const groups = components.map(component => ({
+        trade: component.cells || [],
+        orange: component.doubleGuardian?.orangeCells || component.tuplePincer?.orange || [],
+        red: [...new Set((component.doubleGuardian?.branches || []).flatMap(branch => [
+          ...(branch.lineSeats || []), ...(branch.secondSeats || []), ...(branch.additionalRedSeats || []),
+        ]))].concat(component.doubleDouble?.escapes || []),
+      }));
+      if (!groups.length) groups.push({ trade: record.cells, orange: [], red: guardians.map(item => item.cell) });
+      if (groups.every(group => !group.red.length)) groups[0].red = [...new Set(guardians.map(item => item.cell))];
+      const root = `(${chain.externalDigit})${core.cellName(chain.externalCell)}`;
+      return {
+        tech: record.tech, name: record.classification, structureName: record.classification,
+        desc: `${record.classification}: ${record.sourceClass} ${core.cellGroupName(record.cells)}; ${root} -> ${chainText}; `
+          + `all Guardian breakers ${guardians.map(mark).join(', ')} are unavailable, so the certified trade remains switchable => ${core.formatRemovals(record.eliminations)}`,
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: [...new Set([...record.cells, chain.externalCell, ...guardians.map(item => item.cell),
+          ...(chain.forcingPlacements || []).map(item => item.cell),
+          ...(chain.forcingPlacements || []).flatMap(item => (item.blockers || []).map(blocker => blocker.source))])],
+        vertices: record.cells,
+        digits: record.digits,
+        externalGuardAtoms: guardians.map(mark),
+        guardianSeatPreview: {
+          groups,
+          legend: 'Purple marks the certified exchange; orange marks counted cells; red marks digit-specific Guardian or trade-breaker cells; the blue chain is the implication path.',
+          letters: true,
+        },
+        doubleGuardianPreview: {
+          orangeCells: [...new Set(groups.flatMap(group => group.orange))],
+          guardianCells: [...new Set(guardians.map(item => item.cell))],
+          orangeAtoms: [],
+          countLabel: 'chain disables every listed Guardian breaker',
+        },
+        uniquenessStrongLinks: (chain.forcingPlacements || []).map(step => ({
+          activeCells: (step.blockers || []).map(blocker => blocker.source),
+          linkedCells: [step.cell],
+          startingDigits: [step.digit],
+          linkDigits: [step.digit],
+          linkType: 'guardian-chain',
+        })),
+        uniquenessRecord: record,
+      };
+    }
+    if (record.doubleGuardianProofs) {
+      const steps = record.doubleGuardianProofs.map(proof => doubleGuardianStep(proof, candidates, core));
+      const previews = steps.map(step => step.doubleGuardianPreview);
+      const descriptions = steps.map(step => step.desc.slice(record.classification.length + 2).replace(' => ', ' gives '));
+      return {
+        ...steps[0],
+        desc: `${record.classification}: ${descriptions.map(text => `[${text}]`).join(' + ')} => ${core.formatRemovals(record.eliminations)}`,
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: [...new Set(steps.flatMap(step => step.at))],
+        externalGuardAtoms: [...new Set(steps.flatMap(step => step.externalGuardAtoms))],
+        guardianSeatPreview: {
+          groups: record.doubleGuardianProofs.map((proof, index) => ({
+            trade: proof.cells,
+            orange: previews[index].orangeCells,
+            red: previews[index].guardianCells,
+          })),
+          legend: 'A, B, … identify each count. T = exchange, O = orange count region, R = red guardian seats.',
+          letters: true,
+        },
+        doubleGuardianPreview: {
+          orangeCells: [...new Set(previews.flatMap(preview => preview.orangeCells))],
+          guardianCells: [...new Set(previews.flatMap(preview => preview.guardianCells))],
+          orangeAtoms: [...new Set(previews.flatMap(preview => preview.orangeAtoms))],
+          escapeAtoms: [...new Set(previews.flatMap(preview => preview.escapeAtom ? [preview.escapeAtom] : []))],
+          countLabel: '',
+        },
+        uniquenessRecord: record,
+      };
+    }
+    if (record.countClasses) {
+      const { intersection, orange, rowArm, boxArm, swaps, branches } = record.countClasses;
+      const red = [...rowArm, ...boxArm];
+      const atoms = (role, seats) => [...new Set(branches.flatMap(branch =>
+        seats.map((seat, i) => seat + ':' + branch[role][i])))];
+      const classes = new Map();
+      for (const branch of branches) {
+        const key = branch.tuple.slice().sort().join('');
+        if (!classes.has(key)) classes.set(key, new Set());
+        classes.get(key).add(swaps[branch.swap].seats.length);
+      }
+      const cases = [...classes].map(([tuple, sizes]) =>
+        '{' + tuple.split('').join(',') + '} → ' + [...sizes].sort((a, b) => a - b).join('/') + '-cell swap');
+      const { cell, digit } = record.eliminations[0];
+      return {
+        tech: record.tech, name: record.classification, structureName: record.classification,
+        desc: record.classification + ': candidate (' + digit + ')' + core.cellName(cell) + ' is impossible: '
+          + '; orange ' + core.cellGroupName(orange) + ' takes 2 copies of each digit in '
+          + core.cellGroupName(intersection) + ' and 1 of each other digit; red '
+          + core.cellGroupName(rowArm) + ' and ' + core.cellGroupName(boxArm)
+          + ' each take the complement to 2; ' + cases.join('; ')
+          + ' => ' + core.formatRemovals(record.eliminations),
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: record.cells, vertices: record.cells, digits: record.digits,
+        externalGuardAtoms: atoms('red', red),
+        doubleGuardianPreview: { orangeCells: orange, guardianCells: red, orangeAtoms: atoms('orange', orange), countLabel: '' },
+        guardianSeatPreview: {
+          groups: swaps.map(({ seats }, index) => ({ trade: seats, label: `Exchange ${index + 1}` })),
+          legend: 'Purple shading marks exchange cells. Orange marks counted seats. Red marks Guardian seats. Stripes mark shared regions.',
+        },
+        uniquenessRecord: record,
+      };
+    }
+    if (record.layered) {
+      const { trade, proof } = record.layered;
+      const mark = ({ cell, digit }) => `(${digit})${core.cellName(cell)}`;
+      const previews = trade.map(count => doubleGuardianStep(count, candidates, core));
+      const describe = index => {
+        const { cells, digits, doubleGuardian } = trade[index];
+        const { branches, orangeCount, orangeCells, escape } = doubleGuardian;
+        const counts = [...new Set(branches.map(branch => `${orangeCount}×${branch.orangeDigit ?? branch.digit}`))];
+        const scope = `orange ${core.cellGroupName(orangeCells)}: ${counts.join(' or ')}`;
+        return `(${digits.join('')}) ${core.cellGroupName(cells)} [${scope}${escape ? '; escape ' + mark(escape) : ''}]`;
+      };
+      const role = (index, atom) => {
+        const step = previews[index];
+        const key = `${atom.cell}:${atom.digit}`;
+        if (step.externalGuardAtoms.includes(key)) return 'red ';
+        if (step.doubleGuardianPreview.orangeAtoms.includes(key)) return 'orange ';
+        return step.doubleGuardianPreview.escapeAtom === key ? 'escape ' : '';
+      };
+      let explanation;
+      if (proof.generic) {
+        const labels = index => String.fromCharCode(65 + index);
+        const witnessText = witness => witness.map(way =>
+          way.atoms.map(atom => mark(atom)).join(' & ')).join(' ; ');
+        const omitted = proof.generic.omittedWitnesses.map((witness, index) =>
+          `without ${labels(index)}: ${witnessText(witness)}`).join(' | ');
+        const sharedOrange = proof.generic.sharedOrange?.length
+          ? `; shared orange ${proof.generic.sharedOrange.map(cells => core.cellGroupName(cells)).join(' & ')}`
+          : '';
+        const sharedRed = proof.generic.sharedRed?.length
+          ? `; shared red ${core.cellGroupName(proof.generic.sharedRed)}`
+          : '';
+        explanation = `${proof.generic.requiredCount}-construct count closure; ${trade.map((_, i) => `${labels(i)} ${describe(i)}`).join('; ')}; `
+          + `all ${proof.generic.requiredCount} have no compatible placement, while every omitted-one subset has a witness (${omitted})`
+          + sharedOrange + sharedRed;
+      } else if (proof.threeLayers) {
+        const { split, shared, premises, forced, closing } = proof.threeLayers;
+        const label = index => String.fromCharCode(65 + index);
+        const seat = (indices, atom) => (indices.map(index => role(index, atom)).find(Boolean) || '') + mark(atom);
+        const layers = split.map((indices, i) => `layer ${i + 1} ${indices.map(label).join('+')}`);
+        const counts = trade.map((_, i) => `${label(i)} ${describe(i)}`);
+        const joined = [...new Set(split[0].concat(split[1]))];
+        const sharedLayers = split.flatMap((indices, index) => indices.includes(shared) ? [index + 1] : []);
+        explanation = `${layers.join(', ')} (layers ${sharedLayers.join('+')} share count ${label(shared)}); ${counts.join('; ')}; `
+          + `layers 1+2 require ${premises.map(atom => seat(joined, atom)).join(' & ')} and `
+          + `(${closing.map(atom => seat(joined, atom)).join(' or ')}); `
+          + `layer 3 then requires ${seat(split[2], forced)}, blocking all those alternatives`;
+      } else if (proof.seatChoices) {
+        const { split, cover, choices } = proof.seatChoices;
+        const seat = (side, atom) => {
+          const seatRole = split[side].map(index => role(index, atom)).find(Boolean);
+          return (seatRole || '') + mark(atom);
+        };
+        const layers = split.map((indices, side) => {
+          const alternatives = choices[side].map(choice =>
+            '(' + choice.map(index => seat(side, cover[index][side])).join(' & ') + ')');
+          return `layer ${side + 1} ${indices.map(describe).join(' + ')} requires ${alternatives.join(' or ')}`;
+        });
+        explanation = layers.join('; ') + '; clashes: ' + cover.map(([left, right]) =>
+          `${mark(left)} vs ${mark(right)}`).join(', ');
+      } else {
+        const layers = proof.links.map(({ source, target, premise, forced }, index) =>
+          `layer ${index + 1} ${describe(source)} + ${describe(target)} forces ${role(target, forced)}${mark(forced)} via ${role(source, premise)}${mark(premise)}`);
+        const [left, right] = proof.links.map(link => mark(link.forced));
+        explanation = `${layers.join('; ')}; ${left} conflicts with ${right}`;
+      }
+      return {
+        tech: record.tech, name: record.classification, structureName: record.classification,
+        desc: `${record.classification}: with ${mark(proof.candidate)}, ${explanation} => ${core.formatRemovals(record.eliminations)}`,
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: record.cells, vertices: record.cells, digits: record.digits,
+        externalGuardAtoms: [...new Set(previews.flatMap(step => step.externalGuardAtoms))],
+        doubleGuardianPreview: {
+          orangeCells: [...new Set(previews.flatMap(step => step.doubleGuardianPreview.orangeCells))],
+          guardianCells: [...new Set(previews.flatMap(step => step.doubleGuardianPreview.guardianCells))],
+          orangeAtoms: [...new Set(previews.flatMap(step => step.doubleGuardianPreview.orangeAtoms))],
+          countLabel: '',
+        },
+        guardianSeatPreview: {
+          groups: trade.map(({ cells }, index) => ({
+            trade: cells,
+            orange: previews[index].doubleGuardianPreview.orangeCells,
+            red: previews[index].doubleGuardianPreview.guardianCells,
+          })),
+        },
+        uniquenessRecord: record,
+      };
+    }
+    if (record.guardianSeats) {
+      const { swaps, houseSeats } = record.guardianSeats;
+      const larger = swaps.filter(({ seats }) => seats.length > 4).map(({ seats, a }) =>
+        `(${[...new Set(a)].sort().join('')}) ${core.cellGroupName(seats)}`);
+      const { cell, digit } = record.eliminations[0];
+      return {
+        tech: record.tech, name: record.classification, structureName: record.classification,
+        desc: `${record.classification}: ${swaps.length} certified exchanges, larger trades ${larger.join(' + ')}; candidate (${digit})${core.cellName(cell)} is impossible: `
+          + `every compatible branch forces a certified swap or a house contradiction => ${core.formatRemovals(record.eliminations)}`,
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: record.cells, vertices: record.cells, digits: record.digits,
+        guardianSeatPreview: {
+          groups: swaps.map(({ seats }) => ({ trade: seats })),
+          houseSeats: houseSeats || [],
+          legend: 'Exchange cells are shown with purple shading. Blue outlines show ordinary matching removals under the trial. This is not an orange/red Guardian count proof.',
+        },
+        uniquenessRecord: record,
+      };
+    }
+    if (record.tuplePincer) {
+      const { purple, grey, pair, orange, red, remainingHouseMatches, third, checks, countSeats } = record.tuplePincer;
+      const atoms = role => [...new Set((countSeats || []).flatMap(branch => branch.digits.flatMap(item =>
+        item[role].map(cell => `${cell}:${item.digit}`))))];
+      const orangeName = core.cellGroupName(orange);
+      const redName = core.cellGroupName(red);
+      const eliminatedCandidates = record.eliminations.map(({ cell, digit }) => `(${digit})${core.cellName(cell)}`);
+      const condition = eliminatedCandidates.length === 1 ? `for ${eliminatedCandidates[0]}` : `for the six candidate values (${eliminatedCandidates.join(', ')}), each absent from the neither-swap support`;
+      const house = index => `${'rcb'[Math.floor(index / 9)]}${index % 9 + 1}`;
+      const extraTrade = third ? ` + third (${third.digits.join('')}) ${core.cellGroupName(third.cells)}` : '';
+      const matching = checks?.length
+        ? `then verify the remaining digit seats in ${checks.map(group => group.map(house).join('+')).join(' and ')}; `
+        : remainingHouseMatches ? 'then verify the remaining digit seats by row, column and box; ' : '';
+      const reason = third ? 'every pair of exchange prohibitions leaves a compatible placement; all three leave none'
+        : 'either swap alone is avoidable, but every compatible tuple placement allows at least one swap';
+      return {
+        tech: record.tech, name: record.classification, structureName: record.classification,
+        desc: `${record.classification}: purple (${pair.join('')}) ${core.cellGroupName(purple)} + grey (${record.digits.join('')}) ${core.cellGroupName(grey)}${extraTrade}; `
+          + `orange ${orangeName} takes 2 copies or 1 copy with 2 red copies in ${redName}; `
+          + `${matching}${condition}: ${reason} => ${core.formatRemovals(record.eliminations)}`,
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: record.cells, vertices: record.cells, digits: record.digits,
+        externalGuardAtoms: atoms('red'),
+        doubleGuardianPreview: {
+          orangeCells: orange, guardianCells: red, orangeAtoms: atoms('orange'), countLabel: '',
+        },
+        guardianSeatPreview: {
+          groups: [{ trade: purple }, { trade: grey }, ...(third ? [{ trade: third.cells }] : [])],
+          legend: 'Purple marks the first tuple exchange; grey marks the second tuple exchange.' + (third ? ' A third colour marks the third exchange.' : '')
+            + (countSeats ? ' · Coloured candidates are exact seats from the retained count branches.'
+              : ' · Orange and red show the shared pincer count regions.'),
+        },
+        uniquenessRecord: record,
+      };
+    }
+    if (record.entangledGuardians) {
+      const { trade, proofs } = record.entangledGuardians;
+      const mark = ({ cell, digit }) => `(${digit})${core.cellName(cell)}`;
+      const tradeText = trade.map(({ digits, cells, doubleGuardian }) => {
+        const { escape, orangeCells, orangeHouses } = doubleGuardian;
+        const orange = `orange ${core.cellGroupName(orangeCells)}`;
+        const detail = escape ? `escape ${mark(escape)}; ${orange}` : `${orange} (${orangeHouses.join('+')})`;
+        return `(${digits.join('')}) ${core.cellGroupName(cells)} [${detail}]`;
+      }).join(' + ');
+      const name = ['A', 'B', 'C', 'D'];
+      const reason = proofs.map(({ candidate, omissions, conflict, link, links, path, tree }) => {
+        if (trade.length === 4) {
+          const prefix = `candidate ${mark(candidate)} is impossible: `;
+          if (tree) {
+            const edges = tree.map(([left, right]) => `${name[left]}–${name[right]}`).join(', ');
+            return prefix + `each three-count group fits; links ${edges} rule out every joint orange/red assignment`;
+          }
+          if (!links) return prefix + 'each three-count group fits, but no joint orange/red assignment fits all four';
+          return prefix + links.map(({ source, target, premise, forced }) =>
+            `${name[source]} requires ${mark(premise)}, therefore ${mark(forced)} is required in ${name[target]}`).join('; ')
+            + `; ${mark(links[0].forced)} conflicts with ${mark(links[1].forced)}`;
+        }
+        if (trade.length === 3) {
+          const prefix = `candidate ${mark(candidate)} is impossible: `;
+          if (path) {
+            const { source, middle, target, premise, forced, opposing } = path;
+            const placement = forced.every(atom => atom.role === 'red')
+              ? `red ${forced.map(mark).join(' and ')}`
+              : forced.map(atom => `${atom.role} ${mark(atom)}`).join(' and ');
+            return prefix + `${name[source]} omits ${omissions[source].join('/')} and requires red ${mark(premise)}; `
+              + `${name[middle]} must omit ${path.omissions.join('/')}, therefore ${placement} is required; `
+              + `${name[target]}'s red seats ${opposing.map(mark).join(' or ')} are blocked`;
+          }
+          if (!link) return prefix + 'each pair fits, but no joint orange/red assignment fits all three';
+          return prefix + `${name[link.source]} requires ${mark(link.pivot)}; `
+            + `${link.others.map((id, i) => `${name[id]} must omit ${link.omissions[i].join('/')}`).join(' and ')}; `
+            + `${mark(link.forced)} conflicts with ${link.opposing.map(mark).join(' or ')}`;
+        }
+        return `candidate ${mark(candidate)} is impossible: omit ${omissions[0].join('/')} in first and ${omissions[1].join('/')} in second`
+          + (conflict ? `; ${mark(conflict[0])} conflicts with ${mark(conflict[1])}` : '; no compatible red seats');
+      }).join(' | ');
+      const redAtoms = trade.flatMap(({ doubleGuardian }) => doubleGuardian.branches.flatMap(branch =>
+        [...branch.lineSeats, ...branch.secondSeats, ...(branch.additionalRedSeats || [])]
+          .map(cell => `${cell}:${branch.digit}`)));
+      const orangeAtoms = trade.flatMap(({ doubleGuardian }) => doubleGuardian.branches.flatMap(branch =>
+        branch.orangeAtoms?.length ? branch.orangeAtoms
+          : (branch.orangeCells?.length ? branch.orangeCells : doubleGuardian.orangeCells)
+            .filter(cell => candidates[cell]?.includes(branch.orangeDigit ?? branch.digit))
+            .map(cell => `${cell}:${branch.orangeDigit ?? branch.digit}`)));
+      const orangeCells = [...new Set(trade.flatMap(({ doubleGuardian }) => doubleGuardian.orangeCells))];
+      const escapeProofs = trade.map(({ doubleGuardian }) => doubleGuardian).filter(proof => proof.escape);
+      const guardianCells = [...new Set(redAtoms.map(atom => Number(atom.split(':')[0])))];
+      return {
+        tech: record.tech, name: record.classification, structureName: record.classification,
+        desc: `${record.classification}: ${tradeText}; ${reason} => ${core.formatRemovals(record.eliminations)}`,
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: record.cells, vertices: record.cells, digits: record.digits,
+        externalGuardAtoms: redAtoms,
+        guardianSeatPreview: {
+          groups: trade.map(item => ({
+            trade: item.cells,
+            orange: item.doubleGuardian.orangeCells,
+            red: item.doubleGuardian.branches.flatMap(branch =>
+              [...branch.lineSeats, ...branch.secondSeats, ...(branch.additionalRedSeats || [])]),
+          })),
+          legend: 'Each colour group is one count certificate. Purple marks its exchange; orange marks counted seats; red marks Guardian seats.',
+          letters: true,
+        },
+        doubleGuardianPreview: { orangeCells, orangeAtoms, guardianCells, countLabel: '',
+          ...(escapeProofs.length && {
+            escapeAtoms: escapeProofs.map(({ escape }) => `${escape.cell}:${escape.digit}`),
+          }),
+        },
+        uniquenessRecord: record,
+      };
+    }
+    if (record.doubleDouble) {
+      const { rectangles, pivots, escapes, digit } = record.doubleDouble;
+      return {
+        tech: record.tech,
+        name: record.classification,
+        structureName: record.classification,
+        desc: `${record.classification}: (${record.digits.join('')}) ${rectangles.map(core.cellGroupName).join(' + ')}; `
+          + `shared ${pivots.map(core.cellName).join(',')} unchanged; ${record.size}-cell trade ${core.cellGroupName(record.cells)}; `
+          + `at least one of ${escapes.map(cell => `(${digit})${core.cellName(cell)}`).join(' and ')} must be true`
+          + ` => ${core.formatRemovals(record.eliminations)}`,
+        elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+        at: record.cells,
+        vertices: record.cells,
+        digits: record.digits,
+        externalGuardAtoms: escapes.map(cell => `${cell}:${digit}`),
+        doubleGuardianPreview: { orangeCells: [], guardianCells: escapes },
+        uniquenessRecord: record,
+      };
+    }
+    const { orangeHouses, orangeCells, orangeCount, crossHouses, branches, escape, sharedLineSeat, placementCover, surplus } = record.doubleGuardian;
+    const sharedLine = Number.isInteger(sharedLineSeat);
     const trade = record.size >= 17 ? `${record.size}-cell trade`
-      : { 4: 'UR', 6: 'six-cell trade', 8: 'eight-cell trade', 10: 'ten-cell trade', 12: 'twelve-cell trade', 14: 'fourteen-cell trade' }[record.size];
+      : { 4: 'UR', 6: 'six-cell trade', 8: 'eight-cell trade', 10: 'ten-cell trade', 12: 'twelve-cell trade',
+        14: 'fourteen-cell trade', 16: 'sixteen-cell trade' }[record.size];
     const fullCounts = record.digits.map(digit => '2×' + digit).join(' and ');
-    const proof = branches.map(({ digit, lineSeats, secondSeats, orangeCells: digitOrange, orangeDigit }) =>
-      escape
-        ? `omit ${digit} → ${orangeCount}×${orangeDigit} and 0×${digit} in orange ${core.cellGroupName(digitOrange)} & (${digit})${core.cellGroupName(lineSeats)} & (${digit})${core.cellGroupName(secondSeats)}`
-        : `${crossHouses ? `omit ${digit} → ` : ''}${orangeCount}×${digit} in orange${digitOrange ? ` ${core.cellGroupName(digitOrange)}` : ''} ${crossHouses ? '&' : '→'} (${digit})${core.cellGroupName(lineSeats)} & (${digit})${core.cellGroupName(secondSeats)}`).join(' or ');
-    const guardianAtoms = branches.flatMap(({ digit, lineSeats, secondSeats }) =>
-      [...lineSeats, ...secondSeats].map(cell => `${cell}:${digit}`));
-    const guardianCells = [...new Set(branches.flatMap(branch => [...branch.lineSeats, ...branch.secondSeats]))];
+    const proof = branches.map(({ digit, lineSeats, secondSeats, additionalRedSeats = [],
+      orangeCells: digitOrange, orangeDigit, templateCount }) => {
+      const outside = [core.cellGroupName(lineSeats), core.cellGroupName(secondSeats), ...additionalRedSeats.map(core.cellName)]
+        .map(seats => `(${digit})${seats}`).join(' & ');
+      if (escape) {
+        return `omit ${digit} → ${orangeCount}×${orangeDigit} and 0×${digit} in orange ${core.cellGroupName(digitOrange)} & ${outside}`;
+      }
+      if (sharedLine) {
+        return `omit ${digit} → ${orangeCount}×${digit} in orange ${core.cellGroupName(orangeCells)} & (${digit})${core.cellName(sharedLineSeat)}`;
+      }
+      const prefix = crossHouses ? `omit ${digit}${placementCover ? ` (${templateCount} digit placements)` : ''} → ` : '';
+      const orange = `${orangeCount}×${digit} in orange${digitOrange?.length ? ` ${core.cellGroupName(digitOrange)}` : ''}`;
+      return `${prefix}${orange} ${crossHouses ? '&' : '→'} ${outside}`;
+    }).join(' or ');
+    const guardianAtoms = branches.flatMap(({ digit, lineSeats, secondSeats, additionalRedSeats = [] }) =>
+      [...lineSeats, ...secondSeats, ...additionalRedSeats].map(cell => `${cell}:${digit}`));
+    const guardianCells = [...new Set(branches.flatMap(branch =>
+      [...branch.lineSeats, ...branch.secondSeats, ...(branch.additionalRedSeats || [])]))];
+    const seatAtoms = (cells, digit) => cells.filter(cell => candidates[cell]?.includes(digit))
+      .map(cell => `${cell}:${digit}`);
+    const orangeAtoms = branches.flatMap(branch => branch.orangeAtoms?.length ? branch.orangeAtoms
+      : seatAtoms(branch.orangeCells?.length ? branch.orangeCells : orangeCells, branch.orangeDigit ?? branch.digit));
     const countProof = escape
       ? `${core.cellName(escape.cell)} must take ${escape.digit} to break the swap; orange takes one copy of the retained digit in each affected house`
       : crossHouses
-      ? `each digit needs ${crossHouses.length} copies in ${crossHouses.join(',')}; an omitted digit needs ${orangeCount} in orange and both red seats`
+      ? `each digit needs ${crossHouses.length} copies in ${crossHouses.join(',')}; an omitted digit needs ${orangeCount} in orange and ${sharedLine ? 'the shared red seat' : placementCover ? 'the required red seats' : 'both red seats'}`
       : `cannot hold ${fullCounts} together`;
     return {
       tech: record.tech,
@@ -270,17 +764,21 @@
       structureName: record.classification,
       desc: `${record.classification}: (${record.digits.join('')}) ${trade} ${core.cellGroupName(record.cells)}; `
         + (orangeHouses ? `orange ${core.cellGroupName(orangeCells)} (${orangeHouses.join('+')}) ` : '')
+        + (surplus ? `trade house compatibility excludes ${core.formatRemovals(surplus)}; ` : '')
         + `${countProof}; ${proof} => `
-        + (escape ? `${core.cellName(escape.cell)}=${escape.digit}, ` : '')
-        + core.formatRemovals(record.eliminations.filter(item => item.cell !== escape?.cell)),
+        + [escape ? `${core.cellName(escape.cell)}=${escape.digit}` : '',
+          core.formatRemovals(record.eliminations.filter(item => item.cell !== escape?.cell))].filter(Boolean).join(', '),
       elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
       at: [...record.cells, ...guardianCells],
       vertices: record.cells,
       digits: record.digits,
       externalGuardAtoms: guardianAtoms,
+      guardianSeatPreview: {
+        groups: [{ trade: record.cells, orange: orangeCells, red: guardianCells }],
+      },
       doubleGuardianPreview: {
         orangeCells, guardianCells,
-        orangeAtoms: branches.flatMap(branch => branch.orangeAtoms || []),
+        orangeAtoms,
         orangeCount, countLabel: branches.map(branch => orangeCount + '×' + (branch.orangeDigit ?? branch.digit)).join(' or '),
         escapeAtom: escape ? `${escape.cell}:${escape.digit}` : null,
       },
@@ -759,7 +1257,7 @@
         const eliminations = core.formatRemovals(record.eliminations || []);
         const isType9 = type === 9 || type === 'extended-9';
         const proofs = isType9 ? type9Proofs(record) : [];
-        button.textContent = record.doubleGuardian
+        button.textContent = record.chain || record.doubleGuardian || record.doubleDouble || record.entangledGuardians || record.layered || record.tuplePincer || record.countClasses || record.guardianSeats
           ? `${index + 1}. ${doubleGuardianStep(record, state.candidates, core).desc}`
           : isType9 ? (index + 1) + '. ' + (proofs.length > 1
           ? record.classification + ' · ' + core.cellGroupName(record.cells) + ' => ' + eliminations
@@ -800,7 +1298,11 @@
                 : core.cellGroupName(record.alsCells || [])}} Digits {${(record.alsDigits || []).join('')}} `
               + `${record.rccDigits?.length ? `RCC {${record.rccDigits.join('')}} ` : ''}`
               + `=> ${eliminations}`;
-        button.title = record.doubleGuardian ? 'Highlight Double Guardian proof'
+        button.title = (record.guardianSeats || record.countClasses) ? doubleGuardianStep(record, state.candidates, core).guardianSeatPreview.legend
+          : record.tuplePincer ? `Highlight ${record.classification} proof`
+          : record.entangledGuardians || record.layered ? `Highlight ${record.classification} proof`
+          : record.doubleDouble ? 'Highlight Double Double proof'
+          : record.doubleGuardian ? 'Highlight Double Guardian proof'
           : type === 'extended-8' ? 'Highlight External Extended Unique Rectangle'
           : type === 'extended-7' ? 'Highlight Hidden Extended Unique Rectangle'
           : type === 'extended-6' ? 'Highlight Extended Unique Rectangle Type 6'
@@ -812,6 +1314,7 @@
           ? `Highlight ${type3Label(family)}` : `Highlight Unique Rectangle Type ${type}`;
         button.addEventListener('click', () => select(record, index, type, family));
         item.appendChild(button);
+        if (record.tuplePincer?.branchProof) appendTupleProof(item, record, core);
         if (proofs.length > 1 && selectedIndex === index && state.activeType === type) {
           const proofIndex = state.activeStep?.uniquenessRecord === record
             ? state.activeStep.type9ProofIndex : null;
@@ -1110,7 +1613,7 @@
       });
       if (elements.doubleGuardianResults) {
         const report = currentReport('doubleGuardianReport');
-        renderFamily(elements.doubleGuardianResults, "Strmckr's Double Guardian's", [report], children =>
+        renderFamily(elements.doubleGuardianResults, report?.searchLabel || "Strmckr's Double Guardian's", [report], children =>
           appendResultList(children, report.results.map((record, index) => ({ record, index })), 'double-guardian'));
       }
       renderAvoidable();
@@ -1189,7 +1692,12 @@
       state.activeStep = null;
       actions.renderBoard();
       const searchToken = actions.setBusy(true);
-      const label = type === 'double-guardian' ? "Strmckr's Double Guardian's"
+      const doubleDouble = type === 'double-guardian' && family === 'double-double';
+      const entangled = type === 'double-guardian' && family === 'entangled-guardians';
+      const layeredEntangled = type === 'double-guardian' && family === 'layered-entangled';
+      const pincerTuple = type === 'double-guardian' && family === 'pincer-tuple';
+      const chainedGuardians = type === 'double-guardian' && family === 'chained-guardians';
+      const label = chainedGuardians ? "Strmckr's Chained Guardians" : layeredEntangled ? 'Layered Entangled Guardians' : pincerTuple ? 'Pincer–Tuple Guardians' : entangled ? 'Entangled Guardians' : doubleDouble ? 'Double Double' : type === 'double-guardian' ? "Strmckr's Double Guardian's"
         : type === 3 ? type3Label(family)
         : type === 'extended-1' ? 'Extended Unique Rectangle Type 1'
         : type === 'extended-2-5' ? 'Extended Unique Rectangle Type 2 | 5'
@@ -1209,7 +1717,11 @@
       actions.setStatus(`Searching ${label}...`);
       actions.scheduleSearch(async () => {
         try {
-          const operation = type === 'double-guardian' ? 'uniqueness-double-guardian'
+          const operation = chainedGuardians ? 'uniqueness-chained-guardians'
+            : layeredEntangled ? 'uniqueness-layered-entangled-guardians'
+            : pincerTuple ? 'uniqueness-entangled-guardians'
+            : entangled ? 'uniqueness-entangled-guardians'
+            : doubleDouble ? 'uniqueness-double-double' : type === 'double-guardian' ? 'uniqueness-double-guardian'
             : type === 'extended-1' ? 'uniqueness-extended-type-1'
             : type === 'extended-2-5' ? 'uniqueness-extended-type-2-5'
             : type === 1 ? 'uniqueness'
@@ -1239,7 +1751,15 @@
             actions.setStatus(`${label} finished after the candidate grid changed; its result was not displayed.`, 'warn');
             return;
           }
-          const gridReport = { ...report, candidateGridKey: searchedGridKey, fixedGridKey };
+          const records = operation === 'uniqueness-double-guardian'
+            ? groupDoubleGuardianTrades(report.results || [])
+            : pincerTuple ? (report.results || []).filter(record => record.tuplePincer)
+              : (report.results || []);
+          if (layeredEntangled) {
+            const priority = record => record.layered?.proof.threeLayers ? 2 : Number(Boolean(record.layered?.proof.seatChoices));
+            records.sort((a, b) => priority(b) - priority(a));
+          }
+          const gridReport = { ...report, results: records, candidateGridKey: searchedGridKey, fixedGridKey, searchLabel: label };
           if (type === 'extended-1') state.extendedType1Report = gridReport;
           else if (type === 'extended-2-5') state.extendedType2Report = gridReport;
           else if (type === 1) state.report = gridReport;
@@ -1263,7 +1783,6 @@
           else if (family === '3c') state.type3XyReport = gridReport;
           else if (family === '3d') state.type3ChainReport = gridReport;
           else state.type3Report = gridReport;
-          const records = report.results || [];
           if (records.length) {
             const firstType = String(type).startsWith('extended-') ? type : records[0].type || type;
             state.activeType = firstType;
@@ -1292,6 +1811,8 @@
           actions.setStatus(
             report.unsupportedVariants?.length
               ? `${label} is unavailable for the selected variants.`
+              : !records.length && report.unsupportedClasses?.length
+                ? `${label} found no certified chain; explicit Guardian atoms are not exposed for ${report.unsupportedClasses.join(', ')}.`
               : records.length
                 ? `${label} found ${records.length} result${records.length === 1 ? '' : 's'}.`
                 : `${label} found no results.`,
@@ -1421,6 +1942,11 @@
     elements.type7Button?.addEventListener('click', event => run(7, event));
     elements.type8Button?.addEventListener('click', event => run(8, event));
     elements.doubleGuardianButton?.addEventListener('click', event => run('double-guardian', event));
+    elements.doubleDoubleButton?.addEventListener('click', event => run('double-guardian', event, 'double-double'));
+    elements.entangledGuardiansButton?.addEventListener('click', event => run('double-guardian', event, 'entangled-guardians'));
+    elements.layeredEntangledButton?.addEventListener('click', event => run('double-guardian', event, 'layered-entangled'));
+    elements.pincerTupleButton?.addEventListener('click', event => run('double-guardian', event, 'pincer-tuple'));
+    elements.chainedGuardiansButton?.addEventListener('click', event => run('double-guardian', event, 'chained-guardians'));
     elements.type9Button?.addEventListener('click', event => run(9, event));
     elements.type3Button.addEventListener('click', event => run(3, event, '3a'));
     elements.type3XzButton.addEventListener('click', event => run(3, event, '3b'));
@@ -1465,5 +1991,6 @@
     return { run, render };
   }
 
-  app.uniquenessSearch = { create, doubleGuardianStep, type9Step, type9Proofs, appendType9ProofOptions, type8ForcingProof };
+  app.uniquenessSearch = { create, doubleGuardianStep, groupDoubleGuardianTrades, tupleBranchFacts, appendTupleProof,
+    type9Step, type9Proofs, appendType9ProofOptions, type8ForcingProof };
 })(window);

@@ -1,0 +1,1514 @@
+STRMCKR'S PINCER–TUPLE GUARDIANS
+Audit of the six-removal 29-given example
+
+Givens: 500000340000506970400300000000408009000000804800002030002060403005100002360020091
+
+Input pencilmarks
+5 789 789 2 1789 179 3 4 6
+12 123 13 5 4 6 9 7 8
+4 789 6 3 789 79 12 12 5
+1267 12357 137 4 1357 8 1256 1256 9
+12679 123579 1379 679 13579 1379 8 1256 4
+8 1459 149 69 159 2 156 3 7
+179 1789 2 789 6 579 4 58 3
+79 4789 5 1 379 3479 67 68 2
+3 6 478 78 2 457 57 9 1
+
+What was checked
+Purple: interchange 1 and 2 in r34c78 when the four seats contain that rectangle.
+Grey: exchange the two {1,2,3} triples r2c123 and r4c123 vertically when all reciprocal marks are present.
+Orange: r56c123456. Red: r4c123456 and b6 outside r4.
+The trace records the exact tuple seats in both colour regions for each branch. The compact Eureka count is not a substitute for these assignments.
+
+The program enumerates one-per-row/column/box placements for digits 1, 2 and 3. It retains disjoint triples covering every cell restricted to those three digits. The rows in each case below show those 27 placements, with 0 meaning the cell is left for digits 4–9. The purple and grey tests check whether that tuple placement already admits the corresponding exchange. Each exchange preserves the sets in affected rows, columns and boxes.
+For each remaining digit 4–9, take the union of seats in its one-per-row/column/box placements that avoid the 27 tuple seats. This gives the initial remainder. A missing placement for a digit closes the case immediately.
+The next stage intersects the support from each house, up to four sweeps. All house checks in a sweep read the marks at the start of that sweep. A Hall witness is a set of cells with fewer distinct available digits than cells. For a candidate removal inside a sweep, the listed witness follows by reserving that candidate's cell and digit in the named house. An empty remainder cell or a whole-house Hall witness closes the case.
+House indices r, c and b correspond to rows, columns and boxes. The work is candidate support, so a surviving branch in this trace is a local witness rather than a claim of a full completion.
+
+Exchange classes             Before remainder checks   After
+Neither swap                  69                       1
+Purple only                   36                       4
+Grey only                      4                       2
+Both                           0                       0
+
+Surviving branches. Each line gives all tuple placements and then the post-check candidate sets for r2c1, r2c2, r2c3, r4c3, r4c5, r5c3, in that order.
+Purple only  000201300/123000000/000300120/030000210/201003000/000012030/012000003/000130002/300020001  1 2 3 7 5 1
+Purple only  000201300/231000000/000300120/003000210/120003000/000012030/012000003/000130002/300020001  2 3 1 3 57 79
+Purple only  000201300/123000000/000300210/030000120/201003000/000012030/012000003/000130002/300020001  1 2 3 7 5 1
+Grey only  000201300/123000000/000300210/231000000/000013020/000002130/012000003/000130002/300020001  1 2 3 1 7 7
+Neither swap  000201300/123000000/000300210/230010000/001003020/000002130/012000003/000130002/300020001  1 2 3 7 1 1
+Purple only  000201300/231000000/000300210/003000120/120003000/000012030/012000003/000130002/300020001  2 3 1 3 57 79
+Grey only  000201300/231000000/000300210/123000000/000013020/000002130/012000003/000130002/300020001  2 3 1 3 7 7
+
+For each target below, the three numbers count its surviving local supports in the neither, purple-only and grey-only classes.
+r2c1=2: 0, 2, 1
+r2c2=3: 0, 2, 1
+r2c3=1: 0, 2, 1
+r4c3=3: 0, 2, 1
+r4c5=7: 0, 2, 2
+r5c3=7: 0, 2, 2
+
+Uniqueness rules out any completion in a class admitting an exchange. The neither-swap survivor excludes all six targets. The supports in both single-swap classes explain why neither exchange prohibition by itself gives these six eliminations in this proof.
+
+ALL 69 NEITHER-SWAP BRANCHES
+
+Case 1  000210300/213000000/000300210/020030100/030001020/001002030/102000003/000103002/300020001
+  Orange: r5c2=3 r5c6=1 r6c3=1 r6c6=2
+  Red: r4c2=2 r4c5=3 r5c8=2 r6c8=3
+  Digit 4: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c2 r8c6 r9c3  blocked at r8c6=3
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c3 r8c2 r9c6  blocked at r6c3=1
+
+Case 2  000210300/213000000/000300210/031000020/020031000/000002130/102000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r5c6=1 r6c6=2
+  Red: r4c2=3 r4c3=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c7=6 r4c9=9 r5c1=679 r5c3=79 r5c4=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r4 r4c1<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c5<>7 since with it, r4c1,r4c7 need 2 distinct digits, have {6}
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c8<>6 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c5 r8c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  FAIL sweep 1: r8c7 has no remaining digit.
+
+Case 3  000210300/213000000/000300210/021030000/030001020/000002130/102000003/000103002/300020001
+  Orange: r5c2=3 r5c6=1 r6c6=2
+  Red: r4c2=2 r4c3=1 r4c5=3 r5c8=2 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=7 r4c4=4 r4c6=8 r4c7=56 r4c8=56 r4c9=9 r5c1=69 r5c3=9 r5c4=79 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=9 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c5<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r1c6,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r1c6,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 b7 r7c2<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c2<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c4<>7 since with it, r7c2,r7c6,r7c8 need 3 distinct digits, have {58}
+  Sweep 2 r7 r7c4<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c8<>5 since with it, r7c6 need 1 distinct digits, have {-}
+  Sweep 2 c4 r9c4<>7 since with it, r5c4 need 1 distinct digits, have {-}
+  FAIL sweep 2 c7: r4c7,r8c7,r9c7 need 3 distinct digits, have {56}
+
+Case 4  000210300/231000000/000300210/023000100/000031020/010002030/102000003/000103002/300020001
+  Orange: r5c5=3 r5c6=1 r6c2=1 r6c6=2
+  Red: r4c2=2 r4c3=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c2=579 r5c3=79 r5c4=679 r5c7=8 r5c9=4 r6c1=8 r6c3=49 r6c4=69 r6c5=59 r6c7=56 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c2<>7 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c2<>9 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c5,r6c7 need 3 distinct digits, have {56}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c6 r7c6<>7 since with it, r1c6,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r1c6,r3c6 need 2 distinct digits, have {7}
+  Sweep 2 r7 r7c2<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c4<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c8<>5 since with it, r7c6 need 1 distinct digits, have {-}
+  FAIL sweep 2 c7: r6c7,r8c7,r9c7 need 3 distinct digits, have {56}
+
+Case 5  000210300/231000000/000300210/020030100/003001020/010002030/102000003/000103002/300020001
+  Orange: r5c3=3 r5c6=1 r6c2=1 r6c6=2
+  Red: r4c2=2 r4c5=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c2=59 r5c4=679 r5c5=79 r5c7=8 r5c9=4 r6c1=8 r6c3=49 r6c4=69 r6c5=59 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c2<>9 since with it, r5c1,r5c4,r5c5 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c5<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r4c3,r9c3 need 2 distinct digits, have {7}
+  Sweep 1 c3 r9c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r5c1<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  FAIL sweep 1: r8c7 has no remaining digit.
+
+Case 6  000210300/231000000/000300210/013000020/020031000/000002130/102000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r5c6=1 r6c6=2
+  Red: r4c2=1 r4c3=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c7=6 r4c9=9 r5c1=679 r5c3=79 r5c4=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r4 r4c1<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c5<>7 since with it, r4c1,r4c7 need 2 distinct digits, have {6}
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c8<>6 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c5 r8c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  FAIL sweep 1: r8c7 has no remaining digit.
+
+Case 7  000210300/231000000/000300210/010030020/023001000/000002130/102000003/000103002/300020001
+  Orange: r5c2=2 r5c3=3 r5c6=1 r6c6=2
+  Red: r4c2=1 r4c5=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c7=56 r4c9=9 r5c1=69 r5c4=79 r5c5=579 r5c7=8 r5c8=6 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=7 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c7<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>6 since with it, r5c8 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>9 since with it, r5c1,r5c8 need 2 distinct digits, have {6}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c4,r5c8 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c8 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c8<>8 since with it, r7c2,r7c4,r7c6 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  FAIL sweep 1 r9: r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+
+Case 8  000210300/123000000/000300210/230000100/000031020/001002030/012000003/000103002/300020001
+  Orange: r5c5=3 r5c6=1 r6c3=1 r6c6=2
+  Red: r4c1=2 r4c2=3 r5c8=2 r6c8=3
+  Digit 4: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c2 r8c6 r9c3  blocked at r8c6=3
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c3 r8c2 r9c6  blocked at r6c3=1
+
+Case 9  000210300/123000000/000300210/200030100/030001020/001002030/012000003/000103002/300020001
+  Orange: r5c2=3 r5c6=1 r6c3=1 r6c6=2
+  Red: r4c1=2 r4c5=3 r5c8=2 r6c8=3
+  Digit 4: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c2 r8c6 r9c3  blocked at r8c6=3
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c3 r8c2 r9c6  blocked at r6c3=1
+
+Case 10  000210300/123000000/000300210/031000020/200031000/000002130/012000003/000103002/300020001
+  Orange: r5c1=2 r5c5=3 r5c6=1 r6c6=2
+  Red: r4c2=3 r4c3=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c7=5 r4c9=9 r5c2=579 r5c3=79 r5c4=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c5=9 r8c7=67 r8c8=8 r9c2=6 r9c3=78 r9c4=78 r9c6=45 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r4 r4c1<>7 since with it, r4c5,r4c7 need 2 distinct digits, have {5}
+  Sweep 1 r4 r4c5<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c2<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c2<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c8<>5 since with it, r5c2,r5c3,r5c4 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r8 r8c1<>9 since with it, r8c5 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c2 r1c2<>7 since with it, r3c2,r5c2,r6c2 need 3 distinct digits, have {59}
+  Sweep 1 c2 r1c2<>9 since with it, r3c2,r5c2,r6c2 need 3 distinct digits, have {57}
+  Sweep 1 c5 r6c5<>9 since with it, r8c5 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r1c6,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r1c6,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 c7 r9c7<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 1 b8 r7c4<>9 since with it, r8c5 need 1 distinct digits, have {-}
+  FAIL sweep 1: r9c7 has no remaining digit.
+
+Case 11  000210300/123000000/000300210/001030020/230001000/000002130/012000003/000103002/300020001
+  Orange: r5c1=2 r5c2=3 r5c6=1 r6c6=2
+  Red: r4c3=1 r4c5=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c2=57 r4c4=4 r4c6=8 r4c7=5 r4c9=9 r5c3=9 r5c4=79 r5c5=579 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c5=79 r8c7=67 r8c8=8 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r4 r4c1<>7 since with it, r4c2,r4c7 need 2 distinct digits, have {5}
+  Sweep 1 r4 r4c2<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c8<>5 since with it, r5c3,r5c4,r5c5 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c2 r1c2<>7 since with it, r3c2,r4c2,r6c2 need 3 distinct digits, have {59}
+  Sweep 1 c2 r1c2<>9 since with it, r3c2,r4c2,r6c2 need 3 distinct digits, have {57}
+  Sweep 1 c3 r1c3<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r1c6,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r1c6,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 c7 r9c7<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r6c2<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  FAIL sweep 1: r9c7 has no remaining digit.
+
+Case 12  000210300/123000000/000300210/201030000/030001020/000002130/012000003/000103002/300020001
+  Orange: r5c2=3 r5c6=1 r6c6=2
+  Red: r4c1=2 r4c3=1 r4c5=3 r5c8=2 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=89 r1c3=789 r1c6=9 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=9 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=7 r4c4=4 r4c6=8 r4c7=56 r4c8=56 r4c9=9 r5c1=69 r5c3=9 r5c4=79 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=8 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r1 r1c2<>9 since with it, r1c6 need 1 distinct digits, have {-}
+  Sweep 1 r1 r1c3<>8 since with it, r1c2,r1c6 need 2 distinct digits, have {9}
+  Sweep 1 r1 r1c3<>9 since with it, r1c6 need 1 distinct digits, have {-}
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2 need 1 distinct digits, have {-}
+  Sweep 1 r3 r3c6<>9 since with it, r3c2 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c4<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c5 r8c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r1c6,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r1c6 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c4<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c8<>5 since with it, r7c6 need 1 distinct digits, have {-}
+  Sweep 2 r8 r8c1<>7 since with it, r8c5 need 1 distinct digits, have {-}
+  FAIL sweep 2 c4: r5c4,r9c4 need 2 distinct digits, have {7}
+
+Case 13  000210300/231000000/000300210/103000020/020031000/000002130/012000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r5c6=1 r6c6=2
+  Red: r4c1=1 r4c3=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=57 r4c4=4 r4c5=57 r4c6=8 r4c7=6 r4c9=9 r5c1=679 r5c3=79 r5c4=79 r5c7=8 r5c8=5 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=7 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {78}
+  FAIL sweep 1 r8: r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+
+Case 14  000210300/231000000/000300210/100030020/023001000/000002130/012000003/000103002/300020001
+  Orange: r5c2=2 r5c3=3 r5c6=1 r6c6=2
+  Red: r4c1=1 r4c5=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=57 r4c3=7 r4c4=4 r4c6=8 r4c7=56 r4c9=9 r5c1=69 r5c4=79 r5c5=579 r5c7=8 r5c8=5 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=7 r8c8=68 r9c2=6 r9c3=8 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r4 r4c2<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c7<>5 since with it, r4c2,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>9 since with it, r5c4,r5c5,r5c8 need 3 distinct digits, have {57}
+  Sweep 1 r5 r5c5<>5 since with it, r5c8 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  FAIL sweep 1 r8: r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+
+Case 15  000210300/231000000/000300210/120030000/003001020/000002130/012000003/000103002/300020001
+  Orange: r5c3=3 r5c6=1 r6c6=2
+  Red: r4c1=1 r4c2=2 r4c5=3 r5c8=2 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=89 r1c6=79 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=79 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c3=7 r4c4=4 r4c6=8 r4c7=56 r4c8=56 r4c9=9 r5c1=69 r5c2=59 r5c4=79 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=8 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r3 r3c5<>7 since with it, r3c2,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 r3 r3c5<>9 since with it, r3c2,r3c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>9 since with it, r5c2,r5c4,r5c5 need 3 distinct digits, have {57}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c5 need 2 distinct digits, have {5}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c4<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c2 r1c2<>7 since with it, r3c2,r5c2,r6c2 need 3 distinct digits, have {59}
+  Sweep 1 c2 r1c2<>9 since with it, r5c2,r6c2 need 2 distinct digits, have {5}
+  Sweep 1 c2 r3c2<>9 since with it, r5c2,r6c2 need 2 distinct digits, have {5}
+  Sweep 1 c3 r1c3<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r1c6,r3c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r1c6,r3c6 need 2 distinct digits, have {7}
+  Sweep 2 r1 r1c6<>9 since with it, r1c3 need 1 distinct digits, have {-}
+  Sweep 2 r3 r3c6<>7 since with it, r3c2 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c4<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c8<>5 since with it, r7c6 need 1 distinct digits, have {-}
+  Sweep 2 c4 r5c4<>7 since with it, r9c4 need 1 distinct digits, have {-}
+  Sweep 2 c4 r7c4<>7 since with it, r9c4 need 1 distinct digits, have {-}
+  Sweep 2 c4 r7c4<>9 since with it, r5c4,r9c4 need 2 distinct digits, have {7}
+  FAIL sweep 2 c7: r4c7,r8c7,r9c7 need 3 distinct digits, have {56}
+
+Case 16  000201300/213000000/000300120/030010200/020003010/001002030/102000003/000130002/300020001
+  Orange: r5c2=2 r5c6=3 r6c3=1 r6c6=2
+  Red: r4c2=3 r4c5=1 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c3=9 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c4=69 r6c5=9 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=7 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>6 since with it, r5c1,r5c3 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  FAIL sweep 1 r6: r6c4,r6c5,r6c7 need 3 distinct digits, have {69}
+
+Case 17  000201300/213000000/000300120/030010200/020030010/001002030/102000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r6c3=1 r6c6=2
+  Red: r4c2=3 r4c5=1 r5c8=1 r6c8=3
+  Digit 4: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c2 r8c6 r9c3  blocked at r8c6=3
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c3 r8c2 r9c6  blocked at r6c3=1
+
+Case 18  000201300/213000000/000300120/031000200/020003010/000012030/102000003/000130002/300020001
+  Orange: r5c2=2 r5c6=3 r6c5=1 r6c6=2
+  Red: r4c2=3 r4c3=1 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=7 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c3=79 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c5 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c4,r6c7 need 3 distinct digits, have {69}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4,r9c6 need 3 distinct digits, have {48}
+  Sweep 1 c2 r8c2<>7 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {89}
+  Sweep 1 c2 r8c2<>8 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {79}
+  Sweep 1 c2 r8c2<>9 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {78}
+  Sweep 1 c5 r1c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 c5 r3c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  FAIL sweep 2 r8: r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+
+Case 19  000201300/213000000/000300120/031000200/020030010/000012030/102000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r6c5=1 r6c6=2
+  Red: r4c2=3 r4c3=1 r5c8=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=2, r6c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=1, r6c5=1, r4c2=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=2, r6c5=1, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=3, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=3, r4c2=3
+
+Case 20  000201300/231000000/000300120/003010200/020003010/010002030/102000003/000130002/300020001
+  Orange: r5c2=2 r5c6=3 r6c2=1 r6c6=2
+  Red: r4c3=3 r4c5=1 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c2=57 r4c4=4 r4c6=8 r4c8=6 r4c9=9 r5c1=69 r5c3=9 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c3=49 r6c4=69 r6c5=9 r6c7=56 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c6=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=7 r9c8=9
+  Sweep 1 r4 r4c1<>6 since with it, r4c8 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c2<>7 since with it, r4c1,r4c8 need 2 distinct digits, have {6}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>6 since with it, r5c1,r5c3 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c7<>6 since with it, r6c4,r6c5 need 2 distinct digits, have {9}
+  Sweep 1 r7 r7c8<>8 since with it, r7c2,r7c4,r7c6 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c6 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c6,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c6 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c6 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c6,r8c7 need 3 distinct digits, have {79}
+  FAIL sweep 1 r9: r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+
+Case 21  000201300/231000000/000300120/003010200/020030010/010002030/102000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r6c2=1 r6c6=2
+  Red: r4c3=3 r4c5=1 r5c8=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=3, r6c2=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=1, r6c2=1, r4c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=2, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=2, r4c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=3, r6c2=1, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=3
+
+Case 22  000201300/231000000/000300120/013000200/020003010/000012030/102000003/000130002/300020001
+  Orange: r5c2=2 r5c6=3 r6c5=1 r6c6=2
+  Red: r4c2=1 r4c3=3 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=7 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c3=79 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c5 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c4,r6c7 need 3 distinct digits, have {69}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4,r9c6 need 3 distinct digits, have {48}
+  Sweep 1 c2 r8c2<>7 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {89}
+  Sweep 1 c2 r8c2<>8 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {79}
+  Sweep 1 c2 r8c2<>9 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {78}
+  Sweep 1 c5 r1c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 c5 r3c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  FAIL sweep 2 r8: r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+
+Case 23  000201300/231000000/000300120/013000200/020030010/000012030/102000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r6c5=1 r6c6=2
+  Red: r4c2=1 r4c3=3 r5c8=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=2, r6c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=1, r6c5=1, r4c2=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=2, r6c5=1, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=3, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=3, r4c2=1
+
+Case 24  000201300/231000000/000300120/010030200/023000010/000012030/102000003/000103002/300020001
+  Orange: r5c2=2 r5c3=3 r6c5=1 r6c6=2
+  Red: r4c2=1 r4c5=3 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c4=679 r5c5=579 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c4,r5c6 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c4,r5c6 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r4c3,r9c3 need 2 distinct digits, have {7}
+  Sweep 1 c3 r9c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r5c1<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  FAIL sweep 1: r8c7 has no remaining digit.
+
+Case 25  000201300/123000000/000300120/030010200/200003010/001002030/012000003/000130002/300020001
+  Orange: r5c1=2 r5c6=3 r6c3=1 r6c6=2
+  Red: r4c2=3 r4c5=1 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=5 r4c9=9 r5c2=59 r5c3=9 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c4=9 r6c5=59 r6c7=6 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=78 r8c3=5 r8c6=479 r8c7=7 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=7 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c2<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>7 since with it, r5c2,r5c3,r5c5 need 3 distinct digits, have {59}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>5 since with it, r5c2,r5c3 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c2<>5 since with it, r6c4,r6c5 need 2 distinct digits, have {9}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c5<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c1<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c6<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c6<>9 since with it, r8c1,r8c7 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c8<>8 since with it, r8c2,r8c7 need 2 distinct digits, have {7}
+  Sweep 1 r9 r9c3<>7 since with it, r9c6 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c3<>8 since with it, r9c4,r9c6 need 2 distinct digits, have {7}
+  Sweep 1 r9 r9c4<>7 since with it, r9c6 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c7<>7 since with it, r9c6 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 c4 r7c4<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 c6 r3c6<>7 since with it, r9c6 need 1 distinct digits, have {-}
+  Sweep 1 b8 r7c4<>7 since with it, r9c6 need 1 distinct digits, have {-}
+  FAIL sweep 1: r7c4 has no remaining digit.
+
+Case 26  000201300/123000000/000300120/030010200/200030010/001002030/012000003/000103002/300020001
+  Orange: r5c1=2 r5c5=3 r6c3=1 r6c6=2
+  Red: r4c2=3 r4c5=1 r5c8=1 r6c8=3
+  Digit 4: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c2 r8c6 r9c3  blocked at r8c6=3
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c3 r8c2 r9c6  blocked at r6c3=1
+
+Case 27  000201300/123000000/000300120/031000200/200003010/000012030/012000003/000130002/300020001
+  Orange: r5c1=2 r5c6=3 r6c5=1 r6c6=2
+  Red: r4c2=3 r4c3=1 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c8=5 r4c9=9 r5c2=579 r5c3=79 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=9 r6c7=56 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c6=49 r8c7=7 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=45 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c5,r4c8 need 2 distinct digits, have {5}
+  Sweep 1 r4 r4c5<>5 since with it, r4c8 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>7 since with it, r5c2,r5c3,r5c5 need 3 distinct digits, have {59}
+  Sweep 1 r5 r5c4<>9 since with it, r5c2,r5c3,r5c5 need 3 distinct digits, have {57}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c4 need 2 distinct digits, have {9}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c7<>5 since with it, r6c2,r6c3,r6c4 need 3 distinct digits, have {49}
+  Sweep 1 r8 r8c1<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>4 since with it, r8c1,r8c6,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c6<>9 since with it, r8c1,r8c7 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c8<>8 since with it, r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+  Sweep 1 c4 r7c4<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 c7 r9c7<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>5 since with it, r4c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c5<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 2 r7 r7c1<>7 since with it, r7c4,r7c8 need 2 distinct digits, have {8}
+  Sweep 2 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c6<>7 since with it, r7c4,r7c8 need 2 distinct digits, have {8}
+  Sweep 2 r7 r7c6<>9 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 2 r9 r9c3<>4 since with it, r9c6,r9c7 need 2 distinct digits, have {5}
+  Sweep 2 r9 r9c4<>8 since with it, r9c3,r9c6,r9c7 need 3 distinct digits, have {45}
+  Sweep 2 r9 r9c6<>5 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 2 c1 r7c1<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  FAIL sweep 2 c2: r1c2,r3c2,r5c2,r6c2,r8c2 need 5 distinct digits, have {5789}
+
+Case 28  000201300/123000000/000300120/031000200/200030010/000012030/012000003/000103002/300020001
+  Orange: r5c1=2 r5c5=3 r6c5=1 r6c6=2
+  Red: r4c2=3 r4c3=1 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c8=- r4c9=9 r5c2=579 r5c3=79 r5c4=679 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=9 r6c7=56 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c5=9 r8c7=7 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=45 r9c7=7 r9c8=9
+  FAIL sweep 1 r4: r4c8 need 1 distinct digits, have {-}
+
+Case 29  000201300/123000000/000300120/001030200/230000010/000012030/012000003/000103002/300020001
+  Orange: r5c1=2 r5c2=3 r6c5=1 r6c6=2
+  Red: r4c3=1 r4c5=3 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c2=57 r4c4=4 r4c6=8 r4c8=5 r4c9=9 r5c3=9 r5c4=679 r5c5=579 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=9 r6c7=56 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c5=79 r8c7=7 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c2,r4c8 need 2 distinct digits, have {5}
+  Sweep 1 r4 r4c2<>5 since with it, r4c8 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>7 since with it, r5c3,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c3,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c6<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c7<>5 since with it, r6c2,r6c4 need 2 distinct digits, have {9}
+  FAIL sweep 1 r8: r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+
+Case 30  000201300/231000000/000300120/103000200/020003010/000012030/012000003/000130002/300020001
+  Orange: r5c2=2 r5c6=3 r6c5=1 r6c6=2
+  Red: r4c1=1 r4c3=3 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=89 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=89 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=57 r4c4=4 r4c5=7 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c3=79 r5c4=79 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c7=5 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=8 r9c2=6 r9c3=478 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c2<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>5 since with it, r4c2,r4c5 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c2<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c3,r6c7 need 3 distinct digits, have {45}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c2,r8c6,r8c8 need 4 distinct digits, have {489}
+  Sweep 1 c5 r3c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r9c7<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 b7 r8c2<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 1 b7 r8c2<>9 since with it, r7c1,r8c1 need 2 distinct digits, have {7}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 2 r3 r3c6<>9 since with it, r3c2,r3c5 need 2 distinct digits, have {8}
+  Sweep 2 r5 r5c3<>9 since with it, r5c4 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c4<>7 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {59}
+  Sweep 2 r7 r7c4<>9 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {57}
+  Sweep 2 r7 r7c6<>5 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 2 r8 r8c6<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 r9 r9c3<>8 since with it, r9c4,r9c7 need 2 distinct digits, have {7}
+  Sweep 2 r9 r9c4<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 2 r9 r9c6<>4 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 2 r9 r9c6<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 2 c2 r1c2<>8 since with it, r3c2,r6c2,r8c2 need 3 distinct digits, have {49}
+  Sweep 2 c2 r1c2<>9 since with it, r6c2,r8c2 need 2 distinct digits, have {4}
+  Sweep 2 c2 r3c2<>9 since with it, r6c2,r8c2 need 2 distinct digits, have {4}
+  Sweep 2 c2 r6c2<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 b7 r9c3<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  FAIL sweep 2: r9c3 has no remaining digit.
+
+Case 31  000201300/231000000/000300120/103000200/020030010/000012030/012000003/000103002/300020001
+  Orange: r5c2=2 r5c5=3 r6c5=1 r6c6=2
+  Red: r4c1=1 r4c3=3 r5c8=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=2, r6c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=1, r6c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=2, r6c5=1, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=3, r4c7=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=3
+
+Case 32  000201300/231000000/000300120/100030200/023000010/000012030/012000003/000103002/300020001
+  Orange: r5c2=2 r5c3=3 r6c5=1 r6c6=2
+  Red: r4c1=1 r4c5=3 r5c8=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=57 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c4=79 r5c5=579 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c7=5 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=67 r8c8=8 r9c2=6 r9c3=8 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c2<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>5 since with it, r4c2,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c4,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c2<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2,r6c7 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c7 need 2 distinct digits, have {5}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r9 r9c4<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r3c6,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r3c6,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 c7 r9c7<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  FAIL sweep 1: r9c7 has no remaining digit.
+
+Case 33  000201300/213000000/000300210/020030100/030010020/001002030/102000003/000103002/300020001
+  Orange: r5c2=3 r5c5=1 r6c3=1 r6c6=2
+  Red: r4c2=2 r4c5=3 r5c8=2 r6c8=3
+  Digit 4: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c2 r8c6 r9c3  blocked at r8c6=3
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c3 r8c2 r9c6  blocked at r6c3=1
+
+Case 34  000201300/213000000/000300210/020030100/031000020/000012030/102000003/000103002/300020001
+  Orange: r5c2=3 r5c3=1 r6c5=1 r6c6=2
+  Red: r4c2=2 r4c5=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c4=679 r5c5=579 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c4,r5c6 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c4,r5c6 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r4c3,r9c3 need 2 distinct digits, have {7}
+  Sweep 1 c3 r9c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r5c1<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  FAIL sweep 1: r8c7 has no remaining digit.
+
+Case 35  000201300/213000000/000300210/031000020/020013000/000002130/102000003/000130002/300020001
+  Orange: r5c2=2 r5c5=1 r5c6=3 r6c6=2
+  Red: r4c2=3 r4c3=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c7=6 r4c9=9 r5c1=679 r5c3=79 r5c4=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c5<>7 since with it, r4c1,r4c7 need 2 distinct digits, have {6}
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c8<>6 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c5 need 2 distinct digits, have {9}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4,r9c6 need 3 distinct digits, have {48}
+  Sweep 1 c2 r8c2<>7 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {89}
+  Sweep 1 c2 r8c2<>8 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {79}
+  Sweep 1 c2 r8c2<>9 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {78}
+  Sweep 1 c5 r1c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c5 r3c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 2 r5 r5c3<>7 since with it, r5c4 need 1 distinct digits, have {-}
+  FAIL sweep 2 r8: r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+
+Case 36  000201300/213000000/000300210/021030000/030010020/000002130/102000003/000103002/300020001
+  Orange: r5c2=3 r5c5=1 r6c6=2
+  Red: r4c2=2 r4c3=1 r4c5=3 r5c8=2 r6c7=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=2, r4c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=2, r4c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=3, r6c7=1, r4c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=1, r6c7=1, r4c2=2
+
+Case 37  000201300/213000000/000300210/030010020/021003000/000002130/102000003/000130002/300020001
+  Orange: r5c2=2 r5c3=1 r5c6=3 r6c6=2
+  Red: r4c2=3 r4c5=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c7=56 r4c9=9 r5c1=69 r5c4=79 r5c5=579 r5c7=8 r5c8=6 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=457 r9c7=7 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c7<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>6 since with it, r5c8 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>9 since with it, r5c1,r5c8 need 2 distinct digits, have {6}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c4,r5c8 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c8 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c5 need 2 distinct digits, have {9}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c8<>8 since with it, r7c2,r7c4,r7c6 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c3<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c3<>8 since with it, r9c4,r9c7 need 2 distinct digits, have {7}
+  Sweep 1 r9 r9c4<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>4 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 1 c2 r8c2<>7 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {89}
+  Sweep 1 c2 r8c2<>8 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {79}
+  Sweep 1 c2 r8c2<>9 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {78}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c5 r1c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c5 r3c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c6 r8c6<>7 since with it, r3c6,r7c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r8c6<>9 since with it, r3c6,r7c6 need 2 distinct digits, have {7}
+  Sweep 1 c7 r8c7<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>6 since with it, r5c8 need 1 distinct digits, have {-}
+  FAIL sweep 2 r8: r8c2,r8c6 need 2 distinct digits, have {4}
+
+Case 38  000201300/213000000/000300210/030010020/021030000/000002130/102000003/000103002/300020001
+  Orange: r5c2=2 r5c3=1 r5c5=3 r6c6=2
+  Red: r4c2=3 r4c5=1 r6c7=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=2, r4c8=2
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=3, r4c8=2
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r4c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r4c2=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=2, r6c7=1, r4c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=3, r6c7=1, r4c2=3
+
+Case 39  000201300/231000000/000300210/023000100/000013020/010002030/102000003/000130002/300020001
+  Orange: r5c5=1 r5c6=3 r6c2=1 r6c6=2
+  Red: r4c2=2 r4c3=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c2=579 r5c3=79 r5c4=679 r5c7=8 r5c9=4 r6c1=8 r6c3=49 r6c4=69 r6c5=59 r6c7=56 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c6=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r5 r5c2<>7 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c2<>9 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c5,r6c7 need 3 distinct digits, have {56}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c6 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c6,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c6 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c6 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c6,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c6 r7c6<>7 since with it, r3c6,r8c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r3c6,r8c6 need 2 distinct digits, have {7}
+  Sweep 2 r7 r7c2<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c4<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c8<>5 since with it, r7c6 need 1 distinct digits, have {-}
+  FAIL sweep 2 c7: r6c7,r8c7,r9c7 need 3 distinct digits, have {56}
+
+Case 40  000201300/231000000/000300210/020030100/003010020/010002030/102000003/000103002/300020001
+  Orange: r5c3=3 r5c5=1 r6c2=1 r6c6=2
+  Red: r4c2=2 r4c5=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c2=59 r5c4=679 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c3=49 r6c4=69 r6c5=59 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c2<>9 since with it, r5c1,r5c4,r5c6 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c5<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r4c3,r9c3 need 2 distinct digits, have {7}
+  Sweep 1 c3 r9c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r5c1<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  FAIL sweep 1: r8c7 has no remaining digit.
+
+Case 41  000201300/231000000/000300210/023000100/010003020/000012030/102000003/000130002/300020001
+  Orange: r5c2=1 r5c6=3 r6c5=1 r6c6=2
+  Red: r4c2=2 r4c3=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=7 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c3=79 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c5 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c4,r6c7 need 3 distinct digits, have {69}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4,r9c6 need 3 distinct digits, have {48}
+  Sweep 1 c2 r8c2<>7 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {89}
+  Sweep 1 c2 r8c2<>8 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {79}
+  Sweep 1 c2 r8c2<>9 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {78}
+  Sweep 1 c5 r1c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 c5 r3c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  FAIL sweep 2 r8: r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+
+Case 42  000201300/231000000/000300210/023000100/010030020/000012030/102000003/000103002/300020001
+  Orange: r5c2=1 r5c5=3 r6c5=1 r6c6=2
+  Red: r4c2=2 r4c3=3 r5c8=2 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=1, r6c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=2
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=2, r6c5=1, r4c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=1, r6c5=1, r4c7=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=3, r4c7=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=3, r4c2=2
+
+Case 43  000201300/231000000/000300210/020030100/013000020/000012030/102000003/000103002/300020001
+  Orange: r5c2=1 r5c3=3 r6c5=1 r6c6=2
+  Red: r4c2=2 r4c5=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c4=679 r5c5=579 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c7=6 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c1,r5c4,r5c6 need 3 distinct digits, have {69}
+  Sweep 1 r5 r5c5<>9 since with it, r5c1,r5c4,r5c6 need 3 distinct digits, have {67}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4,r6c7 need 2 distinct digits, have {6}
+  Sweep 1 r6 r6c4<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r4c3,r9c3 need 2 distinct digits, have {7}
+  Sweep 1 c3 r9c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r5c1<>6 since with it, r4c1,r4c3 need 2 distinct digits, have {7}
+  FAIL sweep 1: r8c7 has no remaining digit.
+
+Case 44  000201300/231000000/000300210/013000020/020013000/000002130/102000003/000130002/300020001
+  Orange: r5c2=2 r5c5=1 r5c6=3 r6c6=2
+  Red: r4c2=1 r4c3=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c7=6 r4c9=9 r5c1=679 r5c3=79 r5c4=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c5<>7 since with it, r4c1,r4c7 need 2 distinct digits, have {6}
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c8<>6 since with it, r5c1,r5c3,r5c4 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c5 need 2 distinct digits, have {9}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c2<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c2,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4,r9c6 need 3 distinct digits, have {48}
+  Sweep 1 c2 r8c2<>7 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {89}
+  Sweep 1 c2 r8c2<>8 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {79}
+  Sweep 1 c2 r8c2<>9 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {78}
+  Sweep 1 c5 r1c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c5 r3c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c7 r8c7<>6 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r8c8<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 2 r5 r5c3<>7 since with it, r5c4 need 1 distinct digits, have {-}
+  FAIL sweep 2 r8: r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+
+Case 45  000201300/231000000/000300210/010030020/023010000/000002130/102000003/000103002/300020001
+  Orange: r5c2=2 r5c3=3 r5c5=1 r6c6=2
+  Red: r4c2=1 r4c5=3 r6c7=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=2, r4c8=2
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=1, r4c8=2
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r4c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r4c2=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=2, r6c7=1, r4c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=1, r6c7=1, r4c2=1
+
+Case 46  000201300/231000000/000300210/023010000/010003020/000002130/102000003/000130002/300020001
+  Orange: r5c2=1 r5c6=3 r6c6=2
+  Red: r4c2=2 r4c3=3 r4c5=1 r5c8=2 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=7 r4c4=4 r4c6=8 r4c7=56 r4c8=56 r4c9=9 r5c1=69 r5c3=9 r5c4=79 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=9 r6c9=7 r7c2=789 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=9 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r5 r5c1<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c5 need 2 distinct digits, have {9}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c6<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  Sweep 1 c2 r8c2<>7 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {89}
+  Sweep 1 c2 r8c2<>8 since with it, r1c2,r3c2,r7c2 need 3 distinct digits, have {79}
+  Sweep 1 c3 r1c3<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r9c3<>4 since with it, r5c3,r6c3 need 2 distinct digits, have {9}
+  Sweep 1 c5 r1c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 c5 r3c5<>9 since with it, r6c5 need 1 distinct digits, have {-}
+  Sweep 1 b7 r7c2<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  Sweep 2 r1 r1c2<>7 since with it, r1c3,r1c5 need 2 distinct digits, have {8}
+  Sweep 2 r1 r1c2<>8 since with it, r1c3,r1c5 need 2 distinct digits, have {7}
+  Sweep 2 r8 r8c6<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 r8 r8c7<>7 since with it, r8c2,r8c6 need 2 distinct digits, have {4}
+  Sweep 2 r8 r8c8<>6 since with it, r8c2,r8c6,r8c7 need 3 distinct digits, have {47}
+  Sweep 2 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 2 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 2 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 2 c4 r7c4<>7 since with it, r5c4 need 1 distinct digits, have {-}
+  Sweep 2 c4 r7c4<>8 since with it, r5c4,r9c4 need 2 distinct digits, have {7}
+  Sweep 2 c4 r9c4<>7 since with it, r5c4 need 1 distinct digits, have {-}
+  Sweep 2 b2 r3c6<>7 since with it, r1c5,r3c5 need 2 distinct digits, have {8}
+  Sweep 3 r3 r3c2<>9 since with it, r3c6 need 1 distinct digits, have {-}
+  Sweep 3 r7 r7c6<>9 since with it, r7c4 need 1 distinct digits, have {-}
+  Sweep 3 r9 r9c3<>8 since with it, r9c4 need 1 distinct digits, have {-}
+  Sweep 3 c6 r7c6<>7 since with it, r8c6 need 1 distinct digits, have {-}
+  FAIL sweep 3 c7: r4c7,r8c7,r9c7 need 3 distinct digits, have {56}
+
+Case 47  000201300/231000000/000300210/023010000/010030020/000002130/102000003/000103002/300020001
+  Orange: r5c2=1 r5c5=3 r6c6=2
+  Red: r4c2=2 r4c3=3 r4c5=1 r5c8=2 r6c7=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=2, r4c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=2, r4c2=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=1, r6c7=1, r4c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=3, r6c7=1, r4c2=2
+
+Case 48  000201300/123000000/000300210/230000100/000013020/001002030/012000003/000130002/300020001
+  Orange: r5c5=1 r5c6=3 r6c3=1 r6c6=2
+  Red: r4c1=2 r4c2=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c3=7 r4c4=4 r4c5=57 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c2=579 r5c3=79 r5c4=79 r5c7=8 r5c9=4 r6c1=8 r6c2=49 r6c4=69 r6c5=59 r6c7=5 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=789 r8c3=5 r8c6=479 r8c7=67 r8c8=8 r9c2=6 r9c3=478 r9c4=78 r9c6=57 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c5<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>5 since with it, r4c3,r4c5 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c2<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c2<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c2<>9 since with it, r6c5,r6c7 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c5,r6c7 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c5<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c6<>7 since with it, r8c1,r8c2,r8c8 need 3 distinct digits, have {89}
+  Sweep 1 r8 r8c6<>9 since with it, r8c1,r8c2,r8c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c2,r8c8 need 3 distinct digits, have {89}
+  Sweep 1 r9 r9c3<>7 since with it, r9c6,r9c7 need 2 distinct digits, have {5}
+  Sweep 1 r9 r9c3<>8 since with it, r9c4,r9c6,r9c7 need 3 distinct digits, have {57}
+  Sweep 1 r9 r9c4<>7 since with it, r9c6,r9c7 need 2 distinct digits, have {5}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>9 since with it, r4c3,r5c3 need 2 distinct digits, have {7}
+  Sweep 1 c3 r5c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c7 r9c7<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 b7 r8c2<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 1 b7 r8c2<>9 since with it, r7c1,r8c1 need 2 distinct digits, have {7}
+  FAIL sweep 1: r8c2 has no remaining digit.
+
+Case 49  000201300/123000000/000300210/200030100/030010020/001002030/012000003/000103002/300020001
+  Orange: r5c2=3 r5c5=1 r6c3=1 r6c6=2
+  Red: r4c1=2 r4c5=3 r5c8=2 r6c8=3
+  Digit 4: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c2 r8c6 r9c3  blocked at r8c6=3
+    r1c8 r2c5 r3c1 r4c4 r5c9 r7c7 r6c3 r8c2 r9c6  blocked at r6c3=1
+
+Case 50  000201300/123000000/000300210/230000100/001003020/000012030/012000003/000130002/300020001
+  Orange: r5c3=1 r5c6=3 r6c5=1 r6c6=2
+  Red: r4c1=2 r4c2=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c3=7 r4c4=4 r4c5=57 r4c6=8 r4c8=56 r4c9=9 r5c1=679 r5c2=579 r5c4=79 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c7=5 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=67 r8c8=8 r9c2=6 r9c3=478 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c5<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>5 since with it, r4c3,r4c5 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>7 since with it, r5c2,r5c4,r5c5 need 3 distinct digits, have {59}
+  Sweep 1 r5 r5c1<>9 since with it, r5c2,r5c4,r5c5 need 3 distinct digits, have {57}
+  Sweep 1 r6 r6c2<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c3,r6c7 need 3 distinct digits, have {45}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c2,r8c6,r8c8 need 4 distinct digits, have {489}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r9c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c7 r9c7<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r5c2<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 b7 r8c2<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 1 b7 r8c2<>9 since with it, r7c1,r8c1 need 2 distinct digits, have {7}
+  Sweep 2 r7 r7c4<>7 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {59}
+  Sweep 2 r7 r7c4<>9 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {57}
+  Sweep 2 r7 r7c6<>5 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 2 r8 r8c6<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 r9 r9c3<>8 since with it, r9c4,r9c7 need 2 distinct digits, have {7}
+  Sweep 2 r9 r9c4<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 2 r9 r9c6<>4 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 2 r9 r9c6<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 2 c2 r1c2<>9 since with it, r6c2,r8c2 need 2 distinct digits, have {4}
+  Sweep 2 c2 r3c2<>9 since with it, r6c2,r8c2 need 2 distinct digits, have {4}
+  Sweep 2 c2 r5c2<>9 since with it, r6c2,r8c2 need 2 distinct digits, have {4}
+  Sweep 2 c2 r6c2<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 c5 r5c5<>5 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 2 b7 r9c3<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  FAIL sweep 2: r9c3 has no remaining digit.
+
+Case 51  000201300/123000000/000300210/230000100/001030020/000012030/012000003/000103002/300020001
+  Orange: r5c3=1 r5c5=3 r6c5=1 r6c6=2
+  Red: r4c1=2 r4c2=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c3=7 r4c4=4 r4c5=57 r4c6=8 r4c8=6 r4c9=9 r5c1=679 r5c2=579 r5c4=79 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=69 r6c7=5 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=4789 r8c3=5 r8c5=79 r8c7=67 r8c8=8 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=7 r9c8=9
+  Sweep 1 r4 r4c5<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c1<>7 since with it, r5c4,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c2<>7 since with it, r5c4,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c2<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>7 since with it, r7c1,r7c6 need 2 distinct digits, have {9}
+  Sweep 1 r7 r7c4<>9 since with it, r7c1,r7c6 need 2 distinct digits, have {7}
+  Sweep 1 r7 r7c8<>8 since with it, r7c1,r7c4,r7c6 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  FAIL sweep 1 r9: r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+
+Case 52  000201300/123000000/000300210/200030100/031000020/000012030/012000003/000103002/300020001
+  Orange: r5c2=3 r5c3=1 r6c5=1 r6c6=2
+  Red: r4c1=2 r4c5=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=57 r4c3=7 r4c4=4 r4c6=8 r4c8=56 r4c9=9 r5c1=69 r5c4=79 r5c5=579 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=69 r6c7=5 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=67 r8c8=8 r9c2=6 r9c3=8 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c2<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r4 r4c8<>5 since with it, r4c2,r4c3 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c1<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c5<>7 since with it, r5c4,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c2<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2,r6c7 need 2 distinct digits, have {5}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c7 need 2 distinct digits, have {5}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r9 r9c4<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r3c6,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r3c6,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 c7 r9c7<>5 since with it, r6c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  FAIL sweep 1: r9c7 has no remaining digit.
+
+Case 53  000201300/123000000/000300210/031000020/200013000/000002130/012000003/000130002/300020001
+  Orange: r5c1=2 r5c5=1 r5c6=3 r6c6=2
+  Red: r4c2=3 r4c3=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c7=5 r4c9=9 r5c2=579 r5c3=79 r5c4=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c6=49 r8c7=67 r8c8=8 r9c2=6 r9c3=478 r9c4=78 r9c6=45 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c5,r4c7 need 2 distinct digits, have {5}
+  Sweep 1 r4 r4c5<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c2<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c2<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c8<>5 since with it, r5c2,r5c3,r5c4 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c3,r6c5 need 3 distinct digits, have {45}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c2,r8c6,r8c8 need 4 distinct digits, have {489}
+  Sweep 1 c7 r9c7<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 b7 r8c2<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 2 r7 r7c4<>7 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {59}
+  Sweep 2 r7 r7c4<>9 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {57}
+  Sweep 2 r7 r7c6<>5 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 2 r8 r8c1<>9 since with it, r8c2,r8c6 need 2 distinct digits, have {4}
+  Sweep 2 r8 r8c6<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 r9 r9c3<>8 since with it, r9c4,r9c7 need 2 distinct digits, have {7}
+  Sweep 2 r9 r9c4<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 2 r9 r9c6<>4 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 2 c2 r1c2<>9 since with it, r5c2,r6c2,r8c2 need 3 distinct digits, have {45}
+  Sweep 2 c2 r3c2<>9 since with it, r5c2,r6c2,r8c2 need 3 distinct digits, have {45}
+  Sweep 2 c2 r6c2<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 c2 r6c2<>5 since with it, r5c2 need 1 distinct digits, have {-}
+  Sweep 2 c5 r1c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 2 c5 r3c5<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 2 c5 r6c5<>9 since with it, r1c5,r3c5,r4c5 need 3 distinct digits, have {78}
+  Sweep 2 b4 r5c3<>9 since with it, r5c2,r6c2,r6c3 need 3 distinct digits, have {45}
+  Sweep 2 b5 r5c4<>7 since with it, r4c5 need 1 distinct digits, have {-}
+  Sweep 2 b7 r9c3<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  FAIL sweep 2: r9c3 has no remaining digit.
+
+Case 54  000201300/123000000/000300210/001030020/230010000/000002130/012000003/000103002/300020001
+  Orange: r5c1=2 r5c2=3 r5c5=1 r6c6=2
+  Red: r4c3=1 r4c5=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c2=57 r4c4=4 r4c6=8 r4c7=- r4c9=9 r5c3=9 r5c4=79 r5c6=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=478 r8c3=5 r8c5=79 r8c7=67 r8c8=8 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  FAIL sweep 1 r4: r4c7 need 1 distinct digits, have {-}
+
+Case 55  000201300/123000000/000300210/201030000/030010020/000002130/012000003/000103002/300020001
+  Orange: r5c2=3 r5c5=1 r6c6=2
+  Red: r4c1=2 r4c3=1 r4c5=3 r5c8=2 r6c7=1 r6c8=3
+  Digit 5: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c2 r6c5 r4c8  blocked at r5c2=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c5 r6c2 r4c8  blocked at r5c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c2 r4c5  blocked at r5c8=2, r4c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c6 r9c7 r5c8 r6c5 r4c2  blocked at r5c8=2
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c5 r4c7  blocked at r5c2=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c2 r6c7 r4c5  blocked at r5c2=3, r6c7=1, r4c5=3
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c2 r4c7  blocked at r5c5=1
+    r1c1 r2c4 r3c9 r8c3 r7c8 r9c6 r5c5 r6c7 r4c2  blocked at r5c5=1, r6c7=1
+
+Case 56  000201300/123000000/000300210/030010020/201003000/000002130/012000003/000130002/300020001
+  Orange: r5c1=2 r5c3=1 r5c6=3 r6c6=2
+  Red: r4c2=3 r4c5=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c7=5 r4c9=9 r5c2=59 r5c4=79 r5c5=579 r5c7=8 r5c8=6 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c6=479 r8c7=67 r8c8=8 r9c2=6 r9c3=478 r9c4=78 r9c6=457 r9c7=7 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c3,r6c5 need 3 distinct digits, have {45}
+  Sweep 1 r7 r7c4<>7 since with it, r7c1,r7c6 need 2 distinct digits, have {9}
+  Sweep 1 r7 r7c4<>9 since with it, r7c1,r7c6 need 2 distinct digits, have {7}
+  Sweep 1 r7 r7c8<>8 since with it, r7c1,r7c4,r7c6 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c2,r8c6,r8c8 need 4 distinct digits, have {489}
+  Sweep 1 r9 r9c3<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c3<>8 since with it, r9c4,r9c7 need 2 distinct digits, have {7}
+  Sweep 1 r9 r9c4<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>4 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r8c6<>7 since with it, r3c6,r7c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r8c6<>9 since with it, r3c6,r7c6 need 2 distinct digits, have {7}
+  Sweep 1 b7 r8c2<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  FAIL sweep 2 r8: r8c2,r8c6 need 2 distinct digits, have {4}
+
+Case 57  000201300/123000000/000300210/030010020/201030000/000002130/012000003/000103002/300020001
+  Orange: r5c1=2 r5c3=1 r5c5=3 r6c6=2
+  Red: r4c2=3 r4c5=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c7=5 r4c9=9 r5c2=59 r5c4=79 r5c6=79 r5c7=8 r5c8=6 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c5=79 r8c7=67 r8c8=8 r9c2=6 r9c3=78 r9c4=78 r9c6=457 r9c7=7 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c2<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c5<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>7 since with it, r7c1,r7c6 need 2 distinct digits, have {9}
+  Sweep 1 r7 r7c4<>9 since with it, r7c1,r7c6 need 2 distinct digits, have {7}
+  Sweep 1 r7 r7c8<>8 since with it, r7c1,r7c4,r7c6 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  FAIL sweep 1 r9: r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+
+Case 58  000201300/123000000/000300210/230010000/001003020/000002130/012000003/000130002/300020001
+  Orange: r5c3=1 r5c6=3 r6c6=2
+  Red: r4c1=2 r4c2=3 r4c5=1 r5c8=2 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=89 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c3=7 r4c4=4 r4c6=8 r4c7=56 r4c8=56 r4c9=9 r5c1=69 r5c2=59 r5c4=79 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c6=479 r8c7=67 r8c8=68 r9c2=6 r9c3=48 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r5 r5c1<>9 since with it, r5c2,r5c4,r5c5 need 3 distinct digits, have {57}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c3,r6c5 need 3 distinct digits, have {45}
+  Sweep 1 b7 r8c2<>9 since with it, r7c1,r8c1 need 2 distinct digits, have {7}
+  SURVIVES. Target seats r2c1,r2c2,r2c3,r4c3,r4c5,r5c3: 1, 2, 3, 7, 1, 1
+
+Case 59  000201300/123000000/000300210/230010000/001030020/000002130/012000003/000103002/300020001
+  Orange: r5c3=1 r5c5=3 r6c6=2
+  Red: r4c1=2 r4c2=3 r4c5=1 r5c8=2 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=89 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c3=7 r4c4=4 r4c6=8 r4c7=56 r4c8=56 r4c9=9 r5c1=69 r5c2=59 r5c4=79 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=8 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r5 r5c1<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c2<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c5<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c4<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c2 r1c2<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 c2 r3c2<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r3c6,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r3c6,r5c6 need 2 distinct digits, have {7}
+  Sweep 2 r1 r1c5<>9 since with it, r1c3 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c4<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c8<>5 since with it, r7c6 need 1 distinct digits, have {-}
+  Sweep 2 c4 r5c4<>7 since with it, r9c4 need 1 distinct digits, have {-}
+  Sweep 2 c4 r7c4<>7 since with it, r9c4 need 1 distinct digits, have {-}
+  Sweep 2 c4 r7c4<>9 since with it, r5c4,r9c4 need 2 distinct digits, have {7}
+  FAIL sweep 2 c7: r4c7,r8c7,r9c7 need 3 distinct digits, have {56}
+
+Case 60  000201300/231000000/000300210/023000100/100003020/000012030/012000003/000130002/300020001
+  Orange: r5c1=1 r5c6=3 r6c5=1 r6c6=2
+  Red: r4c2=2 r4c3=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c8=5 r4c9=9 r5c2=579 r5c3=79 r5c4=679 r5c5=579 r5c7=8 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=9 r6c7=56 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c6=49 r8c7=7 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=45 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c5,r4c8 need 2 distinct digits, have {5}
+  Sweep 1 r4 r4c5<>5 since with it, r4c8 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>7 since with it, r5c2,r5c3,r5c5 need 3 distinct digits, have {59}
+  Sweep 1 r5 r5c4<>9 since with it, r5c2,r5c3,r5c5 need 3 distinct digits, have {57}
+  Sweep 1 r6 r6c2<>4 since with it, r6c3,r6c4 need 2 distinct digits, have {9}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c7<>5 since with it, r6c2,r6c3,r6c4 need 3 distinct digits, have {49}
+  Sweep 1 r8 r8c1<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>4 since with it, r8c1,r8c6,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c6<>9 since with it, r8c1,r8c7 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c8<>8 since with it, r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+  Sweep 1 c4 r7c4<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 c7 r9c7<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>5 since with it, r4c8 need 1 distinct digits, have {-}
+  Sweep 1 b5 r5c5<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 2 r7 r7c1<>7 since with it, r7c4,r7c8 need 2 distinct digits, have {8}
+  Sweep 2 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c6<>7 since with it, r7c4,r7c8 need 2 distinct digits, have {8}
+  Sweep 2 r7 r7c6<>9 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 2 r9 r9c3<>4 since with it, r9c6,r9c7 need 2 distinct digits, have {5}
+  Sweep 2 r9 r9c4<>8 since with it, r9c3,r9c6,r9c7 need 3 distinct digits, have {45}
+  Sweep 2 r9 r9c6<>5 since with it, r9c7 need 1 distinct digits, have {-}
+  Sweep 2 c1 r7c1<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  FAIL sweep 2 c2: r1c2,r3c2,r5c2,r6c2,r8c2 need 5 distinct digits, have {5789}
+
+Case 61  000201300/231000000/000300210/023000100/100030020/000012030/012000003/000103002/300020001
+  Orange: r5c1=1 r5c5=3 r6c5=1 r6c6=2
+  Red: r4c2=2 r4c3=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c4=4 r4c5=57 r4c6=8 r4c8=- r4c9=9 r5c2=579 r5c3=79 r5c4=679 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=9 r6c7=56 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=79 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c5=9 r8c7=7 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=45 r9c7=7 r9c8=9
+  FAIL sweep 1 r4: r4c8 need 1 distinct digits, have {-}
+
+Case 62  000201300/231000000/000300210/020030100/103000020/000012030/012000003/000103002/300020001
+  Orange: r5c1=1 r5c3=3 r6c5=1 r6c6=2
+  Red: r4c2=2 r4c5=3 r5c8=2 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c3=7 r4c4=4 r4c6=8 r4c8=5 r4c9=9 r5c2=9 r5c4=679 r5c5=579 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=59 r6c3=49 r6c4=9 r6c7=6 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=478 r8c3=5 r8c5=79 r8c7=7 r8c8=68 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>7 since with it, r5c2,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c4<>9 since with it, r5c2 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c2,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c2 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c6<>9 since with it, r5c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c2<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c3<>9 since with it, r6c4 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {78}
+  FAIL sweep 1 r8: r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+
+Case 63  000201300/231000000/000300210/103000020/020013000/000002130/012000003/000130002/300020001
+  Orange: r5c2=2 r5c5=1 r5c6=3 r6c6=2
+  Red: r4c1=1 r4c3=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=89 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=89 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=57 r4c4=4 r4c5=57 r4c6=8 r4c7=6 r4c9=9 r5c1=679 r5c3=79 r5c4=79 r5c7=8 r5c8=5 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=4789 r8c3=5 r8c6=479 r8c7=7 r8c8=68 r9c2=6 r9c3=478 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r5 r5c1<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c1<>9 since with it, r5c3,r5c4 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c3,r6c5 need 3 distinct digits, have {45}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {78}
+  Sweep 1 r8 r8c1<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>4 since with it, r8c1,r8c6,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r8 r8c2<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c7 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c6<>7 since with it, r8c7 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c6<>9 since with it, r8c1,r8c7 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c8<>8 since with it, r8c1,r8c2,r8c6,r8c7 need 4 distinct digits, have {479}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4,r9c6 need 3 distinct digits, have {48}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 2 c1 r7c1<>9 since with it, r8c1 need 1 distinct digits, have {-}
+  Sweep 2 c2 r1c2<>8 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 c2 r1c2<>9 since with it, r3c2,r8c2 need 2 distinct digits, have {8}
+  Sweep 2 c2 r3c2<>8 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 c2 r4c2<>7 since with it, r1c2,r3c2,r8c2 need 3 distinct digits, have {89}
+  Sweep 2 c2 r6c2<>5 since with it, r1c2,r3c2,r4c2,r8c2 need 4 distinct digits, have {789}
+  Sweep 2 c2 r6c2<>9 since with it, r3c2,r8c2 need 2 distinct digits, have {8}
+  Sweep 2 c4 r9c4<>7 since with it, r5c4,r7c4 need 2 distinct digits, have {9}
+  Sweep 2 c6 r3c6<>7 since with it, r8c6,r9c6 need 2 distinct digits, have {4}
+  Sweep 2 c6 r9c6<>4 since with it, r8c6 need 1 distinct digits, have {-}
+  Sweep 2 b7 r9c3<>8 since with it, r8c2 need 1 distinct digits, have {-}
+  Sweep 2 b8 r7c4<>7 since with it, r8c6,r9c6 need 2 distinct digits, have {4}
+  Sweep 3 r1 r1c3<>7 since with it, r1c2 need 1 distinct digits, have {-}
+  FAIL sweep 3 r3: r3c2,r3c6 need 2 distinct digits, have {9}
+
+Case 64  000201300/231000000/000300210/100030020/023010000/000002130/012000003/000103002/300020001
+  Orange: r5c2=2 r5c3=3 r5c5=1 r6c6=2
+  Red: r4c1=1 r4c5=3 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c2=57 r4c3=7 r4c4=4 r4c6=8 r4c7=6 r4c9=9 r5c1=69 r5c4=79 r5c6=79 r5c7=8 r5c8=5 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=7 r8c8=68 r9c2=6 r9c3=8 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c2<>7 since with it, r4c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c1<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c5<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c4<>8 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 1 r7 r7c6<>7 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {89}
+  Sweep 1 r7 r7c6<>9 since with it, r7c1,r7c4,r7c8 need 3 distinct digits, have {78}
+  FAIL sweep 1 r8: r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+
+Case 65  000201300/231000000/000300210/120030000/003010020/000002130/012000003/000103002/300020001
+  Orange: r5c3=3 r5c5=1 r6c6=2
+  Red: r4c1=1 r4c2=2 r4c5=3 r5c8=2 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=89 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c3=7 r4c4=4 r4c6=8 r4c7=56 r4c8=56 r4c9=9 r5c1=69 r5c2=59 r5c4=79 r5c6=79 r5c7=8 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=489 r8c3=5 r8c5=79 r8c7=67 r8c8=68 r9c2=6 r9c3=8 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r5 r5c1<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r5 r5c2<>9 since with it, r5c4,r5c6 need 2 distinct digits, have {7}
+  Sweep 1 r6 r6c3<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r6 r6c5<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c2<>8 since with it, r8c1,r8c5,r8c7,r8c8 need 4 distinct digits, have {679}
+  Sweep 1 r8 r8c2<>9 since with it, r8c1,r8c5 need 2 distinct digits, have {7}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c5 need 2 distinct digits, have {9}
+  Sweep 1 r8 r8c8<>6 since with it, r8c1,r8c5,r8c7 need 3 distinct digits, have {79}
+  Sweep 1 r9 r9c4<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 r9 r9c6<>5 since with it, r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+  Sweep 1 r9 r9c6<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 r9 r9c7<>7 since with it, r9c3,r9c4 need 2 distinct digits, have {8}
+  Sweep 1 c2 r1c2<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 c2 r3c2<>9 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 1 c3 r1c3<>8 since with it, r9c3 need 1 distinct digits, have {-}
+  Sweep 1 c6 r7c6<>7 since with it, r3c6,r5c6 need 2 distinct digits, have {9}
+  Sweep 1 c6 r7c6<>9 since with it, r3c6,r5c6 need 2 distinct digits, have {7}
+  Sweep 2 r1 r1c5<>9 since with it, r1c3 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c4<>8 since with it, r7c6,r7c8 need 2 distinct digits, have {5}
+  Sweep 2 r7 r7c8<>5 since with it, r7c6 need 1 distinct digits, have {-}
+  Sweep 2 c4 r5c4<>7 since with it, r9c4 need 1 distinct digits, have {-}
+  Sweep 2 c4 r7c4<>7 since with it, r9c4 need 1 distinct digits, have {-}
+  Sweep 2 c4 r7c4<>9 since with it, r5c4,r9c4 need 2 distinct digits, have {7}
+  FAIL sweep 2 c7: r4c7,r8c7,r9c7 need 3 distinct digits, have {56}
+
+Case 66  000201300/231000000/000300210/003010020/120003000/000002130/012000003/000130002/300020001
+  Orange: r5c1=1 r5c2=2 r5c6=3 r6c6=2
+  Red: r4c3=3 r4c5=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c2=57 r4c4=4 r4c6=8 r4c7=5 r4c9=9 r5c3=9 r5c4=79 r5c5=579 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=459 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=58 r8c1=79 r8c2=478 r8c3=5 r8c6=479 r8c7=67 r8c8=8 r9c2=6 r9c3=478 r9c4=78 r9c6=457 r9c7=57 r9c8=9
+  Sweep 1 r4 r4c1<>7 since with it, r4c2,r4c7 need 2 distinct digits, have {5}
+  Sweep 1 r4 r4c2<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c4<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c5<>7 since with it, r5c3,r5c4 need 2 distinct digits, have {9}
+  Sweep 1 r5 r5c5<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 r5 r5c8<>5 since with it, r5c3,r5c4,r5c5 need 3 distinct digits, have {79}
+  Sweep 1 r6 r6c4<>9 since with it, r6c2,r6c3,r6c5 need 3 distinct digits, have {45}
+  Sweep 1 r8 r8c2<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 r8 r8c7<>7 since with it, r8c1,r8c2,r8c6,r8c8 need 4 distinct digits, have {489}
+  Sweep 1 c3 r1c3<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r6c3<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 c3 r9c3<>4 since with it, r5c3,r6c3 need 2 distinct digits, have {9}
+  Sweep 1 c7 r9c7<>5 since with it, r4c7 need 1 distinct digits, have {-}
+  Sweep 1 c8 r7c8<>8 since with it, r8c8 need 1 distinct digits, have {-}
+  Sweep 1 b4 r6c2<>4 since with it, r5c3,r6c3 need 2 distinct digits, have {9}
+  Sweep 1 b4 r6c2<>9 since with it, r5c3 need 1 distinct digits, have {-}
+  Sweep 1 b7 r8c2<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 1 b7 r9c3<>7 since with it, r7c1,r8c1 need 2 distinct digits, have {9}
+  Sweep 2 r6 r6c5<>5 since with it, r6c2 need 1 distinct digits, have {-}
+  Sweep 2 r7 r7c4<>7 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {59}
+  Sweep 2 r7 r7c4<>9 since with it, r7c1,r7c6,r7c8 need 3 distinct digits, have {57}
+  Sweep 2 r7 r7c6<>5 since with it, r7c8 need 1 distinct digits, have {-}
+  Sweep 2 r8 r8c6<>4 since with it, r8c2 need 1 distinct digits, have {-}
+  FAIL sweep 2 r9: r9c3,r9c4,r9c7 need 3 distinct digits, have {78}
+
+Case 67  000201300/231000000/000300210/003010020/120030000/000002130/012000003/000103002/300020001
+  Orange: r5c1=1 r5c2=2 r5c5=3 r6c6=2
+  Red: r4c3=3 r4c5=1 r6c7=1 r6c8=3
+  Initial remainder: r1c1=5 r1c2=789 r1c3=789 r1c5=789 r1c8=4 r1c9=6 r2c4=5 r2c5=4 r2c6=6 r2c7=9 r2c8=7 r2c9=8 r3c1=4 r3c2=789 r3c3=6 r3c5=789 r3c6=79 r3c9=5 r4c1=67 r4c2=57 r4c4=4 r4c6=8 r4c7=- r4c9=9 r5c3=9 r5c4=79 r5c6=79 r5c7=8 r5c8=56 r5c9=4 r6c1=8 r6c2=9 r6c3=49 r6c4=69 r6c5=59 r6c9=7 r7c1=79 r7c4=789 r7c5=6 r7c6=579 r7c7=4 r7c8=8 r8c1=79 r8c2=478 r8c3=5 r8c5=79 r8c7=67 r8c8=8 r9c2=6 r9c3=78 r9c4=78 r9c6=47 r9c7=57 r9c8=9
+  FAIL sweep 1 r4: r4c7 need 1 distinct digits, have {-}
+
+Case 68  000201300/231000000/000300210/023010000/100003020/000002130/012000003/000130002/300020001
+  Orange: r5c1=1 r5c6=3 r6c6=2
+  Red: r4c2=2 r4c3=3 r4c5=1 r5c8=2 r6c7=1 r6c8=3
+  Digit 6: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c4 r8c7 r4c1 r5c8  blocked at r5c8=2
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c4 r8c7 r4c8 r5c1  blocked at r5c1=1
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c4 r8c8 r4c7 r5c1  blocked at r5c1=1
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c7 r8c8 r4c1 r5c4  blocked at r6c7=1
+
+Case 69  000201300/231000000/000300210/023010000/100030020/000002130/012000003/000103002/300020001
+  Orange: r5c1=1 r5c5=3 r6c6=2
+  Red: r4c2=2 r4c3=3 r4c5=1 r5c8=2 r6c7=1 r6c8=3
+  Digit 6: every one-per-row/column/box placement collides. Templates and their occupied tuple seats:
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c4 r8c7 r4c1 r5c8  blocked at r5c8=2
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c4 r8c7 r4c8 r5c1  blocked at r5c1=1
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c4 r8c8 r4c7 r5c1  blocked at r5c1=1
+    r1c9 r2c6 r3c3 r7c5 r9c2 r6c7 r8c8 r4c1 r5c4  blocked at r6c7=1
