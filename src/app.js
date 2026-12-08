@@ -731,7 +731,7 @@
     const searchWorkerLifecycle = workerRuntime.createSearchWorkerLifecycle({
       state: appNamespace.workerState,
       diagnostics: appNamespace.searchDiagnostics,
-      workerPath: './src/search-worker.js?v=20261207-08',
+      workerPath: './src/search-worker.js?v=20261208-01',
       onProgressActivity: () => interactiveSearchProgress?.(),
     });
 

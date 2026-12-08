@@ -121,6 +121,40 @@
     return next;
   }
 
+  // Adjacent link views may share a junction cell. A ring may also share the
+  // first and last cell at its explicit closure. A cell must not re-enter as
+  // a non-adjacent internal node, or the walk is not a simple cycle.
+  function viewCells(view) {
+    return sortedUnique([
+      ...(view?.entry?.cells || []),
+      ...(view?.exit?.cells || []),
+    ]);
+  }
+
+  function hasIllegalCellReuse(steps, allowRingClosure = false) {
+    const positions = new Map();
+    for (let index = 0; index < steps.length; index += 1) {
+      for (const cell of viewCells(steps[index].view)) {
+        if (!positions.has(cell)) positions.set(cell, []);
+        const indexes = positions.get(cell);
+        if (indexes[indexes.length - 1] !== index) indexes.push(index);
+      }
+    }
+
+    for (const indexes of positions.values()) {
+      if (indexes.length < 2) continue;
+      for (let index = 1; index < indexes.length; index += 1) {
+        const adjacent = indexes[index] === indexes[index - 1] + 1;
+        const explicitClosure = allowRingClosure
+          && indexes.length === 2
+          && indexes[0] === 0
+          && indexes[1] === steps.length - 1;
+        if (!adjacent && !explicitClosure) return true;
+      }
+    }
+    return false;
+  }
+
   function hasIntersection(left, right) {
     const rightSet = new Set(right);
     return left.some(value => rightSet.has(value));
@@ -1941,6 +1975,30 @@
     }
   }
 
+  // A pure ERI ring also excludes the shared intersection cell of every ERI.
+  // This is distinct from the different-digit transversal rule above.
+  function computeEriRingIntersectionEliminations(cand, steps, out) {
+    if (steps.length < 3) return;
+    const isEriStep = step => step.view.node.family === 'SL'
+      && (step.view.node.linkType === core.ERI
+        || (step.view.node.linkTypeNames || []).some(name => String(name || '').toUpperCase() === 'ERI'));
+    if (steps.some(step => !isEriStep(step))) return;
+
+    const intersections = [];
+    for (const step of steps) {
+      const cells = intersection(step.view.entry.cells, step.view.exit.cells);
+      const digits = intersection(step.view.entry.digits, step.view.exit.digits);
+      if (cells.length !== 1 || digits.length !== 1) return;
+      intersections.push({ cell: cells[0], digit: digits[0] });
+    }
+
+    const digit = intersections[0].digit;
+    if (!intersections.every(item => item.digit === digit)) return;
+    for (const item of intersections) {
+      addElimination(out, cand, digit, [item.cell], 'ring-eri-intersection');
+    }
+  }
+
   function computeAhsRingLockedCells(cand, steps, out) {
     for (const step of steps) {
       const view = step.view;
@@ -2128,6 +2186,7 @@
 
     if (isRing && !(steps.length === 1 && steps[0].view.node.raw.moduleKind === 'ALS_XZ')) {
       computeAhsRingLockedCells(cand, steps, out);
+      computeEriRingIntersectionEliminations(cand, steps, out);
       const evenRing = ringWeak !== null && steps.length % 2 === 0;
       for (let index = 0; index < steps.length; index++) {
         const left = steps[index].view;
@@ -3652,6 +3711,7 @@
               weakSectors: [...(edge.sectors || [])],
             },
           ];
+          if (hasIllegalCellReuse(nextSteps, closesToStart)) continue;
           const nextDepth = logicalDepth(nextSteps);
           if (nextDepth > opts.maxDepth) continue;
           const openEvaluation = evaluateOpenExtension(cand, nextSteps, edge);

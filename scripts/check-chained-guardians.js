@@ -35,6 +35,12 @@ for (const example of examples) {
     assert.ok(record.chain?.forcingPlacements?.length);
     assert.ok(record.guardians?.length);
     assert.ok(record.eliminations?.length);
+    const step = context.window.StormDokuApp.uniquenessSearch.doubleGuardianStep(
+      record, example.parsed.candidates, context.StormDoku);
+    assert.ok(step.uniquenessForcingOnAtoms?.length);
+    assert.ok(step.uniquenessForcingOffAtoms?.length);
+    assert.ok(step.guardianChainRootAtoms?.length);
+    assert.ok(step.uniquenessStrongLinks?.every(link => link.linkType === 0));
     hits.push({
       example: example.index,
       sourceClass: record.sourceClass,

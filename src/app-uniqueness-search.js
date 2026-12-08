@@ -395,6 +395,9 @@
       if (!groups.length) groups.push({ trade: record.cells, orange: [], red: guardians.map(item => item.cell) });
       if (groups.every(group => !group.red.length)) groups[0].red = [...new Set(guardians.map(item => item.cell))];
       const root = `(${chain.externalDigit})${core.cellName(chain.externalCell)}`;
+      const forcingOnAtoms = (chain.forcingPlacements || []).map(step => `${step.cell}:${step.digit}`);
+      const forcingOffAtoms = (chain.forcingPlacements || []).flatMap(step =>
+        (step.blockers || []).map(blocker => `${blocker.cell}:${step.digit}`));
       return {
         tech: record.tech, name: record.classification, structureName: record.classification,
         desc: `${record.classification}: ${record.sourceClass} ${core.cellGroupName(record.cells)}; ${root} -> ${chainText}; `
@@ -406,6 +409,9 @@
         vertices: record.cells,
         digits: record.digits,
         externalGuardAtoms: guardians.map(mark),
+        uniquenessForcingOnAtoms: forcingOnAtoms,
+        uniquenessForcingOffAtoms: forcingOffAtoms,
+        guardianChainRootAtoms: [`${chain.externalCell}:${chain.externalDigit}`],
         guardianSeatPreview: {
           groups,
           legend: 'Purple marks the certified exchange; orange marks counted cells; red marks digit-specific Guardian or trade-breaker cells; the blue chain is the implication path.',
@@ -422,7 +428,7 @@
           linkedCells: [step.cell],
           startingDigits: [step.digit],
           linkDigits: [step.digit],
-          linkType: 'guardian-chain',
+          linkType: 0,
         })),
         uniquenessRecord: record,
       };
