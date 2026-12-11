@@ -2142,12 +2142,15 @@
   }
 
   function findAlsAhsExocet(candidateGrid, grid, options = {}, inverseSeedsOnly = false) {
-    const ctx = createContext(candidateGrid, grid, { ...options, disableFeasibleCache: true });
+    const ctx = createContext(candidateGrid, grid, {
+      ...options,
+      disableFeasibleCache: options.disableFeasibleCache === true,
+    });
     const results = [], seen = new Set();
     const limit = options.maxPlainChecks || 300000;
     let checks = 0;
     const empty = grid.map((value, cell) => value ? -1 : cell).filter(cell => cell >= 0);
-    const alsInventory = (typeof core.alsConstructor === 'function'
+    const alsInventory = options.alsInventory || (typeof core.alsConstructor === 'function'
       ? core.alsConstructor(candidateGrid, {
         maxSizeDOF: options.maxPlainAlsCells || 8,
         maxSizeFox: options.maxPlainAlsDigits || 8,
@@ -2157,8 +2160,8 @@
     // snapshot. Inverse seed-only searches do not need this inventory at all:
     // they only harvest forward seed records for the reverse check.
     const sharedAhsInventory = inverseSeedsOnly ? null
-      : typeof core.ahsConstructor === 'function'
-        ? core.ahsConstructor(candidateGrid, { maxSize: 10, maxSizeFox: 8 }) : [];
+      : options.ahsInventory || (typeof core.ahsConstructor === 'function'
+        ? core.ahsConstructor(candidateGrid, { maxSize: 10, maxSizeFox: 8 }) : []);
     const alsBases = alsInventory
       .map(node => ({
         node,
@@ -2671,7 +2674,10 @@
   // three or more same-digit ALS nodes. Forward results seed the search.
   // The displayed nodes must independently prove their own eliminations.
   function findInverseExocet(candidateGrid, grid, options = {}) {
-    const ctx = createContext(candidateGrid, grid, { ...options, disableFeasibleCache: true });
+    const ctx = createContext(candidateGrid, grid, {
+      ...options,
+      disableFeasibleCache: options.disableFeasibleCache === true,
+    });
     const resultLimit = options.maxInverseResults || 48;
     const results = [];
     const seen = new Set();
@@ -2907,8 +2913,10 @@
     }
     if (!sourceRecords.length || typeof core.ahsConstructor !== 'function'
       || typeof core.alsConstructor !== 'function') return inverseReport();
-    const allAhs = core.ahsConstructor(candidateGrid, { maxSize: 8, maxSizeFox: 8 });
-    const allAls = core.alsConstructor(candidateGrid, { maxSizeDOF: 8, maxSizeFox: 8 });
+    const allAhs = options.ahsInventory
+      || core.ahsConstructor(candidateGrid, { maxSize: 8, maxSizeFox: 8 });
+    const allAls = options.alsInventory
+      || core.alsConstructor(candidateGrid, { maxSizeDOF: 8, maxSizeFox: 8 });
     for (const source of sourceRecords) {
       const digits = [...source.digits];
       const componentBases = source.components?.map(component => component.base)

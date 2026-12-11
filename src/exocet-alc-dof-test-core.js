@@ -165,6 +165,16 @@
     }
   }
 
+  // A collection match is structural, not merely a same-digit match. Keep
+  // this cheap compatibility test ahead of the occupancy enumeration.
+  function compatibleCover(als, ahs, targetSet, mixedDof) {
+    if (key(als.digits) !== key(ahs.digits)) return false;
+    if (als.sector === ahs.sector) return false;
+    if (!mixedDof && als.dof !== ahs.dof) return false;
+    if (targetSet?.size && ![...targetSet].some(cell => (ahs.cells || []).includes(cell))) return false;
+    return true;
+  }
+
   function findDofCollections(candidateGrid, options = {}) {
     const alsConstructs = (options.alsList || core.alsConstructor(candidateGrid, {
       maxSizeDOF: options.alsMaxCells ?? 6,
@@ -185,11 +195,19 @@
       sector: node.sector ?? node.ahsSector, dof: node.dof ?? node.ahsDOF }))
       .filter(node => Number.isFinite(node.dof) && (includeLockedSets || node.dof > 0));
     const ahsByShape = new Map();
+    const ahsByShapeAndTarget = new Map();
     for (const node of ahsConstructs) {
       const shape = `${key(node.digits)}|${node.dof ?? node.ahsDOF}`;
       const bucket = ahsByShape.get(shape) || [];
       bucket.push(node);
       ahsByShape.set(shape, bucket);
+      for (const target of options.targetCells || []) {
+        if (!node.cells.includes(target)) continue;
+        const targetKey = `${key(node.digits)}|${node.dof ?? node.ahsDOF}|${target}`;
+        const targetBucket = ahsByShapeAndTarget.get(targetKey) || [];
+        targetBucket.push(node);
+        ahsByShapeAndTarget.set(targetKey, targetBucket);
+      }
     }
     const minAhs = options.minAhs ?? 3;
     const maxAhs = options.maxAhs ?? minAhs;
@@ -200,9 +218,22 @@
       if (requestedDigits && key(als.digits) !== requestedDigits) continue;
       if (Number.isInteger(options.alsDof) && als.dof !== options.alsDof) continue;
       const shape = `${key(als.digits)}|${als.dof ?? als.alsDOF}`;
-      const pool = (includeMixedDof
-        ? ahsConstructs.filter(node => key(node.digits) === key(als.digits))
-        : (ahsByShape.get(shape) || [])).filter(node => node.sector !== als.sector);
+      const targetSet = new Set(options.targetCells || []);
+      let pool;
+      if (targetSet.size) {
+        // Different AHS nodes may cover different targets. Union the indexed
+        // buckets, then let the existing selection check require all targets.
+        const targetBuckets = [...targetSet].flatMap(target => includeMixedDof
+          ? ahsConstructs.filter(node => key(node.digits) === key(als.digits)
+            && node.cells.includes(target))
+          : ahsByShapeAndTarget.get(`${key(als.digits)}|${als.dof}|${target}`) || []);
+        pool = [...new Map(targetBuckets.map(node => [node.id ?? node.uniqueID, node])).values()];
+      } else {
+        pool = includeMixedDof
+          ? ahsConstructs.filter(node => key(node.digits) === key(als.digits))
+          : (ahsByShape.get(shape) || []);
+      }
+      pool = pool.filter(node => compatibleCover(als, node, targetSet, includeMixedDof));
       for (let count = minAhs; count <= maxAhs; count += 1) {
         choose(pool, count, selected => {
           const sectors = selected.map(node => node.sector);

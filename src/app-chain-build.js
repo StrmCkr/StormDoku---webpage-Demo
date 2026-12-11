@@ -59,6 +59,7 @@
               maxDigits: elements.chromaticMaxDigits.value,
               maxCells: elements.chromaticMaxCells.value,
               maxResults: 200,
+              maxTests: 50000,
             })).links
             : [];
 

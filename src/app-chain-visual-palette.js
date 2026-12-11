@@ -81,9 +81,20 @@
 
   function applyAhsColorVars(element, color) {
     if (!color) return;
+    const colors = Array.isArray(color) ? [...new Set(color)] : [color];
+    if (!colors.length) return;
+    [color] = colors;
+    if (colors.length > 1) {
+      const span = 100 / colors.length;
+      const stops = colors.map((shade, index) => `${shade.bg} ${index * span}% ${(index + 1) * span}%`);
+      element.style.setProperty('--ahs-record-fill', `linear-gradient(90deg, ${stops.join(', ')})`);
+    } else {
+      element.style.removeProperty('--ahs-record-fill');
+    }
     element.style.setProperty('--ahs-record-bg', color.bg);
     element.style.setProperty('--ahs-record-stroke', color.stroke);
     element.style.setProperty('--ahs-record-ink', color.ink);
+    element.style.setProperty('--ahs-record-digit-bg', color === ahsRecordColor ? 'rgba(191, 219, 254, .58)' : color.bg);
   }
 
   app.chainVisualPalette = {

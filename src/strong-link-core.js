@@ -498,14 +498,18 @@
     }
   }
 
-  // An Almost Fish is the XOR between one omitted candidate cell and a
-  // genuine omission-fish proposition for the same digit. Only a finned /
-  // omission fish can supply the second side; a complete fish has no extra
-  // cell and would duplicate an ordinary fish link.
-  function buildAlmostFishLinks(cand, buckets, seen, options = {}) {
-    if (typeof core.findTemplateFishReports !== 'function') return;
+  // An Almost Fish is the XOR between the residual skip-cell group and the
+  // same-digit N×(N+k) fish proposition. Cells rescued by the +k cover are
+  // removed before this link is built; a complete fish therefore cannot be
+  // emitted as an Almost-Fish duplicate.
+  // Store the structural XOR as a normal strong-link record.  Discovery is
+  // separate from the ordinary Fish search; this function only materializes
+  // validated XOR records in the AF bucket.
+  function buildAlmostFishXorLinks(cand, buckets, seen, options = {}) {
+    const findAlmostFish = core.findAlmostFishXorReports || core.findTemplateFishReports;
+    if (typeof findAlmostFish !== 'function') return;
 
-    let reports = core.findTemplateFishReports(cand, {
+    let reports = findAlmostFish(cand, {
       minSize: options.minSize ?? 2,
       maxSize: options.maxSize ?? 4,
       minK: options.minK ?? 0,
@@ -520,25 +524,6 @@
       mutantEnabled: options.mutantEnabled ?? false,
       earlyTermination: false,
     });
-    // Keep the established omission/template path as a compatibility source
-    // for grids whose AF is exposed by a template omission rather than by the
-    // direct one-uncovered-base-cell form above. Both sources are derived from
-    // the current candidate/template state, never from prior solving steps.
-    if (!reports.length && typeof core.findOmissionFishReports === 'function') {
-      reports = core.findOmissionFishReports(cand, {
-        grid: Array.isArray(options.grid) && options.grid.length === 81
-          ? [...options.grid]
-          : new Array(81).fill(0),
-        minSize: options.minSize ?? 2,
-        maxSize: options.maxSize ?? 4,
-        minK: options.minK ?? 0,
-        maxK: options.maxK ?? 2,
-        basicsEnabled: options.basicsEnabled ?? true,
-        frankenEnabled: options.frankenEnabled ?? false,
-        mutantEnabled: options.mutantEnabled ?? false,
-        earlyTermination: false,
-      });
-    }
     const maxReports = Number.isInteger(options.maxReports) ? options.maxReports : 1500;
     const limited = reports
       .sort((left, right) =>
@@ -607,6 +592,11 @@
             digit,
             extraCells: [...extraGroup],
             fishCells: [...fishCells],
+            coreCoverSectors: [...(report.coreCoverSectors || [])],
+            extraCoverSectors: [...(report.extraCoverSectors || [])],
+            apparentUncoveredCells: [...(report.apparentUncoveredCells || [])],
+            rescuedByExtraCover: [...(report.rescuedByExtraCover || [])],
+            endoFins: [...(report.endoFins || [])],
             fish: { ...report, cells: fishElims },
             uncoveredCells: [...extraGroup],
           },
@@ -642,7 +632,7 @@
     }
 
     if (selectedTypes.has(AF) && options.includeAlmostFish === true) {
-      buildAlmostFishLinks(cand, buckets, seen, options.almostFish || {});
+      buildAlmostFishXorLinks(cand, buckets, seen, options.almostFish || {});
     }
 
     return buckets;
@@ -3195,6 +3185,12 @@
   core.buildStrongLinks = buildStrongLinks;
   core.strongLinkConstructor = buildStrongLinks;
   core.flattenStrongLinks = flattenStrongLinks;
+  core.buildAlmostFishXorLinks = (cand, options = {}) => {
+    nextStrongLinkId = 0;
+    const buckets = [[], [], [], [], [], [], [], []];
+    buildAlmostFishXorLinks(cand, buckets, new Set(), options);
+    return buckets[AF];
+  };
   // Expose the same box ERI geometry used by ERI strong links so variant
   // reductions can validate small (2/3-cell) ERI formations without making
   // them ordinary strong-link nodes.

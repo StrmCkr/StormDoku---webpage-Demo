@@ -1520,7 +1520,8 @@
     return signatures.size > 0 && [...signatures.values()].every(count => count === 2);
   }
 
-  function walkExtendedTrades({ domains, units, unitByCell, isRoof, peerSets, start, targets, onState, accept }) {
+  function walkExtendedTrades({ domains, units, unitByCell, isRoof, peerSets, start, targets, onState, accept,
+    digitMask = 7, minCells = 6, maxCells = 27 }) {
     const left = new Uint8Array(units.length);
     const right = new Uint8Array(units.length);
     const selected = new Set();
@@ -1552,7 +1553,7 @@
         const missing = left[unit] ^ right[unit];
         for (const digit of [1, 2, 4]) {
           if (!(missing & digit)) continue;
-          if (selected.size === 27) return;
+          if (selected.size === maxCells) return;
           const needsLeft = Boolean(right[unit] & digit);
           const moves = [];
           for (const cell of eligible[unit]) {
@@ -1573,7 +1574,7 @@
         for (const [cell, x, y] of choices) add(cell, x, y, usedDigits, remainingTargets);
         return;
       }
-      if (selected.size < 6 || usedDigits !== 7) return;
+      if (selected.size < minCells || usedDigits !== digitMask) return;
       const cells = [...selected].sort((x, y) => x - y);
       accept(cells);
     }
@@ -4439,6 +4440,939 @@
     return { results: [...found.values()] };
   }
 
+  function certifyHiddenRectangleInternal(cells, signs, locks, target, digit, locked, candidates, peers, mixed = false) {
+    const expected = new Map(cells.map((cell, index) => [cell, signs[index] > 0 ? digit : locked]));
+    if (expected.get(target) !== digit) return null;
+    const placements = [{ cell: target, digit }];
+    const assigned = new Map([[target, digit]]);
+    const houseLocks = [];
+    const bivalueCells = [];
+
+    function place(cell, value) {
+      if (expected.get(cell) !== value) return false;
+      placements.push({ cell, digit: value });
+      assigned.set(cell, value);
+      return true;
+    }
+
+    for (let cursor = 0; cursor < placements.length; cursor += 1) {
+      const { cell, digit: value } = placements[cursor];
+      for (const lock of locks) {
+        const lockDigit = lock.digit ?? locked;
+        const blocked = lock.seats.find(seat => (seat === cell && value !== lockDigit)
+          || (mixed && value === lockDigit && peers[cell].has(seat)));
+        if (blocked === undefined) continue;
+        const other = lock.seats.find(seat => seat !== blocked);
+        if (assigned.has(other)) continue;
+        if (!place(other, lockDigit)) return null;
+        houseLocks.push(lock);
+      }
+      for (const other of cells) {
+        if (assigned.has(other) || candidates[other].size !== 2 || !peers[cell].has(other)) continue;
+        if (!place(other, value === digit ? locked : digit)) return null;
+        bivalueCells.push(other);
+      }
+    }
+    return assigned.size === cells.length && houseLocks.length
+      ? { houseLocks, bivalueCells, placements }
+      : null;
+  }
+
+  function* hiddenRectangleHouseCovers(cells, locks) {
+    const byCell = new Map(cells.map(cell => [cell, locks.filter(lock => lock.seats.includes(cell))]));
+    if (cells.some(cell => !byCell.get(cell).length)
+      || cells.every(cell => byCell.get(cell).some(lock => !lock.guardians.length))) return;
+    const selected = [];
+    const coverage = new Uint8Array(81);
+    const visited = new Set();
+
+    function* visit(houses) {
+      if (visited.has(houses)) return;
+      visited.add(houses);
+      if (selected.some(lock => lock.seats.every(cell => coverage[cell] > 1))) return;
+      let next;
+      for (const cell of cells) {
+        if (coverage[cell]) continue;
+        const choices = byCell.get(cell);
+        if (!next || choices.length < next.length) next = choices;
+      }
+      if (!next) {
+        yield [...selected].sort((a, b) => a.house - b.house);
+        return;
+      }
+      for (const lock of next) {
+        selected.push(lock);
+        for (const cell of lock.seats) coverage[cell] += 1;
+        yield* visit(houses | (1 << lock.house));
+        for (const cell of lock.seats) coverage[cell] -= 1;
+        selected.pop();
+      }
+    }
+
+    yield* visit(0);
+  }
+
+  function certifyHiddenFish(cells, signs, locks, target, peers, candidates) {
+    if (!cells.includes(target)
+      || cells.some((cell, index) => signs[index] < 0 && candidates[cell].size !== 2)) return null;
+    const fishSeats = [1, -1].map(sign => cells.filter((_, index) => signs[index] === sign));
+    const on = new Set([target]);
+    const used = [];
+    for (const cell of on) {
+      for (const lock of locks) {
+        const blocked = lock.seats.find(seat => peers[cell].has(seat));
+        if (blocked === undefined) continue;
+        const next = lock.seats.find(seat => seat !== blocked);
+        if (on.has(next)) continue;
+        if (!fishSeats[0].includes(next)) return null;
+        on.add(next);
+        used.push(lock);
+      }
+    }
+    return used.length && fishSeats[0].every(cell => on.has(cell))
+      ? { fishSeats, houseLocks: used, trial: [...on] }
+      : null;
+  }
+
+  function findHiddenRectangles(candidateGrid, { onProgress, external = false, type4 = false, type7 = false, fish = false } = {}) {
+    const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
+      .filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+
+    const units = classicUnits();
+    const candidates = Array.from({ length: 81 }, (_, cell) => new Set(candidateGrid?.[cell] || []));
+    const housesByCell = candidates.map((_, cell) =>
+      units.flatMap((unit, house) => unit.includes(cell) ? [house] : []));
+    const peers = candidates.map((_, cell) => new Set(core.peersOf(cell)));
+    const locations = Array.from({ length: 10 }, (_, digit) =>
+      units.map(unit => unit.filter(cell => candidates[cell].has(digit))));
+    const results = new Map();
+    let states = 0;
+
+    for (let locked = 1; locked <= 9; locked += 1) {
+      for (let digit = 1; digit <= 9; digit += 1) {
+        if (locked === digit) continue;
+        const locks = locations[fish ? digit : locked].flatMap((seats, house) => {
+          if (seats.length !== 2 || !seats.every(cell => candidates[cell].has(fish ? locked : digit))) return [];
+          return [{ house, seats, guardians: locations[digit][house].filter(cell => !seats.includes(cell)) }];
+        });
+        if (!locks.length) continue;
+        const secondLocks = type7 ? locations[digit].flatMap((seats, house) =>
+          seats.length === 2 && seats.every(cell => candidates[cell].has(locked))
+            ? [{ house, seats, digit }] : []) : [];
+        if (type7 && !secondLocks.length) continue;
+        const internalLocks = type7 ? [...locks, ...secondLocks] : locks;
+        const bivalues = candidates.flatMap((values, cell) =>
+          values.size === 2 && values.has(locked) && values.has(digit) ? [cell] : []);
+
+        for (const [target, values] of candidates.entries()) {
+          if (values.size < 2 || !values.has(digit)) continue;
+          const usable = external ? locks.filter(lock => lock.guardians.every(cell => peers[target].has(cell))) : [];
+          const pairedLocks = type4 ? locks.filter(({ seats }) =>
+            seats[0] === target && seats.every(cell => candidates[cell].size > 2)) : [];
+          const canUseInternal = !external && (type4 ? pairedLocks.length > 0
+            : fish ? values.size > 2 && values.has(locked)
+              : type7 ? values.has(locked) : locks.some(lock => lock.seats.includes(target)));
+          if (!external && !canUseInternal) continue;
+          if (!canUseInternal && !usable.some(lock => lock.guardians.length)) continue;
+          const pool = [...new Set(type4 ? [...pairedLocks.flatMap(lock => lock.seats), ...bivalues] : canUseInternal
+            ? [...internalLocks.flatMap(lock => lock.seats), ...bivalues, ...(type7 || fish ? [target] : [])]
+            : usable.flatMap(lock => lock.seats))].sort((a, b) => a - b);
+          const seatsByHouse = units.map((_, house) => pool.filter(cell => housesByCell[cell].includes(house)));
+          const members = new Map();
+          const counts = new Uint8Array(units.length);
+          const balances = new Int8Array(units.length);
+          const visited = new Set();
+
+          function add(cell, sign, start) {
+            if (cell < start || members.has(cell) || (cell === target && sign < 0)
+              || (sign > 0 && peers[target].has(cell))) return;
+            const houses = housesByCell[cell];
+            if (houses.some(house => counts[house] === 2)) return;
+            members.set(cell, sign);
+            for (const house of houses) {
+              counts[house] += 1;
+              balances[house] += sign;
+            }
+            visit(start);
+            for (const house of houses) {
+              counts[house] -= 1;
+              balances[house] -= sign;
+            }
+            members.delete(cell);
+          }
+
+          function visit(start) {
+            const cells = [...members.keys()].sort((a, b) => a - b);
+            const signs = cells.map(cell => members.get(cell));
+            const stateKey = cells.map((cell, index) => cell + ':' + signs[index]).join(',');
+            if (visited.has(stateKey)) return;
+            visited.add(stateKey);
+            states += 1;
+            if ((states & 8191) === 0) {
+              onProgress?.({ stage: fish ? 'hidden-rectangle-type-6'
+                : type7 ? 'hidden-rectangle-type-7' : type4 ? 'hidden-rectangle-type-4'
+                : external ? 'hidden-rectangle-type-2-5' : 'hidden-rectangle-type-1',
+                states, results: results.size });
+            }
+            let next = null;
+            for (let house = 0; house < units.length; house += 1) {
+              if (!balances[house]) continue;
+              if (members.size === 18) return;
+              const sign = -balances[house];
+              const choices = seatsByHouse[house].filter(cell => cell >= start && !members.has(cell)
+                && (cell !== target || sign > 0) && (sign < 0 || !peers[target].has(cell))
+                && housesByCell[cell].every(unit => counts[unit] < 2));
+              if (!choices.length) return;
+              if (!next || choices.length < next.choices.length) next = { sign, choices };
+            }
+            if (next) {
+              for (const cell of next.choices) add(cell, next.sign, start);
+              return;
+            }
+            if (!TARGET_SIZES.has(cells.length) || !tradeIsBalanced(cells, signs, units)
+              || !variantAssignmentIsLegal(cells, signs, [digit, locked])) return;
+            const tradeLocks = (external ? usable : internalLocks).filter(lock => lock.seats.every(cell => members.has(cell)));
+            const digits = [digit, locked].sort((a, b) => a - b);
+            const key = digits.join(',') + '/' + cells.join(',') + '/' + target + ':' + digit;
+            function report(houseLocks, internal, fishProof) {
+              let guardianGroups = external ? [...new Map(houseLocks.filter(lock => lock.guardians.length)
+                .map(({ guardians }) => [guardians.join(','), guardians])).values()] : [];
+              guardianGroups = guardianGroups.filter(group => !guardianGroups.some(other =>
+                group.length < other.length && group.every(cell => other.includes(cell))));
+              const guardianCells = [...new Set(guardianGroups.flat())].sort((a, b) => a - b);
+              const type = fish ? 6 : type7 ? 7 : type4 ? 4 : internal ? 1 : guardianGroups.length === 1 ? 2 : 5;
+              const seatKey = houseLocks.map(lock => lock.seats.join(',')).sort().join('|');
+              const guardianKey = guardianGroups.map(group => group.join(',')).sort().join('|');
+              const proofKey = internal ? key : [key, seatKey, guardianKey].join('/');
+              if (results.has(proofKey)) return;
+              results.set(proofKey, {
+                tech: `hidden-rectangle-type-${type}`, classification: `Hidden Rectangle Type ${type}`,
+                type: `hidden-rectangle-${type}`, size: cells.length, digits, cells,
+                lockedDigit: fish ? digit : locked, guardianDigit: digit, guardianCells, guardianGroups, houseLocks,
+                ...(fishProof ? { fishSeats: fishProof.fishSeats, fishTrial: fishProof.trial } : {}),
+                ...(internal ? { internalProof: {
+                  bivalueCells: internal.bivalueCells, placements: internal.placements,
+                } } : {}),
+                assignments: [signs.map(sign => sign > 0 ? digit : locked),
+                  signs.map(sign => sign > 0 ? locked : digit)],
+                eliminations: (type4 ? houseLocks[0].seats : [target]).map(cell => ({ cell, digit })),
+              });
+            }
+            if (fish) {
+              const proof = certifyHiddenFish(cells, signs, tradeLocks, target, peers, candidates);
+              if (proof) report(proof.houseLocks, null, proof);
+            } else if (type4) {
+              // Either target taking the other digit forces the locked digit
+              // into its mate. The remaining trade cells already hold the pair.
+              for (const lock of pairedLocks) {
+                if (lock.seats.every(cell => members.has(cell))
+                  && cells.every(cell => lock.seats.includes(cell) || candidates[cell].size === 2)) {
+                  report([lock]);
+                }
+              }
+            } else if (external) {
+              for (const houseLocks of hiddenRectangleHouseCovers(cells, tradeLocks)) report(houseLocks);
+            } else {
+              const certify = selectedLocks => certifyHiddenRectangleInternal(cells, signs, selectedLocks,
+                target, digit, locked, candidates, peers, type7);
+              const internal = certify(tradeLocks);
+              if (type7 && internal && (
+                !digits.every(value => internal.houseLocks.some(lock => (lock.digit ?? locked) === value))
+                || digits.some(value => certify(tradeLocks.filter(lock => (lock.digit ?? locked) === value))))) return;
+              if (internal) report(internal.houseLocks, internal);
+            }
+          }
+
+          for (const start of pool) {
+            add(start, 1, start);
+            add(start, -1, start);
+          }
+        }
+      }
+    }
+    return { results: [...results.values()].sort((a, b) => a.size - b.size), stats: { states } };
+  }
+
+  function findHiddenRectangleType3(candidateGrid, { mode = 'ahs', onProgress } = {}) {
+    const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
+      .filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+    const minNodes = { ahs: 1, xz: 2, xy: 3, chain: 4 }[mode];
+    if (!minNodes) throw new Error('Unknown Hidden Rectangle Type 3 search');
+    const maxNodes = mode === 'chain' ? 8 : minNodes;
+    const units = classicUnits();
+    const candidates = Array.from({ length: 81 }, (_, cell) => candidateGrid?.[cell] || []);
+    const unitByCell = candidates.map((_, cell) =>
+      units.flatMap((unit, house) => unit.includes(cell) ? [house] : []));
+    const nodes = core.ahsConstructor(candidates, { searchLimit: true, onProgress })
+      .filter(node => node.ahsDigits.length >= 2);
+    const byCell = candidates.map(() => []);
+    for (const node of nodes) for (const cell of node.ahsAllCells) byCell[cell].push(node);
+    const results = new Map();
+    const trades = new Map();
+    let states = 0;
+
+    function findTrades(terminal, hole) {
+      const pair = terminal.ahsDigits;
+      const seats = terminal.ahsAllCells.filter(cell => cell !== hole);
+      const key = pair.join(',') + '/' + seats.join(',') + '/' + hole;
+      if (trades.has(key)) return trades.get(key);
+      const found = new Map();
+      trades.set(key, found);
+      if (!seats.every(cell => pair.every(digit => candidates[cell].includes(digit)))
+        || !seats.some(cell => candidates[cell].length > 2)) return found;
+      const domains = candidates.map((values, cell) => cell !== hole
+        && (seats.includes(cell) || values.length === 2)
+        && pair.every(digit => values.includes(digit)) ? [1, 2] : []);
+      walkExtendedTrades({
+        domains, units, unitByCell,
+        isRoof: candidates.map(() => false), start: seats[0],
+        digitMask: 3, minCells: 4, maxCells: 18,
+        onState() { states += 1; },
+        accept(cells) {
+          if (!TARGET_SIZES.has(cells.length) || !cells.includes(seats[1])) return;
+          const templates = exposedPairTemplates(cells, pair);
+          if (!templates) return;
+          const signs = templates[0].map(digit => digit === pair[0] ? 1 : -1);
+          if (tradeIsBalanced(cells, signs, units)) found.set(cells.join(','), { cells, templates });
+        },
+      });
+      return found;
+    }
+
+    for (const terminal of nodes) {
+      if (terminal.ahsDigits.length !== 2) continue;
+      const digits = terminal.ahsDigits;
+      for (const hole of terminal.ahsAllCells) {
+        for (const { cells, templates } of findTrades(terminal, hole).values()) {
+          const tradeCells = new Set(cells);
+          const seenTargets = new Set();
+          const path = [{ node: terminal, hole }];
+
+          function visit() {
+            const { node, hole } = path[path.length - 1];
+            states += 1;
+            if ((states & 8191) === 0) onProgress?.({ stage: 'hidden-rectangle-type-3', states, results: results.size });
+            if (path.length >= minNodes) {
+              const ahsLocks = [...path].reverse();
+              const ahsRecords = ahsLocks.map(entry => entry.node);
+              for (const digit of candidates[hole]) {
+                const atom = hole + ':' + digit;
+                if (node.ahsDigits.includes(digit) || seenTargets.has(atom)) continue;
+                // Check that the trial admits the trade locally. A failed
+                // house matching is an ordinary contradiction, not a UR.
+                if (!templates.some(assignment => core.ahsXyHasPlacement(candidates, ahsRecords,
+                  [{ cell: hole, digit }, ...cells.map((cell, index) => ({ cell, digit: assignment[index] }))]))) continue;
+                const key = [digits.join(','), cells.join(','), atom,
+                  ahsLocks.map(entry => [entry.node.ahsAllCells.join(','), entry.node.ahsDigits.join(','), entry.hole].join(':')).join('|')].join('/');
+                seenTargets.add(atom);
+                results.set(key, {
+                  tech: 'hidden-rectangle-type-3', classification: 'Hidden Rectangle Type 3',
+                  type: 'hidden-rectangle-3', mode, size: cells.length, cells, digits, ahsLocks, ahsRecords,
+                  eliminations: [{ cell: hole, digit }],
+                });
+              }
+            }
+            if (path.length >= maxNodes) return;
+            for (const previous of byCell[hole]) {
+              if (previous.ahsSector === node.ahsSector || path.some(entry => entry.node === previous)
+                || previous.ahsAllCells.some(cell => tradeCells.has(cell))
+                || previous.ahsAllCells.filter(cell => node.ahsAllCells.includes(cell)).length !== 1) continue;
+              // Occupying the shared seat with any digit of the preceding
+              // AHS must spend the following AHS's only spare seat.
+              if (previous.ahsDigits.some(digit =>
+                candidates[hole].includes(digit) && node.ahsDigits.includes(digit))) continue;
+              for (const entry of previous.ahsAllCells) {
+                if (path.some(item => item.hole === entry)) continue;
+                path.push({ node: previous, hole: entry });
+                visit();
+                path.pop();
+              }
+            }
+          }
+
+          visit();
+        }
+      }
+    }
+    return { results: [...results.values()], stats: { states } };
+  }
+
+  function* hiddenGuardianAhsSupports(nodes, candidates, linked) {
+    if (!linked) {
+      for (const node of nodes) yield { nodes: [node], targetCells: node.ahsAllCells };
+      return;
+    }
+    const byCell = candidates.map(() => []);
+    for (const node of nodes) for (const cell of node.ahsAllCells) byCell[cell].push(node);
+    for (const first of nodes) for (const bridge of first.ahsAllCells) {
+      for (const second of byCell[bridge]) {
+        if (first.ahsSector === second.ahsSector
+          || first.ahsAllCells.filter(cell => second.ahsAllCells.includes(cell)).length !== 1
+          || first.ahsDigits.some(digit => second.ahsDigits.includes(digit) && candidates[bridge].includes(digit))) continue;
+        yield { nodes: [first, second], bridge, targetCells: first.ahsAllCells.filter(cell => cell !== bridge) };
+      }
+    }
+  }
+
+  function findHiddenRectangleGuardianTrade(candidateGrid, { onProgress, linked = false } = {}) {
+    const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
+      .filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+    const units = classicUnits();
+    const candidates = Array.from({ length: 81 }, (_, cell) => candidateGrid?.[cell] || []);
+    const peers = candidates.map((_, cell) => new Set(core.peersOf(cell)));
+    const unitByCell = candidates.map((_, cell) => units.flatMap((unit, house) => unit.includes(cell) ? [house] : []));
+    const locations = Array.from({ length: 10 }, (_, digit) =>
+      units.map(unit => unit.filter(cell => candidates[cell].includes(digit))));
+    const locksByDigit = locations.map((digitHouses, digit) => units.flatMap((_, house) => {
+      if (digitHouses[house].length < 2) return [];
+      return locations.flatMap((houses, lockedDigit) => {
+        const seats = houses[house];
+        return lockedDigit !== digit && seats.length === 2 && seats.every(cell => digitHouses[house].includes(cell))
+          ? [{ house, seats, lockedDigit, guardians: digitHouses[house].filter(cell => !seats.includes(cell)) }]
+          : [];
+      });
+    }));
+    const nodes = core.ahsConstructor(candidates, { searchLimit: true, onProgress })
+      .filter(node => node.ahsDigits.length >= 2);
+    const results = new Map();
+    let states = 0;
+
+    const type = linked ? 9 : 8;
+    for (const { nodes: support, targetCells, bridge } of hiddenGuardianAhsSupports(nodes, candidates, linked)) {
+      const [first] = support;
+      const ahs = support[support.length - 1];
+      const ahsCells = new Set(support.flatMap(node => node.ahsAllCells));
+      for (const target of targetCells) for (const trialDigit of candidates[target]) {
+        if (first.ahsDigits.includes(trialDigit)) continue;
+        const trial = { cell: target, digit: trialDigit };
+        if (!core.ahsXyHasPlacement(candidates, support, trial)) continue;
+        for (const digit of ahs.ahsDigits) {
+          const simple = { ...ahs, ahsDigits: [digit] };
+          const gate = new Map();
+          let ahsForcedSeats;
+          function guardianOff(cell) {
+            if (cell === target) return 'trial';
+            if (!gate.has(cell)) {
+              const joint = [trial, { cell, digit }];
+              const touchesAhs = ahsCells.has(cell)
+                || support.some(node => node.ahsAllCells.some(seat =>
+                  candidates[seat].includes(digit) && peers[cell].has(seat)));
+              const off = touchesAhs && !core.ahsXyHasPlacement(candidates, support, joint);
+              const needsMatching = off && (linked
+                ? support.every(node => core.ahsXyHasPlacement(candidates, [node], joint))
+                : core.ahsXyHasPlacement(candidates, [simple], joint))
+                && core.ahsXyHasPlacement(candidates, support, { cell, digit });
+              gate.set(cell, off ? (needsMatching ? 'matching' : 'link') : null);
+            }
+            return gate.get(cell);
+          }
+          const usable = locksByDigit[digit].filter(lock =>
+            lock.seats.every(cell => !ahsCells.has(cell)) && lock.guardians.every(cell => guardianOff(cell)));
+          const pairedDigits = new Set(usable.filter(lock =>
+            lock.guardians.some(cell => guardianOff(cell) === 'matching')).map(lock => lock.lockedDigit));
+
+          for (const lockedDigit of pairedDigits) {
+            const locks = usable.filter(lock => lock.lockedDigit === lockedDigit);
+            const eligible = new Set(locks.flatMap(lock => lock.seats));
+            if (eligible.size < 4) continue;
+            const digits = [digit, lockedDigit].sort((a, b) => a - b);
+            const domains = candidates.map((_, cell) => eligible.has(cell) ? [1, 2] : []);
+            const seenTrades = new Set();
+            const isRoof = candidates.map(() => false);
+            for (const start of eligible) {
+              walkExtendedTrades({
+                domains, units, unitByCell, isRoof, start, digitMask: 3, minCells: 4, maxCells: 18,
+                onState() {
+                  states += 1;
+                  if ((states & 8191) === 0) onProgress?.({
+                    stage: `hidden-rectangle-type-${type}`, states, results: results.size,
+                  });
+                },
+                accept(cells) {
+                  const trade = cells.join(',');
+                  if (!TARGET_SIZES.has(cells.length) || seenTrades.has(trade)) return;
+                  seenTrades.add(trade);
+                  if (!cells.some(cell => candidates[cell].length > 2)) return;
+                  const templates = exposedPairTemplates(cells, digits);
+                  if (!templates || !tradeIsBalanced(cells, templates[0].map(d => d === digit ? 1 : -1), units)) return;
+                  if (!templates.some(values => core.ahsXyHasPlacement(candidates, support, [trial,
+                    ...cells.map((cell, index) => ({ cell, digit: values[index] }))]))) return;
+                  const tradeLocks = locks.filter(lock => lock.seats.every(cell => cells.includes(cell)));
+                  for (const houseLocks of hiddenRectangleHouseCovers(cells, tradeLocks)) {
+                    const guardianCells = [...new Set(houseLocks.flatMap(lock => lock.guardians))].sort((a, b) => a - b);
+                    const ahsGuardians = guardianCells.filter(cell => guardianOff(cell) === 'matching');
+                    if (!ahsGuardians.length) continue;
+                    const supportKey = support.map(node => node.ahsAllCells.join(',') + ':' + node.ahsDigits.join(',')).join('|');
+                    const key = [digits.join(','), trade, target, trialDigit, digit, guardianCells.join(','), supportKey,
+                      houseLocks.map(lock => lock.seats.join(',')).sort().join('|')].join('/');
+                    if (results.has(key)) continue;
+                    ahsForcedSeats ??= ahs.ahsAllCells.filter(cell => candidates[cell].includes(digit)
+                      && core.ahsXyHasPlacement(candidates, support, [trial, { cell, digit }]));
+                    results.set(key, {
+                      tech: `hidden-rectangle-type-${type}`, classification: `Hidden Rectangle Type ${type}`,
+                      type: `hidden-rectangle-${type}`, size: cells.length, digits, cells, lockedDigit, houseLocks,
+                      guardianDigit: digit, guardianCells, ahsGuardians, ahsRecord: first, ahsForcedSeats,
+                      ...(linked ? { ahsRecords: support, ahsBridge: bridge } : {}),
+                      eliminations: [trial],
+                    });
+                  }
+                },
+              });
+            }
+          }
+        }
+      }
+    }
+    return { results: [...results.values()], stats: { states } };
+  }
+
+  function findHiddenRectangleType9(candidateGrid, options) {
+    const report = findHiddenRectangleGuardianTrade(candidateGrid, { ...options, linked: true });
+    if (!report.results.length) return report;
+    const moveKey = ({ cells, digits, eliminations: [{ cell, digit }] }) =>
+      [cells.join(','), digits.join(','), cell, digit].join('/');
+    const singleMoves = new Set(findHiddenRectangleGuardianTrade(candidateGrid).results.map(moveKey));
+    const byProof = new Map();
+    for (const record of report.results) {
+      const move = moveKey(record);
+      if (singleMoves.has(move)) continue;
+      const seats = record.houseLocks.map(lock => lock.seats.join(',')).sort().join('|');
+      const key = [move, record.guardianDigit, record.guardianCells.join(','), record.ahsBridge, seats].join('/');
+      if (!byProof.has(key)) byProof.set(key, []);
+      byProof.get(key).push(record);
+    }
+    // A larger AHS in the same proof can restate a smaller one. Keep
+    // different guardian covers, but suppress these larger restatements.
+    return { ...report, results: [...byProof.values()].flatMap(proofs => proofs.filter(record =>
+      !proofs.some(other => other !== record
+        && other.ahsRecords.some((node, index) => node.ahsDigits.length < record.ahsRecords[index].ahsDigits.length)
+        && other.ahsRecords.every((node, index) => {
+          const larger = record.ahsRecords[index];
+          return node.ahsDigits.every(digit => larger.ahsDigits.includes(digit))
+            && node.ahsAllCells.every(cell => larger.ahsAllCells.includes(cell));
+        })))) };
+  }
+
+  function findHiddenRectangleType6(candidateGrid, options = {}) {
+    const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
+      .filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+
+    const units = classicUnits();
+    const candidates = Array.from({ length: 81 }, (_, cell) => new Set(candidateGrid?.[cell] || []));
+    const results = [];
+    for (let digit = 1; digit <= 9; digit += 1) {
+      const linksByCell = candidates.map(() => []);
+      for (const [house, unit] of units.entries()) {
+        const seats = unit.filter(cell => candidates[cell].has(digit));
+        if (seats.length !== 2 || seats.some(cell => candidates[cell].size < 2)) continue;
+        const lock = { house, seats };
+        for (const cell of seats) linksByCell[cell].push(lock);
+      }
+
+      const visited = new Set();
+      for (const [start, links] of linksByCell.entries()) {
+        if (!links.length || visited.has(start)) continue;
+        const cells = [start];
+        const signsByCell = new Map([[start, 1]]);
+        const houseLocks = [];
+        visited.add(start);
+        // Each two-seat house requires opposite truth values for the fish
+        // digit. A spanning tree suffices to certify both placements.
+        for (let cursor = 0; cursor < cells.length; cursor += 1) {
+          const cell = cells[cursor];
+          for (const lock of linksByCell[cell]) {
+            const next = lock.seats.find(seat => seat !== cell);
+            if (visited.has(next)) continue;
+            visited.add(next);
+            cells.push(next);
+            signsByCell.set(next, -signsByCell.get(cell));
+            houseLocks.push(lock);
+          }
+        }
+        if (!TARGET_SIZES.has(cells.length)) continue;
+        cells.sort((a, b) => a - b);
+        const signs = cells.map(cell => signsByCell.get(cell));
+        if (!tradeIsBalanced(cells, signs, units)) continue;
+
+        for (const other of candidates[start]) {
+          if (other === digit || !cells.every(cell => candidates[cell].has(other))) continue;
+          const targets = cells.filter(cell => candidates[cell].size > 2);
+          if (!targets.length) continue;
+          const targetSign = signsByCell.get(targets[0]);
+          if (!targets.every(cell => signsByCell.get(cell) === targetSign)) continue;
+          if (!variantAssignmentIsLegal(cells, signs, [digit, other])) continue;
+          results.push({
+            tech: 'hidden-rectangle-type-6', classification: 'Hidden Rectangle Type 6',
+            type: 'hidden-rectangle-6', size: cells.length, digits: [digit, other].sort((a, b) => a - b),
+            cells, lockedDigit: digit, guardianCells: [], houseLocks,
+            fishSeats: [targetSign, -targetSign].map(sign => cells.filter(cell => signsByCell.get(cell) === sign)),
+            eliminations: targets.map(cell => ({ cell, digit })),
+          });
+        }
+      }
+    }
+    const fullFishKeys = new Set(results.flatMap(record => record.eliminations.map(({ cell, digit }) =>
+      [record.digits.join(','), record.cells.join(','), cell, digit].join('/'))));
+    const conditional = findHiddenRectangles(candidateGrid, { ...options, fish: true });
+    for (const record of conditional.results) {
+      const { cell, digit } = record.eliminations[0];
+      if (!fullFishKeys.has([record.digits.join(','), record.cells.join(','), cell, digit].join('/'))) {
+        results.push(record);
+      }
+    }
+    const trades = new Map();
+    for (const proof of results) {
+      const key = proof.digits.join(',') + '/' + proof.cells.join(',');
+      if (!trades.has(key)) trades.set(key, []);
+      trades.get(key).push(proof);
+    }
+    const grouped = [...trades.values()].map(proofs => {
+      const [first] = proofs;
+      if (proofs.length === 1) return first;
+      const eliminations = [...new Map(proofs.flatMap(proof => proof.eliminations)
+        .map(item => [item.cell + ':' + item.digit, item])).values()];
+      eliminations.sort((a, b) => a.cell - b.cell || a.digit - b.digit);
+      return {
+        ...first,
+        fishProofs: proofs.map(({ lockedDigit, houseLocks, fishSeats, fishTrial }) =>
+          ({ lockedDigit, houseLocks, fishSeats, fishTrial })),
+        eliminations,
+      };
+    });
+    return { results: grouped, stats: conditional.stats };
+  }
+
+  // Avoidable Hidden Rectangle Type 1. A solved non-given floor is restored
+  // to the two trade digits, then the ordinary hidden-rectangle proof is
+  // checked against that partial state. The reported elimination remains on
+  // the current pencilmarks.
+  function findAvoidableHiddenRectangle(candidateGrid, grid = [], givens = [], options = {},
+    hiddenOptions = {}, allowedTypes = new Set([1])) {
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [];
+    const seen = new Set();
+    const validRectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      const boxes = new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3
+        + Math.floor((cell % 9) / 3)));
+      return boxes.size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = validRectangle(r1, r2, c1, c2);
+        if (!cells) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]],
+          [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]],
+          [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, ceiling] of orientations) {
+          if (!floor.every(cell => grid[cell]) || ceiling.some(cell => grid[cell])) continue;
+          if (floor.some(cell => original.has(cell)) || ceiling.some(cell => original.has(cell))) continue;
+          const digits = [grid[floor[0]], grid[floor[1]]];
+          if (!digits[0] || !digits[1] || digits[0] === digits[1]) continue;
+          const virtual = candidateGrid.map(values => [...(values || [])]);
+          for (const cell of floor) {
+            virtual[cell] = [...new Set([...virtual[cell], ...digits])].sort((a, b) => a - b);
+          }
+          const hidden = findHiddenRectangles(virtual, { ...options, ...hiddenOptions });
+          for (const record of hidden.results || []) {
+            const hiddenType = Number(String(record.type).replace('hidden-rectangle-', ''));
+            if (!allowedTypes.has(hiddenType)
+              || [...record.cells].sort((a, b) => a - b).join(',') !== [...cells].sort((a, b) => a - b).join(',')) continue;
+            const key = JSON.stringify([cells.slice().sort((a, b) => a - b), floor, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({
+              ...record,
+              tech: 'uniqueness-avoidable-hidden-type-' + hiddenType,
+              classification: 'Avoidable Hidden Rectangle Type ' + hiddenType + '.1',
+              type: 'avoidable-hidden-' + hiddenType,
+              floor: [...floor],
+              ceiling: [...ceiling],
+              originalCells: [...cells],
+              avoidable: true,
+              proof: {
+                statement: 'restoring the non-given solved floor creates the hidden rectangle trade',
+                restoredFloor: floor.map(cell => ({ cell, digit: grid[cell] })),
+              },
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable Hidden Rectangle', results };
+  }
+
+  function findAvoidableHiddenRectangleType1(candidateGrid, grid = [], givens = [], options = {}) {
+    const restored = findAvoidableHiddenRectangle(candidateGrid, grid, givens, options, {}, new Set([1]));
+    const candidates = Array.from({ length: 81 }, (_, cell) => new Set(candidateGrid?.[cell] || []));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const missingDigitResults = [], seen = new Set();
+    const boxOf = cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3);
+    const rowOf = cell => Math.floor(cell / 9);
+    const colOf = cell => cell % 9;
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+        if (new Set(cells.map(boxOf)).size !== 2 || cells.some(cell => original.has(cell))) continue;
+        for (let locked = 1; locked <= 9; locked += 1) {
+          if (!cells.every(cell => candidates[cell].has(locked))) continue;
+          for (let missing = 1; missing <= 9; missing += 1) {
+            if (missing === locked || cells.filter(cell => candidates[cell].has(missing)).length !== 3) continue;
+            const absent = cells.find(cell => !candidates[cell].has(missing));
+            const exact = cells.some(cell => candidates[cell].size === 2
+              && candidates[cell].has(locked) && candidates[cell].has(missing));
+            if (!exact) continue;
+            for (const target of cells) {
+              if (target === absent || !candidates[target].has(missing) || candidates[target].size <= 2
+                || (rowOf(target) !== rowOf(absent) && colOf(target) !== colOf(absent))
+                || original.has(target)) continue;
+              const key = locked + ',' + missing + '/' + cells.slice().sort((a, b) => a - b).join(',') + '/' + target;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              missingDigitResults.push({
+                tech: 'uniqueness-avoidable-hidden-type-1',
+                classification: 'Avoidable Hidden Rectangle Type 1.1',
+                type: 'avoidable-hidden-1', size: 4,
+                digits: [locked, missing].sort((a, b) => a - b),
+                cells: cells.slice().sort((a, b) => a - b), floor: [], ceiling: [absent], avoidable: true,
+                eliminations: [{ cell: target, digit: missing }],
+                proof: {
+                  statement: 'the missing rectangle digit is excluded from one UR corner by the givens; avoiding the remaining swap removes it from the opposite non-bivalue corner',
+                  missingCell: absent, missingDigit: missing, lockedDigit: locked,
+                },
+              });
+            }
+          }
+        }
+      }
+    return { mode: 'Avoidable Hidden Rectangle', results: [...restored.results, ...missingDigitResults] };
+  }
+
+  function findAvoidableHiddenRectangleType2And5(candidateGrid, grid = [], givens = [], options = {}) {
+    return findAvoidableHiddenRectangle(candidateGrid, grid, givens, options, { external: true }, new Set([2, 5]));
+  }
+
+  // Avoidable Hidden Rectangle Type 3. Restore the two solved, non-given
+  // floor cells as a bivalent pair, then reuse the four Type 3 proof modes.
+  function findAvoidableHiddenRectangleType3(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const variant = options.variant || 'ahs';
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      const boxes = new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3
+        + Math.floor((cell % 9) / 3)));
+      return boxes.size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]],
+          [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]],
+          [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, ceiling] of orientations) {
+          if (!floor.every(cell => grid[cell]) || ceiling.some(cell => grid[cell])) continue;
+          const [a, b] = floor.map(cell => grid[cell]);
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [Math.min(a, b), Math.max(a, b)];
+          virtual[floor[1]] = [Math.min(a, b), Math.max(a, b)];
+          const report = findHiddenRectangleType3(virtual, {
+            ...options, mode: variant, maxResults: options.maxResults || 300,
+          });
+          for (const record of report.results || []) {
+            if (!record.cells?.length || record.cells.length !== 4
+              || record.cells.slice().sort((x, y) => x - y).join(',')
+                !== cells.slice().sort((x, y) => x - y).join(',')
+              || record.cells.some(cell => original.has(cell))
+              || !record.eliminations?.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), variant,
+              record.ahsLocks, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record,
+              tech: 'uniqueness-avoidable-hidden-type-3-' + variant,
+              classification: 'Avoidable Hidden Rectangle Type 3.1 ' + variant.toUpperCase(),
+              type: 'avoidable-hidden-3-' + variant, avoidable: true,
+              floor: [...floor], ceiling: [...ceiling], originalCells: [...cells],
+              proof: { statement: 'the restored non-given floor preserves the Hidden Rectangle Type 3 proof',
+                restoredFloor: floor.map(cell => ({ cell, digit: grid[cell] })), variant },
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable Hidden Rectangle Type 3 ' + variant.toUpperCase(), results };
+  }
+
+  function findAvoidableHiddenRectangleType4(candidateGrid, grid = [], givens = [], options = {}) {
+    return findAvoidableHiddenRectangle(candidateGrid, grid, givens, options,
+      { type4: true }, new Set([4]));
+  }
+
+  function findAvoidableHiddenRectangleType6(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3
+        + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, ceiling] of orientations) {
+          if (!floor.every(cell => grid[cell]) || ceiling.some(cell => grid[cell])) continue;
+          const [a, b] = floor.map(cell => grid[cell]);
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [Math.min(a, b), Math.max(a, b)];
+          virtual[floor[1]] = [Math.min(a, b), Math.max(a, b)];
+          const report = findHiddenRectangleType6(virtual, options);
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.length !== 4
+              || record.cells.slice().sort((x, y) => x - y).join(',')
+                !== cells.slice().sort((x, y) => x - y).join(',')
+              || record.cells.some(cell => original.has(cell))
+              || !record.eliminations?.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.digits,
+              record.fishSeats, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record,
+              tech: 'uniqueness-avoidable-hidden-type-6', classification: 'Avoidable Hidden Rectangle Type 6.1',
+              type: 'avoidable-hidden-6', avoidable: true, floor: [...floor], ceiling: [...ceiling],
+              originalCells: [...cells],
+              proof: { statement: 'the restored non-given floor preserves the restricted-fish proof',
+                restoredFloor: floor.map(cell => ({ cell, digit: grid[cell] })) },
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable Hidden Rectangle Type 6', results };
+  }
+
+  function findAvoidableHiddenRectangleType7(candidateGrid, grid = [], givens = [], options = {}) {
+    return findAvoidableHiddenRectangle(candidateGrid, grid, givens, options,
+      { type7: true }, new Set([7]));
+  }
+
+  function findAvoidableHiddenRectangleType8(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3
+        + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, ceiling] of orientations) {
+          if (!floor.every(cell => grid[cell]) || ceiling.some(cell => grid[cell])) continue;
+          const [a, b] = floor.map(cell => grid[cell]);
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [Math.min(a, b), Math.max(a, b)];
+          virtual[floor[1]] = [Math.min(a, b), Math.max(a, b)];
+          const report = findHiddenRectangleGuardianTrade(virtual, options);
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.length !== 4
+              || record.cells.slice().sort((x, y) => x - y).join(',')
+                !== cells.slice().sort((x, y) => x - y).join(',')
+              || record.cells.some(cell => original.has(cell))
+              || !record.eliminations?.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.guardDigits,
+              record.guardianCells, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record,
+              tech: 'uniqueness-avoidable-hidden-type-8', classification: 'Avoidable Hidden Rectangle Type 8.1',
+              type: 'avoidable-hidden-8', avoidable: true, floor: [...floor], ceiling: [...ceiling],
+              originalCells: [...cells],
+              proof: { statement: 'the restored non-given floor preserves the external guardian trade',
+                restoredFloor: floor.map(cell => ({ cell, digit: grid[cell] })) },
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable Hidden Rectangle Type 8', results };
+  }
+
+  function findAvoidableHiddenRectangleType9(candidateGrid, grid = [], givens = [], options = {}) {
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3
+        + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const orientations = [
+          [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
+          [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
+        ];
+        for (const [floor, ceiling] of orientations) {
+          if (!floor.every(cell => grid[cell]) || ceiling.some(cell => grid[cell])) continue;
+          const [a, b] = floor.map(cell => grid[cell]);
+          if (!a || !b || a === b) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[floor[0]] = [Math.min(a, b), Math.max(a, b)];
+          virtual[floor[1]] = [Math.min(a, b), Math.max(a, b)];
+          const report = findHiddenRectangleType9(virtual, options);
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.length !== 4
+              || record.cells.slice().sort((x, y) => x - y).join(',')
+                !== cells.slice().sort((x, y) => x - y).join(',')
+              || record.cells.some(cell => original.has(cell))
+              || !record.eliminations?.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.guardDigits,
+              record.guardianCells, record.ahsRecords, record.eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record,
+              tech: 'uniqueness-avoidable-hidden-type-9', classification: 'Avoidable Hidden Rectangle Type 9.1',
+              type: 'avoidable-hidden-9', avoidable: true, floor: [...floor], ceiling: [...ceiling],
+              originalCells: [...cells],
+              proof: { statement: 'the restored non-given floor preserves the linked external guardian proof',
+                restoredFloor: floor.map(cell => ({ cell, digit: grid[cell] })) },
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable Hidden Rectangle Type 9', results };
+  }
+
   function findUniquenessType8(candidateGrid, options = {}) {
     const extended = options.extended === true;
     const stage = extended ? 'extended-type-8' : 'type-8';
@@ -5969,6 +6903,25 @@
   core.findDoubleDoubleTrades = findDoubleDoubleTrades;
   core.findEntangledGuardians = findEntangledGuardians;
   core.findUniquenessType8 = findUniquenessType8;
+  core.findHiddenRectangleType1 = (candidateGrid, options) => findHiddenRectangles(candidateGrid, options);
+  core.findHiddenRectangleType2And5 = (candidateGrid, options) =>
+    findHiddenRectangles(candidateGrid, { ...options, external: true });
+  core.findHiddenRectangleType4 = (candidateGrid, options) =>
+    findHiddenRectangles(candidateGrid, { ...options, type4: true });
+  core.findHiddenRectangleType3 = findHiddenRectangleType3;
+  core.findHiddenRectangleType6 = findHiddenRectangleType6;
+  core.findAvoidableHiddenRectangleType1 = findAvoidableHiddenRectangleType1;
+  core.findAvoidableHiddenRectangleType2And5 = findAvoidableHiddenRectangleType2And5;
+  core.findAvoidableHiddenRectangleType3 = findAvoidableHiddenRectangleType3;
+  core.findAvoidableHiddenRectangleType4 = findAvoidableHiddenRectangleType4;
+  core.findAvoidableHiddenRectangleType6 = findAvoidableHiddenRectangleType6;
+  core.findAvoidableHiddenRectangleType7 = findAvoidableHiddenRectangleType7;
+  core.findAvoidableHiddenRectangleType8 = findAvoidableHiddenRectangleType8;
+  core.findAvoidableHiddenRectangleType9 = findAvoidableHiddenRectangleType9;
+  core.findHiddenRectangleType7 = (candidateGrid, options) =>
+    findHiddenRectangles(candidateGrid, { ...options, type7: true });
+  core.findHiddenRectangleType8 = (candidateGrid, options) => findHiddenRectangleGuardianTrade(candidateGrid, options);
+  core.findHiddenRectangleType9 = findHiddenRectangleType9;
   core.findExtendedUniquenessType8 = (candidateGrid, options = {}) =>
     findUniquenessType8(candidateGrid, { ...options, extended: true });
   core.findUniquenessType3Xz = findUniquenessType3Xz;

@@ -38,6 +38,7 @@
             maxCells: requestedMax * 9,
             maxStates: stateBudget,
             maxResults: resultLimit,
+            componentMatching: true,
           },
         });
         setReport(report);
@@ -67,6 +68,7 @@
       maxK: 1, maxLinks: 81, maxCells: maxSize * 9,
       maxStates: budget === 'generator' ? 5000000 : 20000000,
       maxResults: budget === 'generator' ? 250 : 1000,
+      componentMatching: true,
     };
   }
 

@@ -185,7 +185,7 @@
           if (isChainAls && !highlights.isHydra) applyAlsColorVars(mark, highlights.chainAlsStyleByAtom.get(atom));
           if (isAlsRecord) applyAlsColorVars(mark, highlights.alsRecordColor);
           if (isAlsDof) applyAlsColorVars(mark, highlights.alsDofStyleByAtom.get(atom));
-          if (isAhsRecord) applyAhsColorVars(mark, highlights.ahsRecordColor);
+          if (isAhsRecord) applyAhsColorVars(mark, highlights.ahsRecordStyleByAtom?.get(atom) || highlights.ahsRecordColor);
           if (isAhsDof) applyAhsColorVars(mark, highlights.ahsDofRecordColor);
           const symmetry = highlights.symmetryPreview;
           const isSymmetryDigit = symmetry && app.symmetricalPlacement.markPreview(mark, symmetry, atom, isElim);

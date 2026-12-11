@@ -676,6 +676,7 @@
       : { 4: 'UR', 6: 'six-cell trade', 8: 'eight-cell trade', 10: 'ten-cell trade', 12: 'twelve-cell trade',
         14: 'fourteen-cell trade', 16: 'sixteen-cell trade' }[record.size];
     const fullCounts = record.digits.map(digit => '2×' + digit).join(' and ');
+    const explicitSeats = cells => `{${[...new Set(cells || [])].map(core.cellName).join(',')}}`;
     const proof = branches.map(({ digit, lineSeats, secondSeats, additionalRedSeats = [],
       orangeCells: digitOrange, orangeDigit, templateCount }) => {
       const outside = [core.cellGroupName(lineSeats), core.cellGroupName(secondSeats), ...additionalRedSeats.map(core.cellName)]
@@ -690,6 +691,11 @@
       const orange = `${orangeCount}×${digit} in orange${digitOrange?.length ? ` ${core.cellGroupName(digitOrange)}` : ''}`;
       return `${prefix}${orange} ${crossHouses ? '&' : '→'} ${outside}`;
     }).join(' or ');
+    const seatSummary = branches.map(({ digit, lineSeats, secondSeats, additionalRedSeats = [], orangeCells: digitOrange }) => {
+      const orangeSeats = digitOrange?.length ? digitOrange : orangeCells;
+      const redSeats = [...lineSeats, ...secondSeats, ...additionalRedSeats];
+      return `omit ${digit}: orange ${explicitSeats(orangeSeats)}; red ${explicitSeats(redSeats)}`;
+    }).join(' | ');
     const guardianAtoms = branches.flatMap(({ digit, lineSeats, secondSeats, additionalRedSeats = [] }) =>
       [...lineSeats, ...secondSeats, ...additionalRedSeats].map(cell => `${cell}:${digit}`));
     const guardianCells = [...new Set(branches.flatMap(branch =>
@@ -713,6 +719,7 @@
         + `${countProof}; ${proof} => `
         + [escape ? `${core.cellName(escape.cell)}=${escape.digit}` : '',
           core.formatRemovals(record.eliminations.filter(item => item.cell !== escape?.cell))].filter(Boolean).join(', '),
+      seatSummary,
       elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
       at: [...record.cells, ...guardianCells],
       vertices: record.cells,
@@ -731,27 +738,300 @@
     };
   }
 
-  function create({ elements, state, actions, core }) {
-    const avoidableHost = document.getElementById('avoidableUniquenessFamily');
-    if (avoidableHost?.parentElement) {
-      const parent = avoidableHost.parentElement;
-      const targets = {
-        ur: 'Unique Rectangle',
-        eur: 'Extended Unique Rectangle',
-        bug: 'Bivalve Universal Grave',
+  function hiddenRectangleLockText(houseLocks, core, showDigits = false) {
+    return [...houseLocks].sort((a, b) => a.seats[0] - b.seats[0] || a.seats[1] - b.seats[1])
+      .map(lock => (showDigits ? `(${lock.digit})` : '')
+        + `{${core.cellGroupName(lock.seats)}}`).join(', ');
+  }
+
+  function hiddenFishProofText({ lockedDigit, houseLocks, fishSeats, fishTrial }, core) {
+    const locks = hiddenRectangleLockText(houseLocks, core);
+    return fishTrial
+      ? `(${lockedDigit}) restricted fish · locks ${locks} · assuming `
+        + fishTrial.map(cell => `${core.cellName(cell)}=${lockedDigit}`).join(' → ')
+        + ' completes the swappable trade'
+      : `(${lockedDigit}) restricted fish · locks ${locks} · `
+        + fishSeats.map(seats => `{${core.cellGroupName(seats)}}`).join(' / ')
+        + ` · ${core.cellGroupName(fishSeats[0])} on would complete the swappable trade`;
+  }
+
+  const hiddenType3Names = { ahs: 'AHS', xz: 'AHS-XZ', xy: 'AHS-XY', chain: 'AHS-Chain' };
+
+  function hiddenRectangleStep(record, candidates, core) {
+    if (record.ahsLocks) {
+      const { cells, digits, ahsLocks, ahsRecords, mode, eliminations } = record;
+      const [{ cell, digit }] = eliminations;
+      const locks = ahsLocks.map(({ node, hole }) =>
+        `(${node.ahsDigits.join('')})${core.cellGroupName(node.ahsAllCells)} off at ${core.cellName(hole)}`).join(' → ');
+      const label = `${record.classification} · ${hiddenType3Names[mode]}`;
+      return {
+        tech: record.tech, name: label, structureName: record.classification,
+        desc: `${label}: (${digits.join('')}) ${core.cellGroupName(cells)} · `
+          + `assuming ${core.cellName(cell)}=${digit} spends each spare seat · ${locks} `
+          + `=> ${core.formatRemovals(eliminations)}`,
+        at: [...new Set([...cells, ...ahsRecords.flatMap(node => node.ahsAllCells)])],
+        vertices: cells, digits, ahsRecord: ahsRecords[0], ahsRecords,
+        elim: { items: core.eliminationItems({ items: eliminations }, candidates) },
+        uniquenessRecord: record,
       };
-      for (const panel of [...avoidableHost.querySelectorAll(':scope > details[data-avoidable-family]')]) {
-        const name = targets[panel.dataset.avoidableFamily];
-        const target = [...parent.children].find(child =>
-          child !== avoidableHost && child.matches('details.uniqueness-family')
-          && child.querySelector(':scope > summary span')?.textContent.trim() === name);
-        if (target) target.after(panel);
-      }
-      avoidableHost.remove();
     }
+    const { cells, digits, lockedDigit, guardianDigit, guardianCells, guardianGroups, houseLocks,
+      internalProof, fishSeats } = record;
+    const fishProofs = record.fishProofs || (fishSeats ? [record] : []);
+    const links = new Map((fishProofs.length ? fishProofs : [record]).flatMap(support =>
+      support.houseLocks.map(lock => {
+        const digit = lock.digit ?? support.lockedDigit;
+        return [lock.seats.join(',') + ':' + digit, { ...lock, digit }];
+      })));
+    const locks = hiddenRectangleLockText([...links.values()], core, record.type === 'hidden-rectangle-7');
+    const trial = record.eliminations[0];
+    const ahsRecords = record.ahsRecords || (record.ahsRecord ? [record.ahsRecord] : []);
+    const ahsText = ahsRecords.map(node =>
+      `(${node.ahsDigits.join('')})${core.cellGroupName(node.ahsAllCells)}`);
+    const proof = record.type === 'hidden-rectangle-8' || record.type === 'hidden-rectangle-9'
+      ? `assuming ${core.cellName(trial.cell)}=${trial.digit} tightens AHS ${ahsText[0]}`
+        + (record.type === 'hidden-rectangle-9' ? ` · ${core.cellName(record.ahsBridge)} links to AHS ${ahsText[1]}` : '') + ' · '
+        + `(${guardianDigit}) confined to ${core.cellGroupName(record.ahsForcedSeats)} · `
+        + `external guardians (${guardianDigit}) ${core.cellGroupName(guardianCells)} off · swappable trade in ${locks}`
+      : fishProofs.length
+      ? fishProofs.map(support => hiddenFishProofText(support, core)).join(' | ')
+      : record.type === 'hidden-rectangle-4'
+      ? `(${lockedDigit}) strong link in ${locks} · bivalue `
+        + core.cellGroupName(cells.filter(cell => !houseLocks[0].seats.includes(cell)))
+        + ` · ${guardianDigit} at either linked cell gives a swappable trade`
+      : internalProof
+      ? (record.type === 'hidden-rectangle-7' ? `locks ${locks}` : `(${lockedDigit}) locked in ${locks}`)
+        + (internalProof.bivalueCells.length
+          ? ` · bivalue ${core.cellGroupName(internalProof.bivalueCells)}` : '')
+        + ' · assuming ' + internalProof.placements.map(({ cell, digit }) => `${core.cellName(cell)}=${digit}`).join(' → ')
+        + ' gives a swappable trade'
+      : `external guardians (${guardianDigit}) ${guardianGroups.map(group => core.cellGroupName(group)).join(' / ')} · `
+        + `all guardians off forces both digits into ${locks}, allowing a swap`;
+    return {
+      tech: record.tech, name: record.classification, structureName: record.classification,
+      desc: `${record.classification}: (${digits.join('')}) ${core.cellGroupName(cells)} · `
+        + `${proof} => ${core.formatRemovals(record.eliminations)}`,
+      at: [...new Set([...cells, ...guardianCells, ...ahsRecords.flatMap(node => node.ahsAllCells)])], vertices: cells, digits,
+      elim: { items: core.eliminationItems({ items: record.eliminations }, candidates) },
+      ahsRecord: record.ahsRecord,
+      ahsRecords,
+      externalGuardAtoms: guardianCells.map(cell => `${cell}:${guardianDigit}`),
+      uniquenessStrongLinks: [...links.values()].map(({ seats: [left, right], digit }) => ({
+        activeCells: [left], linkedCells: [right],
+        startingDigits: [digit], linkDigits: [digit], linkType: 0,
+      })),
+      uniquenessRccLinks: (record.ahsGuardians || []).filter(cell =>
+        record.ahsForcedSeats.every(seat => core.peersOf(seat).includes(cell))).map(cell => ({
+        leftCells: record.ahsForcedSeats, rightCells: [cell], digit: guardianDigit, forcing: true,
+      })),
+      uniquenessRecord: record,
+    };
+  }
+
+  function isHiddenRectangle(type) {
+    return String(type).startsWith('hidden-rectangle-');
+  }
+
+  function create({ elements, state, actions, core }) {
+    const hiddenRectangleReports = new Map();
+    const avoidableRectangleReports = new Map();
+    let proofSnapshots = new WeakMap();
+    let reportEpoch = 0;
+    let boardKey = JSON.stringify(state.originalGivens || []);
+    const ordinaryReportKeys = [
+      'report', 'type2Report', 'type3Report', 'type3XzReport', 'type3XyReport',
+      'type3ChainReport', 'type4Report', 'type6Report', 'type7Report', 'type8Report', 'type9Report',
+    ];
+    const extendedReportKeys = [
+      'extendedType1Report', 'extendedType2Report', 'extendedType3Report', 'extendedType3XzReport',
+      'extendedType3XyReport', 'extendedType3ChainReport', 'extendedType4Report', 'extendedType6Report',
+      'extendedType7Report', 'extendedType8Report', 'extendedType9Report',
+    ];
+
+    function resetRectangleReports() {
+      reportEpoch += 1;
+      boardKey = JSON.stringify(state.originalGivens || []);
+      if (proofSnapshots.has(state.activeStep?.uniquenessRecord)
+        || proofSnapshots.has(state.activeStep?.avoidableRecord)) {
+        state.activeStep = null;
+      }
+      hiddenRectangleReports.clear();
+      avoidableRectangleReports.clear();
+      proofSnapshots = new WeakMap();
+      for (const key of [...ordinaryReportKeys, ...extendedReportKeys]) state[key] = null;
+    }
+
+    function rememberProofs(records, candidateGrid, fixedGrid) {
+      const snapshot = { candidateGrid, fixedGrid };
+      for (const record of records) proofSnapshots.set(record, snapshot);
+    }
+
+    function rectangleProofApplicable(record) {
+      const snapshot = proofSnapshots.get(record);
+      if (!snapshot) return true;
+      const grid = state.grid || [];
+      return state.candidates.every((values, cell) => {
+        const fixed = snapshot.fixedGrid[cell];
+        if (fixed) return grid[cell] === fixed;
+        const searched = snapshot.candidateGrid[cell] || [];
+        return grid[cell] ? searched.includes(grid[cell])
+          : (values || []).every(digit => searched.includes(digit));
+      });
+    }
+
+    function organizeUniquenessFamilies() {
+      const body = document.querySelector('#uniquenessPanel > .pom-body');
+      if (!body || body.dataset.familyCategoriesBuilt === 'true') return;
+      const avoidableHost = body.querySelector(':scope > details#avoidableUniquenessFamily');
+      const avoidableBody = avoidableHost?.querySelector(':scope > .uniqueness-family-body');
+      if (avoidableHost && avoidableBody) {
+        [...avoidableBody.children]
+          .filter(child => child.matches('details.uniqueness-family'))
+          .forEach(panel => body.appendChild(panel));
+        avoidableHost.remove();
+      }
+      const panels = [...body.children].filter(child => child.matches('details.uniqueness-family'));
+      const names = new Map(panels.map(panel => [
+        panel.querySelector(':scope > summary span')?.textContent.trim(), panel,
+      ]));
+      const folderIds = {
+        'Unique Rectangle': 'uniquenessFolderUnique',
+        'Hidden Rectangle': 'uniquenessFolderHidden',
+        'Avoidable Unique Rectangle': 'uniquenessFolderAvoidableUr',
+        'Extended Unique Rectangle': 'uniquenessFolderExtended',
+        'Avoidable Extended Unique Rectangle': 'uniquenessFolderAvoidableEur',
+        'Avoidable Hidden Rectangle': 'uniquenessFolderAvoidableHidden',
+        'Bivalve Universal Grave': 'uniquenessFolderBug',
+        'Avoidable Bivalve Universal Grave': 'uniquenessFolderAvoidableBug',
+        'B.U.G.-Lite': 'uniquenessFolderBugLite',
+        'Reverse B.U.G.': 'uniquenessFolderReverseBug',
+        'Multivalve Universal Grave': 'uniquenessFolderMug',
+        'Permeable Universal Grave': 'uniquenessFolderPermeable',
+        'Symmetrical Placement': 'uniquenessFolderSymmetrical',
+        'Strmckr’s Double Guardian': 'uniquenessFolderDoubleGuardian',
+        'Q.D.P.': 'uniquenessFolderQiu',
+      };
+      names.forEach((panel, name) => { if (folderIds[name]) panel.id = folderIds[name]; });
+      const categories = [
+        ['ALS-based Rectangles', [
+          'Unique Rectangle', 'Avoidable Unique Rectangle',
+          'Extended Unique Rectangle', 'Avoidable Extended Unique Rectangle',
+        ]],
+        ['AHS-based Rectangles', [
+          'Hidden Rectangle', 'Avoidable Hidden Rectangle',
+        ]],
+        ['Grave Theory', [
+          'Bivalve Universal Grave', 'Avoidable Bivalve Universal Grave',
+          'B.U.G.-Lite', 'Reverse B.U.G.', 'Multivalve Universal Grave', 'Permeable Universal Grave',
+        ]],
+        ['Symmetrical', ['Symmetrical Placement']],
+        ["Exotic", ["Strmckr’s Double Guardian", 'Q.D.P.']],
+      ];
+      for (const [title, members] of categories) {
+        const selected = members.map(name => names.get(name)).filter(Boolean);
+        if (!selected.length) continue;
+        const category = document.createElement('details');
+        category.className = 'pom-panel uniqueness-family uniqueness-category';
+        category.id = ({
+          'ALS-based Rectangles': 'uniquenessCategoryAls',
+          'AHS-based Rectangles': 'uniquenessCategoryAhs',
+          'Grave Theory': 'uniquenessCategoryGrave',
+          Symmetrical: 'uniquenessCategorySymmetrical',
+          Exotic: 'uniquenessCategoryExotic',
+        })[title];
+        const summary = document.createElement('summary');
+        const label = document.createElement('span');
+        label.textContent = title;
+        summary.appendChild(label);
+        category.appendChild(summary);
+        const contents = document.createElement('div');
+        contents.className = 'uniqueness-family-body uniqueness-category-body';
+        selected.forEach(panel => contents.appendChild(panel));
+        category.appendChild(contents);
+        category.hidden = true;
+        body.appendChild(category);
+      }
+      body.dataset.familyCategoriesBuilt = 'true';
+    }
+    organizeUniquenessFamilies();
+    // The uniqueness header is a launcher: keep every category and object
+    // folder collapsed until the user explicitly opens one.
+    document.querySelectorAll('#uniquenessPanel details.uniqueness-family').forEach(folder => {
+      folder.open = false;
+      folder.hidden = true;
+    });
+    document.querySelectorAll('[data-uniqueness-category-open]').forEach(button => {
+      button.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const category = document.getElementById({
+          als: 'uniquenessCategoryAls', ahs: 'uniquenessCategoryAhs',
+          grave: 'uniquenessCategoryGrave', symmetrical: 'uniquenessCategorySymmetrical',
+          exotic: 'uniquenessCategoryExotic',
+        }[button.dataset.uniquenessCategoryOpen]);
+        if (!category) return;
+        const uniquenessPanel = document.getElementById('uniquenessPanel');
+        if (uniquenessPanel) uniquenessPanel.open = true;
+        category.open = true;
+        category.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+    document.querySelectorAll('[data-uniqueness-folder-open]').forEach(button => {
+      button.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const folderKey = {
+          unique: 'uniquenessFolderUnique', hidden: 'uniquenessFolderHidden',
+          'avoidable-ur': 'uniquenessFolderAvoidableUr', extended: 'uniquenessFolderExtended',
+          'avoidable-eur': 'uniquenessFolderAvoidableEur', 'avoidable-hidden': 'uniquenessFolderAvoidableHidden',
+          bug: 'uniquenessFolderBug', 'avoidable-bug': 'uniquenessFolderAvoidableBug',
+          'bug-lite': 'uniquenessFolderBugLite',
+          'reverse-bug': 'uniquenessFolderReverseBug', mug: 'uniquenessFolderMug',
+          permeable: 'uniquenessFolderPermeable', symmetrical: 'uniquenessFolderSymmetrical',
+          'double-guardian': 'uniquenessFolderDoubleGuardian', qiu: 'uniquenessFolderQiu',
+        }[button.dataset.uniquenessFolderOpen];
+        const folder = document.getElementById(folderKey || button.dataset.uniquenessFolderOpen);
+        if (!folder) return;
+        const uniquenessPanel = document.getElementById('uniquenessPanel');
+        if (uniquenessPanel) uniquenessPanel.open = true;
+        document.querySelectorAll('#uniquenessPanel .uniqueness-category').forEach(openCategory => {
+          openCategory.open = false;
+          openCategory.hidden = true;
+          openCategory.classList.remove('uniqueness-category-focus');
+        });
+        document.querySelectorAll('#uniquenessPanel details.uniqueness-family').forEach(openFolder => {
+          openFolder.open = false;
+          openFolder.hidden = true;
+        });
+        const category = folder.closest('.uniqueness-category');
+        if (category) {
+          category.hidden = false;
+          category.open = true;
+          category.classList.add('uniqueness-category-focus');
+        }
+        folder.hidden = false;
+        folder.open = true;
+        folder.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+
     const bugSearch = app.bugSearch.create({
       elements: {
         button: document.getElementById('bugBuild'), results: document.getElementById('bugResults'),
+      },
+      state: {
+        get candidates() { return state.candidates; },
+        get reports() { return state.bugReports; },
+        set reports(value) { state.bugReports = value; },
+        get activeStep() { return state.activeStep; },
+        set activeStep(value) { state.activeStep = value; },
+      },
+      actions, core,
+    });
+    const bugLiteSearch = app.bugSearch.create({
+      lite: true,
+      elements: {
+        button: document.getElementById('bugLiteBuild'), results: document.getElementById('bugLiteResults'),
       },
       state: {
         get candidates() { return state.candidates; },
@@ -847,6 +1127,32 @@
       const cells = core.cellGroupName(record.cells || []);
       const solved = record.proof?.solvedCell === undefined ? ''
         : `; solved (${record.proof.solvedDigit})${core.cellName(record.proof.solvedCell)}`;
+      if (record.type === 'avoidable-hidden-1') {
+        return `Avoidable Hidden Rectangle Type 1.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; hidden trade proof => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (record.type === 'avoidable-hidden-2' || record.type === 'avoidable-hidden-5') {
+        return `Avoidable Hidden Rectangle Type ${record.type.slice(-1)}.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; external guardians ${core.cellGroupName(record.guardianCells || [])} => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (String(record.type || '').startsWith('avoidable-hidden-3-')) {
+        const variant = record.type.slice('avoidable-hidden-3-'.length).toUpperCase();
+        const support = record.ahsLocks?.length ? `; AHS locks ${record.ahsLocks.length}` : '';
+        return `Avoidable Hidden Rectangle Type 3.1 ${variant}: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}${support} => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (record.type === 'avoidable-hidden-4') {
+        return `Avoidable Hidden Rectangle Type 4.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; sector lock => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (record.type === 'avoidable-hidden-6') {
+        return `Avoidable Hidden Rectangle Type 6.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; restricted fish => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (record.type === 'avoidable-hidden-7') {
+        return `Avoidable Hidden Rectangle Type 7.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; internal strong link => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (record.type === 'avoidable-hidden-8') {
+        return `Avoidable Hidden Rectangle Type 8.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; external guardian trade ${core.cellGroupName(record.guardianCells || [])} => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (record.type === 'avoidable-hidden-9') {
+        return `Avoidable Hidden Rectangle Type 9.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; linked guardian trade ${core.cellGroupName(record.guardianCells || [])} => ${core.formatRemovals(record.eliminations || [])}`;
+      }
       if (record.type === 'avoidable-2' || record.type === 'avoidable-5') {
         return `Avoidable Unique Rectangle Type ${record.type.slice(-1)}.1: (${record.digits.join('')}) ${cells}; shared escape (${record.extraDigit}) in ${core.cellGroupName(record.zCells || [])}; partial construct with solved non-given floor ${floor} => ${core.formatRemovals(record.eliminations || [])}`;
       }
@@ -901,36 +1207,47 @@
 
     function renderAvoidable(kind = 'ur') {
       const extended = kind === 'eur';
-      const element = extended ? elements.avoidableEurResults : elements.avoidableUrResults;
+      const hidden = kind === 'ahr';
+      const element = hidden ? elements.avoidableHiddenResults
+        : extended ? elements.avoidableEurResults : elements.avoidableUrResults;
       if (!element) return;
       element.textContent = '';
-      const report = extended ? state.avoidableExtendedReport : state.avoidableUrReport;
-      if (!report) {
-        element.textContent = extended ? 'No Avoidable Extended Unique Rectangle search has been run.' : 'No Avoidable Unique Rectangle search has been run.';
+      const reports = [...avoidableRectangleReports].filter(([type]) =>
+        hidden ? type.startsWith('avoidable-hidden-')
+          : type.startsWith('avoidable-extended-') === extended).map(([, report]) => report);
+      if (!reports.length) {
+        element.textContent = hidden ? 'No Avoidable Hidden Rectangle search has been run.'
+          : extended ? 'No Avoidable Extended Unique Rectangle search has been run.' : 'No Avoidable Unique Rectangle search has been run.';
         return;
       }
-      if (!report.results?.length) {
-        element.textContent = extended ? 'No Avoidable Extended Unique Rectangle Type 1.1 results were found.' : 'No Avoidable Unique Rectangle results were found.';
+      const records = reports.flatMap(report => report.results || []);
+      if (!records.length) {
+        element.textContent = hidden ? 'No Avoidable Hidden Rectangle results were found.'
+          : extended ? 'No Avoidable Extended Unique Rectangle Type 1.1 results were found.' : 'No Avoidable Unique Rectangle results were found.';
         return;
       }
       const list = document.createElement('ul');
       list.className = 'chain-list';
-      report.results.forEach((record, index) => {
+      records.forEach((record, index) => {
         const item = document.createElement('li');
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'chain-result';
         button.textContent = avoidableDescription(record);
-        const selectedIndex = extended ? state.avoidableExtendedSelectedIndex : state.avoidableUrSelectedIndex;
-        button.classList.toggle('selected', selectedIndex === index);
-        button.setAttribute('aria-pressed', String(selectedIndex === index));
+        const selected = state.activeStep?.avoidableRecord === record;
+        button.classList.toggle('selected', selected);
+        button.setAttribute('aria-pressed', String(selected));
         button.addEventListener('click', () => {
-          if (extended) state.avoidableExtendedSelectedIndex = index;
-          else state.avoidableUrSelectedIndex = index;
           const items = core.eliminationItems({ items: record.eliminations || [] }, state.candidates);
           state.activeStep = { tech: record.tech, name: record.classification, desc: button.textContent,
-            at: record.cells, digits: record.digits, elim: { items }, avoidableRecord: record };
+            at: record.cells, digits: record.digits, elim: { items }, avoidableRecord: record,
+            rectangleApplicable: rectangleProofApplicable(record) };
           actions.renderBoard(); renderAvoidable(kind); actions.focusMap();
-          actions.setStatus((extended ? 'Avoidable Extended Unique Rectangle Type 1.1' : 'Avoidable Unique Rectangle') + ' result ' + (index + 1) + ' selected.', 'ok');
+          if (!state.activeStep.rectangleApplicable) {
+            actions.setStatus('Rerun this search to verify the proof against the current pencilmarks.', 'warn');
+            return;
+          }
+          actions.setStatus((hidden ? 'Avoidable Hidden Rectangle Type 1.1'
+            : extended ? 'Avoidable Extended Unique Rectangle Type 1.1' : 'Avoidable Unique Rectangle') + ' result ' + (index + 1) + ' selected.', 'ok');
         });
         item.appendChild(button); list.appendChild(item);
       });
@@ -1020,11 +1337,12 @@
     }
 
     function stepFromResult(record, type, family = '3a') {
+      if (isHiddenRectangle(type)) return hiddenRectangleStep(record, state.candidates, core);
       if (type === 'double-guardian') return doubleGuardianStep(record, state.candidates, core);
       if (type === 9 || type === 'extended-9') return type9Step(record, state.candidates, core);
       const isExternalRectangle = type === 8 || type === 'extended-8';
       const forcingProof = isExternalRectangle ? type8ForcingProof(record, core) : null;
-      const isHiddenRectangle = type === 7 || type === 'extended-7';
+      const isType7 = type === 7 || type === 'extended-7';
       const isAlsXz = family === '3b' || family === 'extended-3-xz';
       const isAlsXy = family === '3c' || family === 'extended-3-xy';
       const showAlsPath = isAlsXz || isAlsXy || family === '3d' || family === 'extended-3-chain';
@@ -1059,7 +1377,7 @@
         : isExternalRectangle
           ? [...new Set([...cells, ...(record.breakerCells || []), ...(record.zCells || []),
             ...(record.guardianCells || []),
-            record.externalCell, record.guardianCell,
+              record.externalCell, record.guardianCell,
             ...(forcingProof?.cells || []),
             ...(record.forcingChain?.steps || []).flatMap(step => [
               ...(step.entry?.cells || []), ...(step.exit?.cells || []),
@@ -1094,7 +1412,7 @@
           : type === 6 || type === 'extended-6'
             ? `${label}: (${record.digits.join('')}) ${record.extended ? 'eUR' : 'UR'} ${core.cellGroupName(cells)}; `
               + `${record.lockedDigit} restricted fish => ${core.formatRemovals(record.eliminations || [])}`
-          : isHiddenRectangle
+          : isType7
             ? `${label}: (${record.digits.join('')}) ${record.extended ? 'eUR' : 'UR'} ${core.cellGroupName(cells)}; `
               + `${type7StrongLinkText(record)} => `
               + core.formatRemovals(record.eliminations || [])
@@ -1106,7 +1424,7 @@
                 : `guardian (${record.breakerDigit ?? record.externalDigit}) `)
               + (record.guardianPair ? ''
                 : `${record.breakerCells?.length ? core.cellGroupName(record.breakerCells) : core.cellName(record.externalCell)}`)
-              + (record.forcingSectors?.length ? ` in sectors ${record.forcingSectors.join(',')}` : '')
+              + (record.forcingSectors?.length ? ` in ${core.sectorGroupName(record.forcingSectors)}` : '')
               + type8ForcingText(record) + ' => '
               + core.formatRemovals(record.eliminations || [])
           : `${label}: (${digits.join('')}) ${core.cellGroupName(cells)} => `
@@ -1135,7 +1453,7 @@
         uniquenessAlsLockedCandidates: type === 3 ? (record.alsLockedCandidates || []) : [],
         uniquenessRccLinks: forcingProof ? forcingProof.weak : showAlsPath
           ? (record.rccConnections || []) : [],
-        uniquenessStrongLinks: forcingProof ? forcingProof.strong : isHiddenRectangle ? (record.internalLinks || [])
+        uniquenessStrongLinks: forcingProof ? forcingProof.strong : isType7 ? (record.internalLinks || [])
           : isExternalRectangle
             ? record.externalMode === 'forcing-chain'
               ? (record.forcingChain?.steps || []).map(step => ({
@@ -1162,7 +1480,7 @@
             ? record.breakerCells.map(cell => `${cell}:${record.breakerDigit}`)
             : (record.guardDigits || []).map(digit => `${record.externalCell}:${digit}`)
           : [],
-        uniquenessRings: isHiddenRectangle
+        uniquenessRings: isType7
           ? (record.internalRings || [])
           : [],
         uniquenessEliminationsByAls: showAlsPath
@@ -1179,7 +1497,9 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'chain-result';
-        const selectedIndex = type === 'double-guardian' ? state.selectedDoubleGuardianIndex
+        const selectedIndex = isHiddenRectangle(type)
+            ? (state.activeStep?.uniquenessRecord === record ? index : null)
+            : type === 'double-guardian' ? state.selectedDoubleGuardianIndex
             : type === 'extended-1' ? state.selectedExtendedType1Index
             : type === 'extended-2-5' ? state.selectedExtendedType2Index
             : type === 1 ? state.selectedIndex
@@ -1202,8 +1522,12 @@
         const eliminations = core.formatRemovals(record.eliminations || []);
         const isType9 = type === 9 || type === 'extended-9';
         const proofs = isType9 ? type9Proofs(record) : [];
-        button.textContent = record.doubleGuardian || record.doubleDouble || record.entangledGuardians || record.layered || record.tuplePincer || record.countClasses || record.guardianSeats
-          ? `${index + 1}. ${doubleGuardianStep(record, state.candidates, core).desc}`
+        const guardianStep = record.doubleGuardian || record.doubleDouble || record.entangledGuardians || record.layered || record.tuplePincer || record.countClasses || record.guardianSeats
+          ? doubleGuardianStep(record, state.candidates, core) : null;
+        button.textContent = isHiddenRectangle(type)
+          ? `${index + 1}. ${hiddenRectangleStep(record, state.candidates, core).desc}`
+          : guardianStep
+          ? `${index + 1}. ${guardianStep.desc}${guardianStep.seatSummary ? ` [${guardianStep.seatSummary}]` : ''}`
           : isType9 ? (index + 1) + '. ' + (proofs.length > 1
           ? record.classification + ' · ' + core.cellGroupName(record.cells) + ' => ' + eliminations
           : type9Step(record, state.candidates, core).desc)
@@ -1243,7 +1567,8 @@
                 : core.cellGroupName(record.alsCells || [])}} Digits {${(record.alsDigits || []).join('')}} `
               + `${record.rccDigits?.length ? `RCC {${record.rccDigits.join('')}} ` : ''}`
               + `=> ${eliminations}`;
-        button.title = (record.guardianSeats || record.countClasses) ? doubleGuardianStep(record, state.candidates, core).guardianSeatPreview.legend
+        button.title = isHiddenRectangle(type) ? `Highlight ${record.classification}`
+          : (record.guardianSeats || record.countClasses) ? doubleGuardianStep(record, state.candidates, core).guardianSeatPreview.legend
           : record.tuplePincer ? `Highlight ${record.classification} proof`
           : record.entangledGuardians || record.layered ? `Highlight ${record.classification} proof`
           : record.doubleDouble ? 'Highlight Double Double proof'
@@ -1287,6 +1612,25 @@
       folder.appendChild(summary);
 
       appendResultList(folder, records.map((record, index) => ({ record, index })), 1);
+      parent.appendChild(folder);
+    }
+
+    function appendHiddenRectangleFolder(parent, records, number) {
+      const type = `hidden-rectangle-${number}`;
+      const matching = records.filter(record => record.type === type);
+      if (!matching.length) return;
+      const folder = document.createElement('details');
+      folder.className = 'chain-subcategory';
+      folder.open = state.activeType === type;
+      const summary = document.createElement('summary');
+      const name = document.createElement('strong');
+      name.textContent = `Type ${number}`;
+      const count = document.createElement('span');
+      count.className = 'chain-category-count';
+      count.textContent = `${matching.length} result${matching.length === 1 ? '' : 's'}`;
+      summary.append(name, count);
+      folder.appendChild(summary);
+      appendResultList(folder, matching.map((record, index) => ({ record, index })), type);
       parent.appendChild(folder);
     }
 
@@ -1505,6 +1849,7 @@
     }
 
     function render() {
+      if (boardKey !== JSON.stringify(state.originalGivens || [])) resetRectangleReports();
       bugSearch.render();
       avoidableBugSearch.render();
       reverseBugSearch.render();
@@ -1512,20 +1857,29 @@
       mugSearch.render();
       pugSearch.render();
       const currentKey = candidateGridKey();
+      if (elements.hiddenRectangleResults) {
+        const reports = [...hiddenRectangleReports.values()];
+        if (!reports.length) {
+          elements.hiddenRectangleResults.textContent = 'No Hidden Unique Rectangle search has been run.';
+        } else if (reports.some(report => report.results.length || report.unsupportedVariants?.length)) {
+          renderFamily(elements.hiddenRectangleResults, 'Hidden Rectangle', reports, children => {
+            const records = reports.flatMap(report => report.results);
+            for (const number of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+              appendHiddenRectangleFolder(children, records, number);
+            }
+          });
+        } else {
+          elements.hiddenRectangleResults.textContent = '';
+        }
+      }
       const currentReport = key => {
         const report = state[key];
         if (report?.candidateGridKey !== currentKey) return null;
         if (key === 'doubleGuardianReport' && report.fixedGridKey !== JSON.stringify(state.grid || [])) return null;
         return report;
       };
-      const ordinary = [
-        'report', 'type2Report', 'type3Report', 'type3XzReport', 'type3XyReport',
-        'type3ChainReport', 'type4Report', 'type6Report', 'type7Report', 'type8Report', 'type9Report',
-      ].map(currentReport);
-      const extended = [
-        'extendedType1Report', 'extendedType2Report', 'extendedType3Report', 'extendedType3XzReport',
-        'extendedType3XyReport', 'extendedType3ChainReport', 'extendedType4Report', 'extendedType6Report', 'extendedType7Report', 'extendedType8Report', 'extendedType9Report',
-      ].map(currentReport);
+      const ordinary = ordinaryReportKeys.map(key => state[key]);
+      const extended = extendedReportKeys.map(key => state[key]);
 
       renderFamily(elements.results, 'Unique Rectangle', ordinary, children => {
         const [type1, type2, type3, xz, xy, chain, type4, type6, type7, type8, type9] = ordinary;
@@ -1562,9 +1916,12 @@
           appendResultList(children, report.results.map((record, index) => ({ record, index })), 'double-guardian'));
       }
       renderAvoidable();
+      renderAvoidable('eur');
+      renderAvoidable('ahr');
     }
 
     function resultElement(type, family) {
+      if (isHiddenRectangle(type)) return elements.hiddenRectangleResults;
       if (type === 'double-guardian') return elements.doubleGuardianResults;
       return String(type).startsWith('extended-') || family?.startsWith('extended-')
         ? elements.extendedResults : elements.results;
@@ -1588,22 +1945,28 @@
       else if (type === 'double-guardian') state.selectedDoubleGuardianIndex = index;
       else if (type === 8) state.selectedType8Index = index;
       else if (type === 9) state.selectedType9Index = index;
-      else state.selectedType3Index = index;
+      else if (type === 3) state.selectedType3Index = index;
       if (type === 3) state.selectedType3Family = family;
       state.activeStep = type === 9 || type === 'extended-9'
         ? type9Step(record, state.candidates, core, proofIndex)
         : stepFromResult(record, type, family);
+      state.activeStep.rectangleApplicable = rectangleProofApplicable(record);
       actions.renderBoard();
       render();
       actions.openReportPanel(resultElement(type, family));
       actions.focusMap();
+      if (!state.activeStep.rectangleApplicable) {
+        actions.setStatus('Rerun this search to verify the proof against the current pencilmarks.', 'warn');
+        return;
+      }
       actions.setStatus(type === 3
         ? `${type3Label(family)} result ${index + 1} selected.`
         : type === 'extended-4' ? `Extended Unique Rectangle Type 4 result ${index + 1} selected.`
         : type === 'extended-6' ? `Extended Unique Rectangle Type 6 result ${index + 1} selected.`
         : type === 'extended-7' ? `Hidden Extended Unique Rectangle (Type 7) result ${index + 1} selected.`
         : type === 'extended-8' ? `External Extended Unique Rectangle (Type 8) result ${index + 1} selected.`
-        : type === 'extended-9' || type === 'double-guardian' ? `${record.classification} result ${index + 1} selected.`
+        : type === 'extended-9' || type === 'double-guardian' || isHiddenRectangle(type)
+          ? `${record.classification} result ${index + 1} selected.`
         : `${type === 'extended-1' ? 'Extended Unique Rectangle Type 1' : type === 'extended-2-5' ? 'Extended Unique Rectangle Type 2 | 5' : type === 8 ? 'External Unique Rectangle (Type 8)' : type === 7 ? 'Hidden Unique Rectangle (Type 7)' : type === 2
           ? 'Unique Rectangle Type 2' : type === 5 ? 'Unique Rectangle Type 5'
             : `Unique Rectangle Type ${type}`} result ${index + 1} selected.`, 'ok');
@@ -1633,7 +1996,7 @@
       else if (type === 'double-guardian') state.selectedDoubleGuardianIndex = null;
       else if (type === 8) state.selectedType8Index = null;
       else if (type === 9) state.selectedType9Index = null;
-      else state.selectedType3Index = null;
+      else if (type === 3) state.selectedType3Index = null;
       state.activeStep = null;
       actions.renderBoard();
       const searchToken = actions.setBusy(true);
@@ -1641,7 +2004,15 @@
       const entangled = type === 'double-guardian' && family === 'entangled-guardians';
       const layeredEntangled = type === 'double-guardian' && family === 'layered-entangled';
       const pincerTuple = type === 'double-guardian' && family === 'pincer-tuple';
-      const label = layeredEntangled ? 'Layered Entangled Guardians' : pincerTuple ? 'Pincer–Tuple Guardians' : entangled ? 'Entangled Guardians' : doubleDouble ? 'Double Double' : type === 'double-guardian' ? 'Double Guardian'
+      const label = type === 'hidden-rectangle-1' ? 'Hidden Rectangle Type 1'
+        : type === 'hidden-rectangle-2-5' ? 'Hidden Rectangle Type 2 | 5'
+        : type === 'hidden-rectangle-3' ? `Hidden Rectangle Type 3 · ${hiddenType3Names[family]}`
+        : type === 'hidden-rectangle-4' ? 'Hidden Rectangle Type 4'
+        : type === 'hidden-rectangle-6' ? 'Hidden Rectangle Type 6'
+        : type === 'hidden-rectangle-7' ? 'Hidden Rectangle Type 7'
+        : type === 'hidden-rectangle-8' ? 'Hidden Rectangle Type 8'
+        : type === 'hidden-rectangle-9' ? 'Hidden Rectangle Type 9'
+        : layeredEntangled ? 'Layered Entangled Guardians' : pincerTuple ? 'Pincer–Tuple Guardians' : entangled ? 'Entangled Guardians' : doubleDouble ? 'Double Double' : type === 'double-guardian' ? 'Double Guardian'
         : type === 3 ? type3Label(family)
         : type === 'extended-1' ? 'Extended Unique Rectangle Type 1'
         : type === 'extended-2-5' ? 'Extended Unique Rectangle Type 2 | 5'
@@ -1656,12 +2027,21 @@
         : `Unique Rectangle Type ${type}`;
       const candidateGrid = state.candidates.map(values => [...(values || [])]);
       const searchedGridKey = candidateGridKey(candidateGrid);
-      const fixedGrid = type === 'double-guardian' ? [...(state.grid || [])] : null;
-      const fixedGridKey = fixedGrid ? JSON.stringify(fixedGrid) : null;
+      const fixedGrid = [...(state.grid || [])];
+      const fixedGridKey = JSON.stringify(fixedGrid);
+      const startedEpoch = reportEpoch;
       actions.setStatus(`Searching ${label}...`);
       actions.scheduleSearch(async () => {
         try {
-          const operation = layeredEntangled ? 'uniqueness-layered-entangled-guardians'
+          const operation = type === 'hidden-rectangle-1' ? 'hidden-rectangle-type-1'
+            : type === 'hidden-rectangle-2-5' ? 'hidden-rectangle-type-2-5'
+            : type === 'hidden-rectangle-3' ? `hidden-rectangle-type-3-${family}`
+            : type === 'hidden-rectangle-4' ? 'hidden-rectangle-type-4'
+            : type === 'hidden-rectangle-6' ? 'hidden-rectangle-type-6'
+            : type === 'hidden-rectangle-7' ? 'hidden-rectangle-type-7'
+            : type === 'hidden-rectangle-8' ? 'hidden-rectangle-type-8'
+            : type === 'hidden-rectangle-9' ? 'hidden-rectangle-type-9'
+            : layeredEntangled ? 'uniqueness-layered-entangled-guardians'
             : pincerTuple ? 'uniqueness-entangled-guardians'
             : entangled ? 'uniqueness-entangled-guardians'
             : doubleDouble ? 'uniqueness-double-double' : type === 'double-guardian' ? 'uniqueness-double-guardian'
@@ -1687,10 +2067,10 @@
                 : family === '3c' ? 'uniqueness-type-3-xy'
                   : family === '3d' ? 'uniqueness-type-3-chain' : 'uniqueness-type-3';
           const report = await actions.runSearchWorker(operation, {
-            candidateGrid, ...(fixedGrid ? { grid: fixedGrid } : {}),
+            candidateGrid, ...(type === 'double-guardian' ? { grid: fixedGrid } : {}),
           });
-          if (candidateGridKey() !== searchedGridKey
-            || (fixedGrid && JSON.stringify(state.grid || []) !== fixedGridKey)) {
+          if (reportEpoch !== startedEpoch) return;
+          if (candidateGridKey() !== searchedGridKey || JSON.stringify(state.grid || []) !== fixedGridKey) {
             actions.setStatus(`${label} finished after the candidate grid changed; its result was not displayed.`, 'warn');
             return;
           }
@@ -1703,7 +2083,10 @@
             records.sort((a, b) => priority(b) - priority(a));
           }
           const gridReport = { ...report, results: records, candidateGridKey: searchedGridKey, fixedGridKey, searchLabel: label };
-          if (type === 'extended-1') state.extendedType1Report = gridReport;
+          if (type !== 'double-guardian') rememberProofs(records, candidateGrid, fixedGrid);
+          const hiddenReportKey = type === 'hidden-rectangle-3' ? type + '-' + family : type;
+          if (isHiddenRectangle(type)) hiddenRectangleReports.set(hiddenReportKey, gridReport);
+          else if (type === 'extended-1') state.extendedType1Report = gridReport;
           else if (type === 'extended-2-5') state.extendedType2Report = gridReport;
           else if (type === 1) state.report = gridReport;
           else if (type === 2) state.type2Report = gridReport;
@@ -1745,7 +2128,7 @@
             else if (firstType === 'double-guardian') state.selectedDoubleGuardianIndex = 0;
             else if (firstType === 8) state.selectedType8Index = 0;
             else if (firstType === 9) state.selectedType9Index = 0;
-            else state.selectedType3Index = 0;
+            else if (type === 3) state.selectedType3Index = 0;
             state.activeStep = stepFromResult(records[0], firstType, family);
             actions.renderBoard();
           }
@@ -1762,8 +2145,9 @@
             records.length ? 'ok' : 'warn',
           );
         } catch (error) {
-          if (actions.isSearchCancelled(error)) return;
-          if (type === 'extended-1') state.extendedType1Report = null;
+          if (reportEpoch !== startedEpoch || actions.isSearchCancelled(error)) return;
+          if (isHiddenRectangle(type)) hiddenRectangleReports.delete(type === 'hidden-rectangle-3' ? type + '-' + family : type);
+          else if (type === 'extended-1') state.extendedType1Report = null;
           else if (type === 'extended-2-5') state.extendedType2Report = null;
           else if (type === 1) state.report = null;
           else if (type === 2) state.type2Report = null;
@@ -1798,9 +2182,20 @@
       event?.preventDefault?.(); event?.stopPropagation?.();
       const candidateGrid = state.candidates.map(values => [...(values || [])]);
       const searchedGridKey = candidateGridKey(candidateGrid);
+      const fixedGrid = [...(state.grid || [])];
+      const startedEpoch = reportEpoch;
       const searchToken = actions.setBusy(true);
       const extendedAvoidable = type.startsWith('avoidable-extended-');
-      const label = type === 'avoidable-extended-1' ? 'Avoidable Extended Unique Rectangle Type 1.1'
+      const hiddenAvoidable = type.startsWith('avoidable-hidden-');
+      const label = type === 'avoidable-hidden-1' ? 'Avoidable Hidden Rectangle Type 1.1'
+        : type === 'avoidable-hidden-2-5' ? 'Avoidable Hidden Rectangle Type 2.1 | 5.1'
+        : type.startsWith('avoidable-hidden-3-') ? 'Avoidable Hidden Rectangle Type 3.1 ' + type.slice('avoidable-hidden-3-'.length).toUpperCase()
+        : type === 'avoidable-hidden-4' ? 'Avoidable Hidden Rectangle Type 4.1'
+        : type === 'avoidable-hidden-6' ? 'Avoidable Hidden Rectangle Type 6.1'
+        : type === 'avoidable-hidden-7' ? 'Avoidable Hidden Rectangle Type 7.1'
+        : type === 'avoidable-hidden-8' ? 'Avoidable Hidden Rectangle Type 8.1'
+        : type === 'avoidable-hidden-9' ? 'Avoidable Hidden Rectangle Type 9.1'
+        : type === 'avoidable-extended-1' ? 'Avoidable Extended Unique Rectangle Type 1.1'
         : type === 'avoidable-extended-2-5' ? 'Avoidable Extended Unique Rectangle Type 2.1 | 5.1'
         : type === 'avoidable-extended-3-als' ? 'Avoidable Extended Unique Rectangle Type 3.1 - ALS'
           : type === 'avoidable-extended-3-xz' ? 'Avoidable Extended Unique Rectangle Type 3.1 - ALS-XZ'
@@ -1822,7 +2217,15 @@
       actions.setStatus('Searching ' + label + '...');
       actions.scheduleSearch(async () => {
         try {
-          const operation = type === 'avoidable-extended-1' ? 'avoidable-extended-uniqueness-type-1'
+          const operation = type === 'avoidable-hidden-1' ? 'avoidable-hidden-rectangle-type-1'
+            : type === 'avoidable-hidden-2-5' ? 'avoidable-hidden-rectangle-type-2-5'
+            : type.startsWith('avoidable-hidden-3-') ? 'avoidable-hidden-rectangle-type-3-' + type.slice('avoidable-hidden-3-'.length)
+            : type === 'avoidable-hidden-4' ? 'avoidable-hidden-rectangle-type-4'
+            : type === 'avoidable-hidden-6' ? 'avoidable-hidden-rectangle-type-6'
+            : type === 'avoidable-hidden-7' ? 'avoidable-hidden-rectangle-type-7'
+            : type === 'avoidable-hidden-8' ? 'avoidable-hidden-rectangle-type-8'
+            : type === 'avoidable-hidden-9' ? 'avoidable-hidden-rectangle-type-9'
+            : type === 'avoidable-extended-1' ? 'avoidable-extended-uniqueness-type-1'
             : type === 'avoidable-extended-2-5' ? 'avoidable-extended-uniqueness-type-2-5'
             : type.startsWith('avoidable-extended-3-') ? 'avoidable-extended-uniqueness-type-3-' + type.slice('avoidable-extended-3-'.length)
             : type === 'avoidable-extended-4' ? 'avoidable-extended-uniqueness-type-4'
@@ -1840,16 +2243,14 @@
                 : type === 'avoidable-9' ? 'avoidable-uniqueness-type-9'
                 : 'avoidable-uniqueness-type-3-' + type.slice('avoidable-3-'.length);
           const report = await actions.runSearchWorker(operation, {
-            candidateGrid, grid: [...(state.grid || [])], givens: [...(state.originalGivens || [])],
+            candidateGrid, grid: fixedGrid, givens: [...(state.originalGivens || [])],
           });
-          if (candidateGridKey() !== searchedGridKey) return;
-          if (extendedAvoidable) {
-            state.avoidableExtendedReport = { ...report, candidateGridKey: searchedGridKey };
-            state.avoidableExtendedSelectedIndex = report.results?.length ? 0 : null;
-          } else {
-            state.avoidableUrReport = { ...report, candidateGridKey: searchedGridKey };
-            state.avoidableUrSelectedIndex = report.results?.length ? 0 : null;
-          }
+          if (reportEpoch !== startedEpoch || candidateGridKey() !== searchedGridKey
+            || JSON.stringify(state.grid || []) !== JSON.stringify(fixedGrid)) return;
+          const previousReport = avoidableRectangleReports.get(type);
+          const previousSelected = previousReport?.results?.includes(state.activeStep?.avoidableRecord);
+          avoidableRectangleReports.set(type, report);
+          rememberProofs(report.results || [], candidateGrid, fixedGrid);
           if (report.results?.length) {
             const record = report.results[0];
             state.activeStep = { tech: record.tech, name: record.classification, desc: avoidableDescription(record),
@@ -1857,12 +2258,19 @@
               elim: { items: core.eliminationItems({ items: record.eliminations || [] }, state.candidates) },
               avoidableRecord: record };
             actions.renderBoard();
+          } else if (previousSelected) {
+            state.activeStep = null;
+            actions.renderBoard();
           }
-          renderAvoidable(extendedAvoidable ? 'eur' : 'ur');
-          actions.openReportPanel(extendedAvoidable ? elements.avoidableEurResults : elements.avoidableUrResults);
+          renderAvoidable(hiddenAvoidable ? 'ahr' : extendedAvoidable ? 'eur' : 'ur');
+          actions.openReportPanel(hiddenAvoidable ? elements.avoidableHiddenResults
+            : extendedAvoidable ? elements.avoidableEurResults : elements.avoidableUrResults);
           actions.setStatus(label + ' found ' + (report.results?.length || 0) + ' result' + (report.results?.length === 1 ? '' : 's') + '.', report.results?.length ? 'ok' : 'warn');
         } catch (error) {
-          if (!actions.isSearchCancelled(error)) actions.setStatus('Could not search ' + label + ': ' + (error.message || error), 'warn');
+          if (reportEpoch !== startedEpoch || actions.isSearchCancelled(error)) return;
+          avoidableRectangleReports.delete(type);
+          renderAvoidable(hiddenAvoidable ? 'ahr' : extendedAvoidable ? 'eur' : 'ur');
+          actions.setStatus('Could not search ' + label + ': ' + (error.message || error), 'warn');
         } finally { actions.setBusy(false, searchToken); }
       }, 0);
     }
@@ -1884,6 +2292,16 @@
     elements.type6Button?.addEventListener('click', event => run(6, event));
     elements.type7Button?.addEventListener('click', event => run(7, event));
     elements.type8Button?.addEventListener('click', event => run(8, event));
+    elements.hiddenRectangleType1Button?.addEventListener('click', event => run('hidden-rectangle-1', event));
+    elements.hiddenRectangleType25Button?.addEventListener('click', event => run('hidden-rectangle-2-5', event));
+    for (const [mode, button] of Object.entries(elements.hiddenRectangleType3Buttons || {})) {
+      button?.addEventListener('click', event => run('hidden-rectangle-3', event, mode));
+    }
+    elements.hiddenRectangleType4Button?.addEventListener('click', event => run('hidden-rectangle-4', event));
+    elements.hiddenRectangleType6Button?.addEventListener('click', event => run('hidden-rectangle-6', event));
+    elements.hiddenRectangleType7Button?.addEventListener('click', event => run('hidden-rectangle-7', event));
+    elements.hiddenRectangleType8Button?.addEventListener('click', event => run('hidden-rectangle-8', event));
+    elements.hiddenRectangleType9Button?.addEventListener('click', event => run('hidden-rectangle-9', event));
     elements.doubleGuardianButton?.addEventListener('click', event => run('double-guardian', event));
     elements.doubleDoubleButton?.addEventListener('click', event => run('double-guardian', event, 'double-double'));
     elements.entangledGuardiansButton?.addEventListener('click', event => run('double-guardian', event, 'entangled-guardians'));
@@ -1895,6 +2313,17 @@
     elements.type3XyButton?.addEventListener('click', event => run(3, event, '3c'));
     elements.type3ChainButton?.addEventListener('click', event => run(3, event, '3d'));
     elements.avoidableUrType1Button?.addEventListener('click', event => runAvoidable('avoidable-1', event));
+    elements.avoidableHiddenType1Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-1', event));
+    elements.avoidableHiddenType25Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-2-5', event));
+    elements.avoidableHiddenType3AhsButton?.addEventListener('click', event => runAvoidable('avoidable-hidden-3-ahs', event));
+    elements.avoidableHiddenType3XzButton?.addEventListener('click', event => runAvoidable('avoidable-hidden-3-xz', event));
+    elements.avoidableHiddenType3XyButton?.addEventListener('click', event => runAvoidable('avoidable-hidden-3-xy', event));
+    elements.avoidableHiddenType3ChainButton?.addEventListener('click', event => runAvoidable('avoidable-hidden-3-chain', event));
+    elements.avoidableHiddenType4Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-4', event));
+    elements.avoidableHiddenType6Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-6', event));
+    elements.avoidableHiddenType7Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-7', event));
+    elements.avoidableHiddenType8Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-8', event));
+    elements.avoidableHiddenType9Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-9', event));
     elements.avoidableUrType2Button?.addEventListener('click', event => runAvoidable('avoidable-2', event));
     elements.avoidableUrType3AlsButton?.addEventListener('click', event => runAvoidable('avoidable-3-als', event));
     elements.avoidableUrType3XzButton?.addEventListener('click', event => runAvoidable('avoidable-3-xz', event));
@@ -1927,12 +2356,14 @@
       menu.addEventListener('click', event => event.stopPropagation());
     }
     bindType3Menu(elements.type3MenuToggle, elements.type3Menu);
+    bindType3Menu(elements.hiddenRectangleType3MenuToggle, elements.hiddenRectangleType3Menu);
+    bindType3Menu(elements.avoidableHiddenType3MenuToggle, elements.avoidableHiddenType3Menu);
     bindType3Menu(elements.avoidableEurType3MenuToggle, elements.avoidableEurType3Menu);
     bindType3Menu(elements.extendedType3MenuToggle, elements.extendedType3Menu);
     bindType3Menu(elements.avoidableUrType3MenuToggle, elements.avoidableUrType3Menu);
-    return { run, render };
+    return { run, render, resetRectangleReports };
   }
 
   app.uniquenessSearch = { create, doubleGuardianStep, groupDoubleGuardianTrades, tupleBranchFacts, appendTupleProof,
-    type9Step, type9Proofs, appendType9ProofOptions, type8ForcingProof };
+    type9Step, type9Proofs, appendType9ProofOptions, type8ForcingProof, hiddenRectangleStep };
 })(window);

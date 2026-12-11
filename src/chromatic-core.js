@@ -174,17 +174,24 @@
     const maxDigits = Math.min(9, Math.max(minDigits, Number(options.maxDigits) || 5));
     const maxCells = Math.max(12, Number(options.maxCells) || 32);
     const maxResults = Math.max(1, Number(options.maxResults) || 100);
+    const maxTests = Math.max(1000, Number(options.maxTests) || 200000);
     const results = [];
     const seen = new Set();
     let tested = 0;
     let truncated = false;
     const unitType = options.unitType || 'box';
+    // The selector's “All units” means all three classic Sudoku house
+    // families, not variant units appended to StormDoku.UNITS.  Rows,
+    // columns, and boxes already use this 0..26 namespace; keeping the same
+    // scope here prevents a variant-only unit from changing the meaning of
+    // the search or creating a graph that the other forms cannot reproduce.
+    const classicSectorCount = 27;
     const sectorIndexes = unitType === 'row'
       ? Array.from({ length: 9 }, (_, index) => index)
       : unitType === 'column'
         ? Array.from({ length: 9 }, (_, index) => index + 9)
         : unitType === 'all'
-          ? units.map((_, index) => index)
+          ? Array.from({ length: Math.min(27, units.length) }, (_, index) => index)
           : Array.from({ length: 9 }, (_, index) => index + 18);
     const digitValues = Array.from({ length: 9 }, (_, index) => index + 1);
 
@@ -204,6 +211,7 @@
               const graphCells = [...coreCells, guardian];
               if (graphCells.length > maxCells) continue;
               tested++;
+              if (tested >= maxTests) { truncated = true; break outer; }
               if (graphIsKColorable(graphCells, digits, cand)) continue;
               const guardianDigits = (cand[guardian] || []).filter(digit => digits.includes(digit));
               if (!guardianDigits.length) continue;

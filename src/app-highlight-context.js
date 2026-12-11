@@ -191,6 +191,7 @@
     cellHasCandidateFn = () => false,
     atomKeyFn = (cell, digit) => `${cell}:${digit}`,
     ahsRecordColor = null,
+    ahsChainColors = [],
   } = {}) {
     const activeAlsRecords = alsRecords?.length ? alsRecords : (alsRecord ? [alsRecord] : []);
     const alsRecordCells = new Set(activeAlsRecords.flatMap(record => record.alsAllCells || []));
@@ -283,10 +284,20 @@
     const activeAhsRecords = ahsRecords?.length ? ahsRecords : [ahsRecord].filter(Boolean);
     const ahsRecordCells = new Set(activeAhsRecords.flatMap(record => record.ahsAllCells || []));
     const ahsRecordMarks = new Set();
-    for (const record of activeAhsRecords) {
+    const ahsRecordStylesByCell = new Map();
+    const ahsRecordStyleByAtom = new Map();
+    for (const [index, record] of activeAhsRecords.entries()) {
+      const color = ahsChainColors.length ? ahsChainColors[index % ahsChainColors.length] : ahsRecordColor;
       for (const cell of record.ahsAllCells || []) {
+        if (color) {
+          if (!ahsRecordStylesByCell.has(cell)) ahsRecordStylesByCell.set(cell, []);
+          ahsRecordStylesByCell.get(cell).push(color);
+        }
         for (const digit of record.ahsDigits || []) {
-        if (cellHasCandidateFn(cell, digit)) ahsRecordMarks.add(atomKeyFn(cell, digit));
+          if (!cellHasCandidateFn(cell, digit)) continue;
+          const key = atomKeyFn(cell, digit);
+          ahsRecordMarks.add(key);
+          if (color && !ahsRecordStyleByAtom.has(key)) ahsRecordStyleByAtom.set(key, color);
         }
       }
     }
@@ -326,6 +337,8 @@
       alsDofElimMarks,
       ahsRecordCells,
       ahsRecordMarks,
+      ahsRecordStylesByCell,
+      ahsRecordStyleByAtom,
       ahsDofRecordCells,
       ahsDofRecordMarks,
       ahsDofRecordElimMarks,

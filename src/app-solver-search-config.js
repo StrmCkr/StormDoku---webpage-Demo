@@ -53,7 +53,9 @@
           fixedGrid: [...fixedGrid],
           includeAls: search.includeAlsRcc,
           includeAhs: search.includeAhs,
-          includeChromatic: chromatic.enabled,
+          includeChromatic: chromatic.enabled
+            || phase?.name === 'aic-full-depth'
+            || phase?.hierarchyPhase === 'nightmare-full-aic',
           chromaticOptions: chromatic.options,
           excludePureAhs: search.includeAhs && !phase?.family,
           strongLinkTypes: search.strongLinkTypes,

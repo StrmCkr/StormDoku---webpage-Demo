@@ -4,48 +4,92 @@
  * the page and returns structured-cloneable search results to the UI thread.
  */
 importScripts(
-  './browser-core.js?v=20261208-01',
-  './set-tools-core.js?v=20261208-01',
-  './pom-core.js?v=20261208-01',
-  './als-core.js?v=20261208-01',
-  './als-dof-core.js?v=20261208-01',
-  './hydra-core.js?v=20261208-01',
-  './als-link-core.js?v=20261208-01',
-  './ahs-core.js?v=20261208-01',
-  './ahs-link-core.js?v=20261208-01',
-  './subset-report-core.js?v=20261208-01',
-  './mini-sectors-core.js?v=20261208-01',
-  './strong-link-core.js?v=20261208-01',
-  './chain-core.js?v=20261208-01',
-  './alc-core.js?v=20261208-01',
-  './ahs-xy-core.js?v=20261208-01',
-  './ahs-dof-core.js?v=20261208-01',
-  './msls-core.js?v=20261208-01',
-  './chromatic-core.js?v=20261208-01',
-  './chromatic-als-core.js?v=20261208-01',
-  './guardian-seat-certificate.js?v=20261208-01',
-  './uniqueness-core.js?v=20261208-01',
-  './bug-core.js?v=20261208-01',
-  './mug-core.js?v=20261208-01',
-  './bug-types-core.js?v=20261208-01',
-  './reverse-bug-core.js?v=20261208-01',
-  './reverse-bug-lite-core.js?v=20261208-01',
-  './reverse-bug-types-core.js?v=20261208-01',
-  './qiu-deadly-pattern-core.js?v=20261208-01',
-  './app-toy-math.js?v=20261208-01',
-  './app-toy-catalog.js?v=20261208-01',
-  './app-toy-compatibility.js?v=20261208-01',
-  './exocet-core.js?v=20261208-01',
-  './exocet-alc-dof-test-core.js?v=20261208-01',
-  './exocet-msls-core.js?v=20261208-01',
+  './browser-core.js?v=20261210-15',
+  './set-tools-core.js?v=20261210-15',
+  './pom-core.js?v=20261210-15',
+  './als-core.js?v=20261210-15',
+  './als-dof-core.js?v=20261210-15',
+  './hydra-core.js?v=20261210-15',
+  './als-link-core.js?v=20261210-15',
+  './ahs-core.js?v=20261210-15',
+  './ahs-link-core.js?v=20261210-15',
+  './subset-report-core.js?v=20261210-15',
+  './mini-sectors-core.js?v=20261210-15',
+  './strong-link-core.js?v=20261210-15',
+  './chain-core.js?v=20261210-15',
+  './alc-core.js?v=20261210-15',
+  './ahs-xy-core.js?v=20261210-15',
+  './ahs-dof-core.js?v=20261210-15',
+  './msls-core.js?v=20261210-15',
+  './chromatic-core.js?v=20261210-15',
+  './chromatic-als-core.js?v=20261210-15',
+  './guardian-seat-certificate.js?v=20261210-15',
+  './uniqueness-core.js?v=20261210-15',
+  './bug-core.js?v=20261210-15',
+  './mug-core.js?v=20261210-15',
+  './bug-types-core.js?v=20261210-15',
+  './reverse-bug-core.js?v=20261210-15',
+  './reverse-bug-lite-core.js?v=20261210-15',
+  './reverse-bug-types-core.js?v=20261210-15',
+  './qiu-deadly-pattern-core.js?v=20261210-15',
+  './app-toy-math.js?v=20261210-15',
+  './app-toy-catalog.js?v=20261210-15',
+  './app-toy-compatibility.js?v=20261210-15',
+  './exocet-core.js?v=20261210-15',
+  './exocet-alc-dof-test-core.js?v=20261210-15',
+  './exocet-msls-core.js?v=20261210-15',
 );
 
 const core = globalThis.StormDoku;
 const cancelled = new Set();
 let chainInventoryCache = null;
+let exocetInventoryCache = null;
 
 function candidateGridKey(candidateGrid) {
   return (candidateGrid || []).map(cell => (cell || []).join('')).join('/');
+}
+
+function exocetInventory(payload = {}) {
+  const candidateGrid = payload.candidateGrid || [];
+  const maxAlsCells = Number.isInteger(payload.maxPlainAlsCells)
+    ? payload.maxPlainAlsCells : 8;
+  const maxAlsDigits = Number.isInteger(payload.maxPlainAlsDigits)
+    ? payload.maxPlainAlsDigits : 8;
+  const allAls = payload.allAlsInventory === true;
+  const variantKey = JSON.stringify(payload.variantSettings || {});
+  const key = [candidateGridKey(candidateGrid), variantKey, maxAlsCells, maxAlsDigits, allAls].join('::');
+  const candidateKey = candidateGridKey(candidateGrid);
+  const cachedChain = chainInventoryCache;
+  if (!allAls && cachedChain?.candidateKey === candidateKey
+    && cachedChain.variantKey === variantKey
+    && cachedChain.alsList
+    && cachedChain.alsMaxSizeDOF >= maxAlsCells
+    && cachedChain.alsMaxSizeFox >= maxAlsDigits
+    && cachedChain.ahsList
+    && cachedChain.ahsMaxSize >= 10
+    && cachedChain.ahsMaxFox >= 8) {
+    exocetInventoryCache = {
+      key,
+      alsList: cachedChain.alsList,
+      ahsList: cachedChain.ahsList,
+    };
+    return exocetInventoryCache;
+  }
+  if (!exocetInventoryCache || exocetInventoryCache.key !== key) {
+    exocetInventoryCache = {
+      key,
+      alsList: core.alsConstructor(candidateGrid, {
+        maxSizeDOF: maxAlsCells,
+        maxSizeFox: maxAlsDigits,
+        searchLimit: !allAls,
+      }),
+      ahsList: core.ahsConstructor(candidateGrid, {
+        maxSize: 10,
+        maxSizeFox: 8,
+      }),
+    };
+  }
+  return exocetInventoryCache;
 }
 
 function chainInventory(payload) {
@@ -57,6 +101,13 @@ function chainInventory(payload) {
   const maxRequestedAlsCells = requestedCellCounts.length
     ? Math.max(...requestedCellCounts)
     : Number.isInteger(requestedCellCount) ? requestedCellCount : null;
+  const actualAlsMaxSizeDOF = Math.min(
+    Number.isInteger(payload.alsMaxSizeDOF) ? payload.alsMaxSizeDOF : 8,
+    Number.isInteger(maxRequestedAlsCells) ? Math.max(0, maxRequestedAlsCells - 1) : 8,
+  );
+  const actualAhsMaxSize = Number.isInteger(payload.ahsMaxDigits)
+    ? Math.max(1, payload.ahsMaxDigits - 1)
+    : Number.isInteger(payload.ahsMaxSize) ? payload.ahsMaxSize : 8;
   const inventoryKey = [
     candidateGridKey(candidateGrid),
     payload.includeStrong !== false,
@@ -83,6 +134,12 @@ function chainInventory(payload) {
   if (!chainInventoryCache || chainInventoryCache.key !== inventoryKey) {
     chainInventoryCache = {
       key: inventoryKey,
+      candidateKey: candidateGridKey(candidateGrid),
+      variantKey: JSON.stringify(payload.variantSettings || {}),
+      alsMaxSizeDOF: actualAlsMaxSizeDOF,
+      alsMaxSizeFox: Number.isInteger(payload.alsMaxSizeFox) ? payload.alsMaxSizeFox : 8,
+      ahsMaxSize: actualAhsMaxSize,
+      ahsMaxFox: Number.isInteger(payload.ahsMaxFox) ? payload.ahsMaxFox : 7,
       strongSet: payload.includeStrong === false ? [] : core.buildStrongLinks(candidateGrid, {
         includeAlmostFish: (payload.strongLinkTypes || []).includes(7),
         strongLinkTypes: payload.strongLinkTypes,
@@ -352,6 +409,7 @@ function runChromaticChainLinks(payload) {
     maxDigits: Math.min(6, Math.max(2, Number(payload.maxDigits) || 5)),
     maxCells: Math.max(12, Number(payload.maxCells) || 32),
     maxResults: Math.min(500, Math.max(1, Number(payload.maxResults) || 200)),
+    maxTests: Math.max(1000, Number(payload.maxTests) || 50000),
   };
   const plain = globalThis.StormChromaticCore.find(payload.candidateGrid, options);
   const als = globalThis.StormChromaticAlsCore.find(payload.candidateGrid, options);
@@ -769,7 +827,21 @@ function runToyAutomorph(payload, onProgress) {
 }
 
 function runMsls(payload) {
-  const options=payload.options || {};
+  const sourceOptions = payload.options || {};
+  const options = { ...sourceOptions };
+  if (options.componentMatching !== false) {
+    // Reuse the worker's shared ALS/AHS inventory instead of rebuilding a
+    // second component model inside MSLS.
+    const inventory = exocetInventory({
+      candidateGrid: payload.candidateGrid,
+      variantSettings: payload.variantSettings,
+      maxPlainAlsCells: options.maxAlsCells ?? 8,
+      maxPlainAlsDigits: options.maxAlsDigits ?? 8,
+      allAlsInventory: true,
+    });
+    options.alsInventory = inventory.alsList;
+    options.ahsInventory = inventory.ahsList;
+  }
   return options.model === 'MS-AHS' && typeof core.findMsAhs === 'function'
     ? core.findMsAhs(payload.candidateGrid, options)
     : core.findMsls(payload.candidateGrid, options);
@@ -824,7 +896,9 @@ self.onmessage = event => {
     onProgress({ stage: 'start' });
     let result;
     if (type === 'toy-automorph') result = runToyAutomorph(payload || {}, onProgress);
-    else if (type === 'exocet') result = core.exocet.find(payload.candidateGrid, payload.grid, {
+    else if (type === 'exocet') {
+      const inventory = exocetInventory(payload);
+      result = core.exocet.find(payload.candidateGrid, payload.grid, {
       mode: payload.mode, includeUniqueness: payload.includeUniqueness === true, variantSettings: payload.variantSettings,
       plainVariant: payload.plainVariant,
       inverseVariant: payload.inverseVariant,
@@ -853,7 +927,10 @@ self.onmessage = event => {
       maxInverseExtraAlsDof: payload.maxInverseExtraAlsDof,
       maxLinkedBaseChecks: payload.maxLinkedBaseChecks,
       maxLinkedAhsChecks: payload.maxLinkedAhsChecks,
-    });
+      alsInventory: inventory.alsList,
+      ahsInventory: inventory.ahsList,
+      });
+    }
     else if (type === 'exocet-alc-dof-test') result = core.exocetAlcDofTest.compareConstruct(
       payload.candidateGrid,
       payload.oracle,
@@ -940,6 +1017,31 @@ self.onmessage = event => {
     else if (type === 'chromatic') result = globalThis.StormChromaticCore.find(payload.candidateGrid, payload.options);
     else if (type === 'chromatic-als') result = globalThis.StormChromaticAlsCore.find(payload.candidateGrid, payload.options);
     else if (type === 'uniqueness') result = core.findUniquenessType1(payload.candidateGrid, { onProgress });
+    else if (type === 'avoidable-hidden-rectangle-type-1') {
+      result = core.findAvoidableHiddenRectangleType1(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-hidden-rectangle-type-2-5') {
+      result = core.findAvoidableHiddenRectangleType2And5(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (/^avoidable-hidden-rectangle-type-3-(ahs|xz|xy|chain)$/.test(type)) {
+      result = core.findAvoidableHiddenRectangleType3(payload.candidateGrid, payload.grid, payload.givens,
+        { onProgress, variant: type.slice('avoidable-hidden-rectangle-type-3-'.length) });
+    }
+    else if (type === 'avoidable-hidden-rectangle-type-4') {
+      result = core.findAvoidableHiddenRectangleType4(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-hidden-rectangle-type-6') {
+      result = core.findAvoidableHiddenRectangleType6(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-hidden-rectangle-type-7') {
+      result = core.findAvoidableHiddenRectangleType7(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-hidden-rectangle-type-8') {
+      result = core.findAvoidableHiddenRectangleType8(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
+    else if (type === 'avoidable-hidden-rectangle-type-9') {
+      result = core.findAvoidableHiddenRectangleType9(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
+    }
     else if (type === 'avoidable-uniqueness-type-1') {
       result = core.findAvoidableUniquenessType1(payload.candidateGrid, payload.grid, payload.givens, { onProgress });
     }
@@ -1014,6 +1116,32 @@ self.onmessage = event => {
     else if (type === 'uniqueness-type-7') result = core.findUniquenessType7(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-extended-type-7') result = core.findExtendedUniquenessType7(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-type-8') result = core.findUniquenessType8(payload.candidateGrid, { onProgress });
+    else if (type === 'hidden-rectangle-type-1') {
+      result = core.findHiddenRectangleType1(payload.candidateGrid, { onProgress });
+    }
+    else if (/^hidden-rectangle-type-3-(ahs|xz|xy|chain)$/.test(type)) {
+      result = core.findHiddenRectangleType3(payload.candidateGrid, {
+        mode: type.slice('hidden-rectangle-type-3-'.length), onProgress,
+      });
+    }
+    else if (type === 'hidden-rectangle-type-2-5') {
+      result = core.findHiddenRectangleType2And5(payload.candidateGrid, { onProgress });
+    }
+    else if (type === 'hidden-rectangle-type-4') {
+      result = core.findHiddenRectangleType4(payload.candidateGrid, { onProgress });
+    }
+    else if (type === 'hidden-rectangle-type-6') {
+      result = core.findHiddenRectangleType6(payload.candidateGrid, { onProgress });
+    }
+    else if (type === 'hidden-rectangle-type-7') {
+      result = core.findHiddenRectangleType7(payload.candidateGrid, { onProgress });
+    }
+    else if (type === 'hidden-rectangle-type-8') {
+      result = core.findHiddenRectangleType8(payload.candidateGrid, { onProgress });
+    }
+    else if (type === 'hidden-rectangle-type-9') {
+      result = core.findHiddenRectangleType9(payload.candidateGrid, { onProgress });
+    }
     else if (type === 'uniqueness-double-guardian') {
       result = core.findDoubleGuardianRectangles(payload.candidateGrid, { grid: payload.grid });
     }

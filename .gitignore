@@ -1,1 +1,26 @@
 .vs/
+.vscode/
+.idea/
+node_modules/
+coverage/
+
+# Local editor, OS, and diagnostic files.
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+.DS_Store
+Thumbs.db
+
+# Local-only generator benchmark artifacts. The sandbox lives outside this
+# repository; these rules protect against accidentally copying its leftovers.
+/.sandbox-profile*/
+/generator-sandbox*/
+/generator-benchmark-results*/
+/scripts/*generator-benchmark*.cjs
+/scripts/*marionette*.cjs

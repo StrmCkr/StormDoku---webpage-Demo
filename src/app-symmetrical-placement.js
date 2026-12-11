@@ -230,6 +230,22 @@
           const selectedDigits = [...new Set(selectedCells.flatMap(cell => [...supported.get(cell)]))]
             .sort((a, b) => a - b);
           if (selectedDigits.length !== size) continue;
+          // The support union is not enough: its members may come from
+          // different legal symmetry tuples.  A naked tuple is valid only
+          // when every individual legal tuple occupies all selected cells
+          // with the same selected digits.  Otherwise the cells are merely
+          // pooled alternatives and removing those digits from their house
+          // peers is unsound.
+          const exactTupleSupport = tuples.every(tuple => {
+            const local = tuple.filter(item => houseSet.has(item.cell));
+            const selected = local.filter(item => selectedSet.has(item.cell));
+            return selected.length === size
+              && new Set(selected.map(item => item.cell)).size === size
+              && new Set(selected.map(item => item.digit)).size === size
+              && selected.every(item => selectedDigits.includes(item.digit))
+              && selectedDigits.every(digit => selected.some(item => item.digit === digit));
+          });
+          if (!exactTupleSupport) continue;
           // Do not report an ordinary naked tuple already visible in the grid.
           if (selectedCells.every(cell => candidates[cell].every(digit => selectedDigits.includes(digit)))) continue;
           const eliminations = house.filter(cell => !selectedSet.has(cell) && !grid[cell])

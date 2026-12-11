@@ -1807,7 +1807,7 @@
 
     .vantage-position.ahs-record {
       color: var(--ahs-record-ink, #1e40af);
-      background: rgba(191, 219, 254, .58);
+      background: var(--ahs-record-digit-bg, rgba(191, 219, 254, .58));
       box-shadow: inset 0 0 0 2px var(--ahs-record-stroke, rgba(29, 78, 216, .68));
       border-radius: 2px;
       font-weight: 900;
@@ -2130,12 +2130,12 @@
     }
 
     .cell.ahs-record-cell {
-      background: linear-gradient(var(--ahs-record-bg, rgba(147, 197, 253, .24)), var(--ahs-record-bg, rgba(147, 197, 253, .24))), var(--panel);
+      background: var(--ahs-record-fill, linear-gradient(var(--ahs-record-bg, rgba(147, 197, 253, .24)), var(--ahs-record-bg, rgba(147, 197, 253, .24)))), var(--panel);
       box-shadow: inset 0 0 0 2px var(--ahs-record-stroke, rgba(29, 78, 216, .58));
     }
 
     .cell.given.ahs-record-cell {
-      background: linear-gradient(var(--ahs-record-bg, rgba(147, 197, 253, .24)), var(--ahs-record-bg, rgba(147, 197, 253, .24))), #e9eef5;
+      background: var(--ahs-record-fill, linear-gradient(var(--ahs-record-bg, rgba(147, 197, 253, .24)), var(--ahs-record-bg, rgba(147, 197, 253, .24)))), #e9eef5;
     }
 
     .mark.chain-digit {
@@ -2242,7 +2242,7 @@
 
     .mark.ahs-record-digit {
       color: var(--ahs-record-ink, #1e40af);
-      background: rgba(191, 219, 254, .58);
+      background: var(--ahs-record-digit-bg, rgba(191, 219, 254, .58));
       box-shadow: inset 0 0 0 2px var(--ahs-record-stroke, rgba(29, 78, 216, .68));
       border-radius: 4px;
       font-weight: 900;
@@ -3736,6 +3736,13 @@
       min-width: 0;
     }
 
+    #uniquenessPanel,
+    #uniquenessPanel button,
+    #uniquenessPanel summary,
+    #uniquenessPanel legend {
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
     #uniquenessPanel .uniqueness-family > summary {
       display: grid;
       grid-template-columns: 22px minmax(0, 1fr) 22px;
@@ -3755,6 +3762,132 @@
     .uniqueness-family-body {
       padding: 7px;
     }
+
+    #avoidableUniquenessFamily > .uniqueness-family-body {
+      display: grid;
+      gap: 6px;
+    }
+
+    #avoidableUniquenessFamily .uniqueness-family {
+      margin: 0;
+    }
+
+    #uniquenessPanel .uniqueness-category-body {
+      display: grid;
+      gap: 6px;
+    }
+
+    #uniquenessPanel .uniqueness-category-body > .uniqueness-family {
+      margin: 0;
+    }
+
+    .uniqueness-button-groups {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 0;
+      min-width: 0;
+    }
+
+    /* Keep the five uniqueness families in the requested three-row layout. */
+    .uniqueness-button-groups > .uniqueness-button-page:nth-child(3) {
+      grid-column: 1 / -1;
+    }
+
+    @media (max-width: 720px) {
+      .uniqueness-button-groups {
+        grid-template-columns: 1fr;
+      }
+
+      .uniqueness-button-groups > .uniqueness-button-page:nth-child(3) {
+        grid-column: auto;
+      }
+    }
+
+    .uniqueness-button-page {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 0;
+      margin: 0;
+      padding: 2px 6px 5px;
+      border: 1px solid var(--gunmetal-line, var(--line));
+      border-radius: 5px;
+      background: var(--gunmetal-solid, transparent);
+    }
+
+    .uniqueness-button-page > legend {
+      width: auto;
+      margin: 0 auto;
+      padding: 0 5px;
+      color: var(--muted-text, #94a3b8);
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .uniqueness-button-page .search-action {
+      white-space: nowrap;
+      padding-inline: 8px;
+      font-size: 12px;
+    }
+
+    .uniqueness-button-page-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .uniqueness-button-page > .search-action {
+      align-self: center;
+    }
+
+    .uniqueness-button-page-row + .uniqueness-button-page-row {
+      margin-top: 4px;
+    }
+
+    .uniqueness-button-groups > .uniqueness-button-page:nth-child(5)
+      .uniqueness-button-page-row {
+      flex-wrap: nowrap;
+    }
+
+    .uniqueness-button-groups > .uniqueness-button-page:nth-child(5)
+      .search-action {
+      padding-inline: 6px;
+      font-size: 12px;
+    }
+
+    #uniquenessPanel > summary {
+      display: grid;
+      grid-template-columns: minmax(178px, auto) minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Uniqueness is launched from the five header mini-panels; do not expose
+       a second top-level + control or hidden category bars. */
+    #uniquenessPanel > summary::after {
+      display: none !important;
+    }
+
+    #uniquenessPanel .uniqueness-family[hidden] {
+      display: none !important;
+    }
+
+    #uniquenessPanel .uniqueness-category-focus > summary {
+      display: none;
+    }
+
+    #uniquenessPanel .uniqueness-category-focus {
+      border: 0;
+      background: transparent;
+    }
+
+    #uniquenessPanel > summary .uniqueness-button-groups {
+      grid-column: 2;
+    }
+
 
     .uniqueness-actions {
       display: grid;
@@ -3802,7 +3935,9 @@
     .uniqueness-action-row {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
+      width: 100%;
     }
 
     .exocet-button-groups {
@@ -5046,6 +5181,50 @@
       .marks {
         padding: 1px;
         font-size: clamp(5px, 1.8vw, 11px);
+      }
+    }
+
+    /* Keep compact search folders inside the viewport on phones. */
+    @media (max-width: 600px) {
+      #uniquenessPanel > summary {
+        grid-template-columns: minmax(0, 1fr) 22px !important;
+      }
+
+      #uniquenessPanel > summary > h2,
+      #uniquenessPanel > summary .uniqueness-button-groups,
+      #exocetPanel > summary > h2,
+      #exocetPanel > summary .exocet-button-groups {
+        grid-column: 1 / -1 !important;
+      }
+
+      #exocetPanel > summary {
+        grid-template-columns: minmax(0, 1fr) 22px !important;
+      }
+
+      #exocetPanel > summary .exocet-button-groups,
+      #uniquenessPanel > summary .uniqueness-button-groups,
+      .exocet-button-page,
+      .exocet-button-group,
+      .uniqueness-button-page,
+      .uniqueness-button-page-row,
+      .uniqueness-action-row {
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .exocet-button-group[aria-label="Champagne Exocet searches"]
+        .uniqueness-action-row,
+      .uniqueness-button-groups > .uniqueness-button-page:nth-child(5)
+        .uniqueness-button-page-row {
+        flex-wrap: wrap !important;
+        width: 100%;
+      }
+
+      .uniqueness-button-page .search-action,
+      .exocet-button-page .search-action {
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
     }
 

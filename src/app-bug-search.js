@@ -1,9 +1,9 @@
 (function installBugSearch(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
-  function create({ elements, state, actions, core, reverse = false, mug = false, pug = false, avoidable = false, qiu = false }) {
+  function create({ elements, state, actions, core, reverse = false, mug = false, pug = false, avoidable = false, qiu = false, lite = false }) {
     const grave = mug || pug;
     const title = qiu ? "Qiu's Deadly Pattern" : avoidable ? 'Avoidable Bivalve Universal Grave' : pug ? 'Permeable Universal Grave' : mug ? 'Multivalve Universal Grave'
-      : reverse ? 'Reverse-BUG' : 'Bivalve Universal Grave';
+      : reverse ? 'Reverse-BUG' : lite ? 'BUG-Lite' : 'Bivalve Universal Grave';
     const gridKey = () => JSON.stringify(qiu ? [state.candidates, state.grid] : avoidable
       ? [state.candidates, state.grid, state.originalGivens]
       : reverse
@@ -151,7 +151,12 @@
       const active = state.activeStep;
       const selectedProof = qiu && active?.qiuRecord ? active
         : active?.type9ProofIndex != null && isType9(active) ? active : null;
-      if (renderedReports === state.reports && renderedGridKey === key && renderedProof === selectedProof) return;
+      const sameReports = renderedReports === state.reports && renderedGridKey === key;
+      if (sameReports && renderedProof === selectedProof) return;
+      const expandedFolders = new Set(sameReports && !grave && !qiu
+        ? Array.from(elements.results.children).filter(folder => folder.open)
+          .map(folder => folder.firstElementChild?.textContent)
+        : []);
       renderedReports = state.reports;
       renderedGridKey = key;
       renderedProof = selectedProof;
@@ -199,9 +204,9 @@
       for (const [name, records] of groups) {
         const folder = document.createElement('details');
         folder.className = 'chain-subcategory';
-        folder.open = true;
         const summary = document.createElement('summary');
         summary.textContent = name + ' · ' + records.size + ' results';
+        folder.open = expandedFolders.has(summary.textContent);
         folder.appendChild(summary);
         for (const record of records.values()) {
           const button = document.createElement('button');
@@ -243,7 +248,7 @@
       event.preventDefault();
       event.stopPropagation();
       const avoidableType = type === '2,5' ? '2.1,5.1' : type?.startsWith('3') ? '3.1' : type ? type.split('-')[0] + '.1' : '';
-      const label = type ? (avoidable ? 'Avoidable B.U.G Type ' : pug ? 'PUG Type ' : mug ? 'MUG Type ' : reverse ? 'Reverse-BUG Type ' : 'B.U.G Type ') + (avoidable ? avoidableType : type.split('-')[0])
+      const label = type ? (avoidable ? 'Avoidable B.U.G Type ' : pug ? 'PUG Type ' : mug ? 'MUG Type ' : reverse ? 'Reverse-BUG Type ' : lite ? 'BUG-Lite Type ' : 'B.U.G Type ') + (avoidable ? avoidableType : type.split('-')[0])
         + (type === '3' ? ' - ALS' : type.startsWith('3-') ? ' - ALS-' + (type === '3-chain' ? 'Chain' : type.slice(2).toUpperCase()) : '') : null;
       const name = qiu ? title + (type ? ' · ' + (core.qiuDeadlyPatternForms?.[type]?.label || type) : '') : label || title;
       const key = gridKey();
@@ -260,6 +265,7 @@
           const searches = qiu ? [[type || '3-digit', name]] : avoidable ? [[type || null, name]] : grave ? [[(pug ? 'pug-type-' : 'mug-type-') + (type || '1'), name]] : reverse
             ? (type ? [['reverse-type-' + type, label]]
               : [['reverse', 'Reverse-BUG'], ['reverse-lite', 'Reverse-BUG-Lite']])
+            : lite ? (type ? [['type-' + type, label]] : [['lite', 'B.U.G.-Lite']])
             : type ? [['type-' + type, label]]
             : [['1', 'B.U.G +1'], ['n', 'B.U.G +n'], ['lite', 'B.U.G -Lite']];
           for (const [mode, label] of searches) {
@@ -307,12 +313,16 @@
       for (const button of document.querySelectorAll('[data-reverse-bug-type]')) {
         button.addEventListener('click', event => run(event, button.dataset.reverseBugType));
       }
+    } else if (lite) {
+      for (const button of document.querySelectorAll('[data-bug-lite-type]')) {
+        button.addEventListener('click', event => run(event, button.dataset.bugLiteType));
+      }
     } else {
       for (const button of document.querySelectorAll('[data-bug-type]')) {
         button.addEventListener('click', event => run(event, button.dataset.bugType));
       }
     }
-    const prefix = qiu ? 'qiu' : avoidable ? 'avoidableBug' : pug ? 'pug' : mug ? 'mug' : reverse ? 'reverseBug' : 'bug';
+    const prefix = qiu ? 'qiu' : avoidable ? 'avoidableBug' : pug ? 'pug' : mug ? 'mug' : reverse ? 'reverseBug' : lite ? 'bugLite' : 'bug';
     const toggle = document.getElementById(prefix + 'Type3Toggle');
     const menu = document.getElementById(prefix + 'Type3Menu');
     toggle?.addEventListener('click', event => {

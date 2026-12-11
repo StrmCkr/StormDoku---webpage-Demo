@@ -48,13 +48,13 @@
 
   function normaliseAls(als) {
     return {
-      id: als.uniqueID,
-      sector: als.alsSector,
-      cells: [...als.alsAllCells],
-      digits: [...als.alsDigits],
-      dof: als.alsDOF,
-      size: als.alsSize,
-      fox: als.alsFOX,
+      id: als?.uniqueID,
+      sector: Number.isInteger(als?.alsSector) ? als.alsSector : null,
+      cells: Array.isArray(als?.alsAllCells) ? [...als.alsAllCells] : [],
+      digits: Array.isArray(als?.alsDigits) ? [...als.alsDigits] : [],
+      dof: Number(als?.alsDOF),
+      size: Number(als?.alsSize) || 0,
+      fox: als?.alsFOX,
     };
   }
 
@@ -113,6 +113,23 @@
     return cells.every(cell => (cand[cell] || []).every(digit => allowed.has(digit)));
   }
 
+  // An ALS-backed graph may not omit another subset cell from one of the
+  // selected sectors.  That omitted cell could carry a graph digit and make
+  // the proposed guardian assignment legal.  The ALS nodes therefore have
+  // to be closed over every selected sector before they can prove an
+  // elimination.
+  function closedAlsCore(sectors, coreCells, digits, cand) {
+    const core = new Set(coreCells);
+    const allowed = new Set(digits);
+    return [...new Set((sectors || []).flatMap(sector => units[sector] || []))]
+      .every(cell => {
+        const domain = cand[cell] || [];
+        return !domain.length
+          || !domain.every(digit => allowed.has(digit))
+          || core.has(cell);
+      });
+  }
+
   function cellsSeeingBoth(left, right, cand, excluded) {
     return Array.from({ length: cand.length }, (_, cell) => cell)
       .filter(cell => !excluded.has(cell) && peers[cell].has(left) && peers[cell].has(right));
@@ -139,7 +156,14 @@
   }
 
   function sectorIndexes(unitType, alsRecords) {
+    // Keep the same sector universe as the plain graph search.  “All” is the
+    // union of rows, columns, and boxes (0..26), not the variant units that
+    // may be appended to core.UNITS.  Otherwise the ALS-backed form can
+    // report a different construction from the plain form on the same grid.
+    const classicSectorCount = 27;
     const origins = [...new Set((alsRecords || []).map(node => node.sector))]
+      .filter(index => Number.isInteger(index) && index >= 0 && index < units.length)
+      .filter(index => unitType !== 'all' || index < classicSectorCount)
       .sort((left, right) => left - right);
     if (unitType === 'row') return origins.filter(index => index < 9);
     if (unitType === 'column') return origins.filter(index => index >= 9 && index < 18);
@@ -208,15 +232,21 @@
       maxSizeDOF: maxAlsSizeDOF,
       maxSizeFox: maxAlsSizeFox,
     }).map(normaliseAls);
+    // Only sectors that can actually contribute an ALS node belong in the
+    // family-specific search pool.
+    const searchSectors = sectorIndexes(options.unitType, alsRecords)
+      .filter(sector => alsRecords.some(node => node.sector === sector));
+    const sectorOptions = () => searchSectors;
     const dofZero = alsRecords.filter(node => node.dof === 0);
     const results = [];
     const seen = new Set();
     let tested = 0;
+    let distributedTests = 0;
     let budgetReached = false;
 
     outer:
     for (let sectorCount = minSectors; sectorCount <= maxSectors; sectorCount++) {
-      for (const sectors of combinations(sectorIndexes(options.unitType, alsRecords), sectorCount)) {
+      for (const sectors of combinations(sectorOptions(), sectorCount)) {
         for (let digitCount = minDigits; digitCount <= maxDigits; digitCount++) {
           for (const digits of combinations([1, 2, 3, 4, 5, 6, 7, 8, 9], digitCount)) {
             const groups = sectors.map(sector => dofZero.filter(node =>
@@ -224,9 +254,10 @@
             if (groups.some(group => !group.length)) continue;
             for (const selectedNodes of product(groups)) {
               const coreCells = [...new Set(selectedNodes.flatMap(node => node.cells))];
+              const sectorCells = [...new Set(sectors.flatMap(sector => units[sector] || []))];
               if (coreCells.length > maxCells) continue;
               if (!cellsFitGraphDigits(coreCells, digits, cand)) continue;
-              const sectorCells = [...new Set(sectors.flatMap(sector => units[sector] || []))];
+              if (!closedAlsCore(sectors, coreCells, digits, cand)) continue;
               const guardians = sectorCells.filter(cell => !coreCells.includes(cell)
                 && (cand[cell] || []).some(digit => digits.includes(digit))
                 && (cand[cell] || []).some(digit => !digits.includes(digit)));
@@ -293,7 +324,7 @@
     // This is intentionally a separate form from the guardian variants above.
     if (!budgetReached && minSectors <= 4 && maxSectors >= 4) {
       mixedDof:
-      for (const sectors of combinations(sectorIndexes(options.unitType, alsRecords), 4)) {
+      for (const sectors of combinations(sectorOptions(), 4)) {
         const allowedSectors = new Set(sectors);
         for (const zeroSectors of combinations(sectors, 3)) {
           const zeroGroups = zeroSectors.map(sector =>
@@ -321,6 +352,7 @@
                 ...dofOne.cells.filter(cell => !guardians.includes(cell)),
               ])];
               if (!cellsFitGraphDigits(coreCells, digits, cand)) continue;
+              if (!closedAlsCore(usedSectors, coreCells, digits, cand)) continue;
               if (guardians.length === 1) {
                 const graphCells = [...new Set([...coreCells, ...guardians])];
                 if (graphCells.length > maxCells) continue;
@@ -381,7 +413,7 @@
     // the guardians used for the peer-based elimination.
     if (!budgetReached && minSectors <= 4 && maxSectors >= 4) {
       mixedTwoDof:
-      for (const sectors of combinations(sectorIndexes(options.unitType, alsRecords), 4)) {
+      for (const sectors of combinations(sectorOptions(), 4)) {
         for (const zeroSectors of combinations(sectors, 2)) {
           const oneSectors = sectors.filter(sector => !zeroSectors.includes(sector));
           const zeroGroups = zeroSectors.map(sector => dofZero.filter(node => node.sector === sector));
@@ -409,6 +441,7 @@
                   ...oneNodes.flatMap(node => node.cells.filter(cell => !guardians.includes(cell))),
                 ])];
                 if (!cellsFitGraphDigits(coreCells, baseDigits, cand)) continue;
+                if (!closedAlsCore(usedSectors, coreCells, baseDigits, cand)) continue;
                 const graphCells = [...new Set([...coreCells, ...guardians])];
                 if (graphCells.length > maxCells) continue;
                 tested += 1;
@@ -446,7 +479,7 @@
     // requires a cell to see the complete three-node guardian set.
     if (!budgetReached && minSectors <= 4 && maxSectors >= 4) {
       mixedThreeDof:
-      for (const sectors of combinations(sectorIndexes(options.unitType, alsRecords), 4)) {
+      for (const sectors of combinations(sectorOptions(), 4)) {
         for (const zeroSectors of combinations(sectors, 1)) {
           const oneSectors = sectors.filter(sector => !zeroSectors.includes(sector));
           const zeroGroups = zeroSectors.map(sector => dofZero.filter(node => node.sector === sector));
@@ -473,6 +506,7 @@
                   ...oneNodes.flatMap(node => node.cells.filter(cell => !guardians.includes(cell))),
                 ])];
                 if (!cellsFitGraphDigits(coreCells, baseDigits, cand)) continue;
+                if (!closedAlsCore(usedSectors, coreCells, baseDigits, cand)) continue;
                 const graphCells = [...new Set([...coreCells, ...guardians])];
                 if (graphCells.length > maxCells) continue;
                 tested += 1;
@@ -518,7 +552,9 @@
         maxDigits,
         maxCells,
         maxResults,
+        maxTests: Math.max(1000, maxTests - tested),
       });
+      distributedTests = distributedReport.stats?.tested || 0;
       for (const record of distributedReport.results || []) {
         const alsNodes = distributedAlsSupport(record, alsRecords);
         if (!alsNodes.length) continue;
@@ -539,7 +575,8 @@
     return {
       tech: 'non-colourable-chromatic-graph-als', results,
       stats: { alsRecords: alsRecords.length, alsDofZero: dofZero.length, tested,
-        distributed: true, budgetReached, truncated: budgetReached || results.length >= maxResults },
+        distributed: true, plainTests: distributedTests,
+        budgetReached, truncated: budgetReached || results.length >= maxResults },
     };
   }
 

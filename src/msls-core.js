@@ -87,6 +87,66 @@
       || a.links.map(x => x.id).join('|').localeCompare(b.links.map(x => x.id).join('|'));
   }
 
+  const componentKey = values => [...new Set(values || [])].sort((a, b) => a - b).join(',');
+  function buildComponentIndex(options = {}) {
+    const als = (options.alsInventory || []).map(node => ({
+      family: 'ALS', id: node.uniqueID, cells: [...(node.alsAllCells || node.cells || [])].sort((a, b) => a - b),
+      digits: [...(node.alsDigits || node.digits || [])].sort((a, b) => a - b),
+      dof: Number(node.alsDOF ?? node.dof), sector: node.alsSector ?? node.sector, source: node,
+    })).filter(node => node.cells.length && node.digits.length);
+    const ahs = (options.ahsInventory || []).map(node => ({
+      family: 'AHS', id: node.uniqueID, cells: [...(node.ahsAllCells || node.cells || [])].sort((a, b) => a - b),
+      digits: [...(node.ahsDigits || node.digits || [])].sort((a, b) => a - b),
+      dof: Number(node.ahsDOF ?? node.dof), sector: node.ahsSector ?? node.sector, source: node,
+    })).filter(node => node.cells.length && node.digits.length);
+    const alsByCells = new Map();
+    for (const node of als) {
+      const bucket = alsByCells.get(componentKey(node.cells)) || [];
+      bucket.push(node);
+      alsByCells.set(componentKey(node.cells), bucket);
+    }
+    const componentSeeds = [];
+    for (const node of als) {
+      const matchingAhs = ahs.filter(candidate => candidate.sector !== node.sector
+        && candidate.digits.join(',') === node.digits.join(','));
+      if (!matchingAhs.length) continue;
+      const allowedHousesByDigit = new Map();
+      for (const digit of node.digits) {
+        const housesForDigit = new Set(matchingAhs
+          .filter(candidate => candidate.digits.includes(digit))
+          .map(candidate => candidate.sector));
+        if (housesForDigit.size) allowedHousesByDigit.set(digit, housesForDigit);
+      }
+      if (allowedHousesByDigit.size === node.digits.length) {
+        componentSeeds.push({ cells: node.cells, allowedHousesByDigit, source: node });
+      }
+    }
+    return { als, ahs, alsByCells, componentSeeds };
+  }
+
+  function matchComponents(cells, covers, index) {
+    if (!index?.als.length) return null;
+    const base = index.alsByCells.get(componentKey(cells)) || [];
+    if (!base.length) return null;
+    const coverByHouse = new Map();
+    for (const cover of covers) {
+      const digits = coverByHouse.get(cover.house) || new Set();
+      digits.add(cover.digit);
+      coverByHouse.set(cover.house, digits);
+    }
+    const matches = [];
+    for (const als of base) {
+      const ahs = index.ahs.filter(node => {
+        if (node.sector === als.sector) return false;
+        if (node.digits.join(',') !== als.digits.join(',')) return false;
+        const selected = coverByHouse.get(node.sector);
+        return selected && node.digits.every(digit => selected.has(digit));
+      });
+      if (ahs.length) matches.push({ als, ahs });
+    }
+    return matches.length ? matches : null;
+  }
+
   // Every base cell requires one truth. Each selected cover admits at most
   // one truth. An assumed candidate consumes its covers and (if internal)
   // its cell; a deficit in the remaining cover capacity proves it false.
@@ -159,6 +219,10 @@
       return count;
     };
     const searchData={digitSectorCells};
+    const componentIndex = buildComponentIndex(options);
+    const componentSeeds = options.componentMatching === false ? []
+      : componentIndex.componentSeeds.filter(seed =>
+        seed.cells.length >= 2 && seed.cells.length <= (options.maxCells ?? 81));
     const maxStates=options.maxStates ?? 2000000, maxResults=options.maxResults ?? 5000;
     const maxCells=options.maxCells ?? 81, maxLinks=options.maxLinks ?? 81;
     const maxK=options.maxK ?? 1, maxBaseSectors=options.maxBaseSectors ?? 3;
@@ -171,12 +235,19 @@
       if (states >= maxStates || results.length >= maxResults) { truncated=true; return false; }
       states++; return true;
     }
-    function minimumCover(ids, digit) {
-      const key=ids.join(',');
+    function minimumCover(ids, digit, allowedHousesByDigit = null) {
+      const allowed = allowedHousesByDigit?.get(digit) || null;
+      const key=ids.join(',') + '|' + (allowed ? [...allowed].sort((a,b)=>a-b).join(',') : '*');
       if (cache.has(key)) return cache.get(key);
       const masks=new Map();
-      ids.forEach((id,i)=>cellHouses[id].forEach(h=>masks.set(h,(masks.get(h)||0n)|(1n<<BigInt(i)))));
-      let best=Array.from(new Set(ids.map(id=>Math.floor(id/9))));
+      ids.forEach((id,i)=>cellHouses[id].forEach(h=>{
+        if (allowed && !allowed.has(h)) return;
+        masks.set(h,(masks.get(h)||0n)|(1n<<BigInt(i)));
+      }));
+      if (allowed && !masks.size) return [];
+      let best=allowed
+        ? [...masks.keys()]
+        : Array.from(new Set(ids.map(id=>Math.floor(id/9))));
       if (options.fastCover && ids.length>=10) {
         best=[];
         let left=(1n<<BigInt(ids.length))-1n;
@@ -201,7 +272,10 @@
         }
         if(chosen.length>=best.length || !budget()) return;
         let i=0; while (!(left & (1n<<BigInt(i)))) i++;
-        for (const h of cellHouses[ids[i]]) walk(left & ~masks.get(h), [...chosen,h]);
+        for (const h of cellHouses[ids[i]]) {
+          if (allowed && !allowed.has(h)) continue;
+          walk(left & ~masks.get(h), [...chosen,h]);
+        }
       }
       walk((1n<<BigInt(ids.length))-1n, []);
       const choices=[...alternatives.values()];
@@ -212,13 +286,25 @@
       if (covers.length>maxLinks) return;
       const result=evaluate(grid,cells,covers,searchData);
       if (!result || covers.length - cells.length > maxK) return;
+      const componentMatches = matchComponents(cells, covers, componentIndex);
+      if (componentMatches) result.componentMatches = componentMatches.map(match => ({
+        als: { cells: match.als.cells, digits: match.als.digits, dof: match.als.dof, sector: match.als.sector },
+        ahs: match.ahs.map(node => ({ cells: node.cells, digits: node.digits, dof: node.dof, sector: node.sector })),
+      }));
       const key=cells.join(',')+'|'+result.links.map(x=>x.id).join('|');
       if (!seen.has(key)) { seen.add(key); results.push(result); }
     }
-    function inspect(cells) {
+    function inspect(cells, allowedHousesByDigit = null) {
       cells=[...new Set(cells)].filter(id=>grid[id].length).sort((a,b)=>a-b);
       if(cells.length<2 || cells.length>maxCells) return;
-      const key=cells.join(','); if(tested.has(key)) return; tested.add(key);
+      const restrictionKey = allowedHousesByDigit
+        ? [...allowedHousesByDigit.entries()]
+          .sort((a,b)=>a[0]-b[0])
+          .map(([digit,houses])=>`${digit}:${[...houses].sort((a,b)=>a-b).join('.')}`)
+          .join('|')
+        : '*';
+      const key=`${cells.join(',')}|${restrictionKey}`;
+      if(tested.has(key)) return; tested.add(key);
       if(!budget()) return;
       // Reject intersections whose greedy per-digit cover count already
       // exceeds the allowed cover delta. This avoids spending the exact-cover
@@ -229,7 +315,12 @@
         if(!ids.length) continue;
         let left=(1n<<BigInt(ids.length))-1n, count=0;
         const masks=new Map();
-        ids.forEach((id,i)=>cellHouses[id].forEach(h=>masks.set(h,(masks.get(h)||0n)|(1n<<BigInt(i)))));
+        const allowed=allowedHousesByDigit?.get(d) || null;
+        ids.forEach((id,i)=>cellHouses[id].forEach(h=>{
+          if (allowed && !allowed.has(h)) return;
+          masks.set(h,(masks.get(h)||0n)|(1n<<BigInt(i)));
+        }));
+        if (allowed && !masks.size) return;
         while(left) {
           let best=0n;
           for(const mask of masks.values()) {
@@ -246,7 +337,7 @@
       for(let d=1;d<=9;d++) {
         const ids=cells.filter(id=>grid[id].includes(d));
         if(ids.length) {
-          const variants=minimumCover(ids,d).map(hs=>hs.map(h=>({house:h,digit:d})));
+          const variants=minimumCover(ids,d,allowedHousesByDigit).map(hs=>hs.map(h=>({house:h,digit:d})));
           choices.push(variants); covers.push(...variants[0]);
         }
         if(truncated) return;
@@ -270,6 +361,13 @@
     }
     if (options.baseCellSets) for (const cells of options.baseCellSets) { inspect(cells); if(truncated) break; }
     else {
+      // Existing ALS records are verified cell truth sets. Try them before
+      // broad sector unions so a component-backed MSLS is found before the
+      // generic search consumes its state budget.
+      for (const seed of componentSeeds) {
+        if (truncated) break;
+        inspect(seed.cells, seed.allowedHousesByDigit);
+      }
       // Breadth by base-sector count. Removing a cell permits incomplete and
       // irregular cores; selected cells need not form a filled rectangle.
       // Full base-sector unions remain useful for the smaller classic forms;

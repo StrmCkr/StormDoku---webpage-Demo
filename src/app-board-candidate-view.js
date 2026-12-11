@@ -203,7 +203,7 @@
         }
         if (isAhsRecordDigit) {
           mark.classList.add('ahs-record-digit');
-          applyAhsColorVars(mark, highlights.ahsRecordColor);
+          applyAhsColorVars(mark, highlights.ahsRecordStyleByAtom?.get(atomKey) || highlights.ahsRecordColor);
         }
         if (hasCandidate && highlights.doubleGuardianPreview?.escapeAtoms?.has(atomKey)) {
           mark.title = 'Resolved Single · Double Guardian escape';

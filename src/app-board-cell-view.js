@@ -88,7 +88,7 @@
       if (highlights.isNonConsecutiveAlsDof && highlights.alsDofClauseCells.has(cell)) el.classList.add('chain-als-cell');
       if (highlights.isAhsRecord && highlights.ahsRecordCells.has(cell)) {
         el.classList.add('ahs-record-cell');
-        applyAhsColorVars(el, highlights.ahsRecordColor);
+        applyAhsColorVars(el, highlights.ahsRecordStylesByCell?.get(cell) || highlights.ahsRecordColor);
       }
       if (highlights.isAhsDof && highlights.ahsDofRecordCells.has(cell)) {
         el.classList.add('ahs-record-cell');

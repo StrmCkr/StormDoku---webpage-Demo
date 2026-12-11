@@ -249,6 +249,12 @@
     const phaseStrongTypes = Array.isArray(phase.strongLinkTypes)
       ? phase.strongLinkTypes
       : [];
+    // The final full-depth AIC phase is the deliberate "everything on"
+    // pass.  FISH_XOR is kept out of the ordinary checkbox-controlled AIC
+    // phases, but it must not be filtered out of this automatic phase merely
+    // because its UI toggle is hidden/disabled.
+    const automaticFullAic = phase?.name === 'aic-full-depth'
+      || phase?.hierarchyPhase === 'nightmare-full-aic';
     const configuredDepth = Number(profile?.interactiveMaxDepth);
     return {
       ...(profile || {}),
@@ -262,7 +268,8 @@
       strongLinkTypes: ['als-xz', 'aic-als'].includes(phase.dedicatedSearch)
         ? phaseStrongTypes
         : selectedStrongTypes
-          ? phaseStrongTypes.filter(type => selectedStrongTypes.has(type))
+          ? phaseStrongTypes.filter(type => selectedStrongTypes.has(type)
+            || (automaticFullAic && type === 7))
           : phaseStrongTypes,
       maxDepth: Number.isInteger(configuredDepth)
         ? Math.min(phase.maxDepth, configuredDepth)

@@ -3492,6 +3492,8 @@
     const cacheKey = JSON.stringify({
       includeAls: opts.includeAls,
       includeAhs: opts.includeAhs,
+      includeChromatic: opts.includeChromatic,
+      chromaticLinks: (opts.chromaticLinkSet || []).map(link => link?.id || link?.linkId || '').join(','),
       strongLinkTypes: opts.strongLinkTypes,
       maxAlsLinks: opts.maxAlsLinks,
       maxAhsLinks: opts.maxAhsLinks,

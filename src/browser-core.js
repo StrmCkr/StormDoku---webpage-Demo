@@ -299,7 +299,7 @@
     return { count: found, solution: firstSolution };
   }
 
-  function solveDlx(grid, limit = 2) {
+  function solveDlx(grid, limit = 2, options = {}) {
     if (!Array.isArray(grid) || grid.length !== 81) return { count: 0, solution: null };
 
     // Edge rules are at-most-one/adjacency constraints, not exact-cover
@@ -311,6 +311,12 @@
     }
 
     const maxSolutions = Math.max(1, Math.floor(limit));
+    const deadline = Number.isFinite(options?.deadline)
+      ? options.deadline
+      : Number.isFinite(options?.timeoutMs)
+        ? Date.now() + Math.max(0, options.timeoutMs)
+        : Infinity;
+    let timedOut = false;
     const left = [0];
     const right = [0];
     const up = [0];
@@ -445,6 +451,10 @@
     let firstSolution = null;
     const selectedRows = [];
     const search = () => {
+      if (Date.now() >= deadline) {
+        timedOut = true;
+        return;
+      }
       if (found >= maxSolutions) return;
       if (right[0] === 0) {
         if (!firstSolution) {
@@ -479,11 +489,11 @@
     };
 
     search();
-    return { count: found, solution: firstSolution };
+    return { count: found, solution: firstSolution, timedOut };
   }
 
-  function countSolutionsDlx(grid, limit = 2) {
-    return solveDlx(grid, limit).count;
+  function countSolutionsDlx(grid, limit = 2, options = {}) {
+    return solveDlx(grid, limit, options).count;
   }
 
   function solveFully(grid) {

@@ -69,9 +69,15 @@
             const key = `${category}:${index}`;
             if (getSelectedKey() === key) button.classList.add('selected');
             const removals = fish.cells.map(cell => ({ cell, digit: fish.digit }));
+            const endo = (fish.endoFinPeerSectors || []).map(item => {
+              const fins = (fish.endoFins || []).map(cell => `r${Math.floor(cell / 9) + 1}c${cell % 9 + 1}`).join(',');
+              const target = `r${Math.floor(item.cell / 9) + 1}c${item.cell % 9 + 1}`;
+              return `Endo-fin sector ${core.sectorGroupName(item.sectors)}: (${fish.digit})${fins} -> ${target}<>${fish.digit}`;
+            }).join('; ');
             button.textContent = `${fish.name}: (${fish.digit}) `
               + `${core.sectorGroupName(fish.baseSectors)} / `
-              + `${core.sectorGroupName(fish.coverSectors)} => ${core.formatRemovals(removals)}`;
+              + `${core.sectorGroupName(fish.coverSectors)}`
+              + (endo ? `; ${endo}` : '') + ` => ${core.formatRemovals(removals)}`;
             button.addEventListener('click', () => onSelect(category, index));
             item.appendChild(button);
             list.appendChild(item);

@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>StormDoku: on-line | off-line</title>
-  <link rel="stylesheet" href="./src/app.css?v=20261208-01">
+  <link rel="stylesheet" href="./src/app.css?v=20261210-15">
 </head>
 <body>
   <header>
@@ -1058,7 +1058,7 @@
               <option value="box">Boxes</option>
               <option value="row">Rows</option>
               <option value="column">Columns</option>
-              <option value="all">All units</option>
+              <option value="all">All classic units</option>
             </select>
           </label>
           <div class="chromatic-range-grid" role="group" aria-label="Chromatic search ranges">
@@ -1119,8 +1119,8 @@
                 <input id="chainStrongType4" type="checkbox" checked>
                 BIVALVE (Size-1 ALS)
               </label>
-              <label class="check" data-experimental-hidden="true" title="Almost Fish: a single digit XOR a genuine non-complete n x n+k fish">
-                <input id="chainStrongType7" type="checkbox" disabled>
+              <label class="check" title="Almost Fish: a single digit XOR a genuine non-complete n x n+k fish">
+                <input id="chainStrongType7" type="checkbox">
                 ALMOST FISH (AF)
               </label>
               <label class="check" title="Include ALS RCC links in the chain walk">
@@ -1131,8 +1131,8 @@
                 <input id="chainAhs" type="checkbox" checked>
                 AHS
               </label>
-              <label class="check" data-experimental-hidden="true" title="Include verified non-colourable chromatic Type 3 XOR nodes in the chain walk">
-                <input id="chainChromaticType3" type="checkbox" disabled>
+              <label class="check" title="Include verified non-colourable chromatic Type 3 XOR nodes in the chain walk">
+                <input id="chainChromaticType3" type="checkbox">
                 CHROMATIC T3
               </label>
             </div>
@@ -2082,7 +2082,70 @@
           </div>
         </details>
         <details class="pom-panel uniqueness-panel" id="uniquenessPanel">
-          <summary><h2>Uniqueness Arguments</h2></summary>
+          <summary>
+            <h2>Uniqueness Arguments</h2>
+            <div class="uniqueness-button-groups" aria-label="Uniqueness categories">
+              <fieldset class="uniqueness-button-page">
+                <legend>ALS based</legend>
+                <div class="uniqueness-button-page-row">
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="unique"
+                    title="Open Unique Rectangle">UR</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="avoidable-ur"
+                    title="Open Avoidable Rectangle">AUR</button>
+                </div>
+                <div class="uniqueness-button-page-row">
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="extended"
+                    title="Open Extended Rectangle">ExUR</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="avoidable-eur"
+                    title="Open Avoidable Extended Rectangle">AExUR</button>
+                </div>
+              </fieldset>
+              <fieldset class="uniqueness-button-page">
+                <legend>AHS based</legend>
+                <div class="uniqueness-button-page-row">
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="hidden"
+                    title="Open Hidden Rectangle">HUR</button>
+                </div>
+                <div class="uniqueness-button-page-row">
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="avoidable-hidden"
+                    title="Open Avoidable Hidden Rectangle">AHUR</button>
+                </div>
+              </fieldset>
+              <fieldset class="uniqueness-button-page">
+                <legend>Grave Theory</legend>
+                <div class="uniqueness-button-page-row">
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="bug"
+                    title="Open Bivalve Universal Grave">B.U.G.</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="bug-lite"
+                    title="Open B.U.G-Lite">B.U.G-Lite</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="avoidable-bug"
+                    title="Open Avoidable Bivalve Universal Grave">A B.U.G</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="avoidable-bug"
+                    title="Open Avoidable B.U.G-Lite">A B.U.G-Lite</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="reverse-bug"
+                    title="Open Reverse B.U.G.">Rev B.U.G.</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="mug"
+                    title="Open Multivalve Universal Grave">M.U.G.</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="permeable"
+                    title="Open Permeable Universal Grave">P.U.G.</button>
+                </div>
+              </fieldset>
+              <fieldset class="uniqueness-button-page">
+                <legend>Symmetrical based</legend>
+                <button class="secondary search-action" type="button" data-uniqueness-folder-open="symmetrical"
+                  title="Open Symmetrical Placement">Symmetrical Placement</button>
+              </fieldset>
+              <fieldset class="uniqueness-button-page">
+                <legend>Exotic</legend>
+                <div class="uniqueness-button-page-row">
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="double-guardian"
+                    title="Open Strmckr’s Double Guardian">Double Guardian</button>
+                  <button class="secondary search-action" type="button" data-uniqueness-folder-open="qiu"
+                    title="Open Qiu’s Deadly Pattern">Q.D.P.</button>
+                </div>
+              </fieldset>
+            </div>
+          </summary>
           <div class="pom-body">
             <details class="pom-panel uniqueness-family">
               <summary><span>Unique Rectangle</span></summary>
@@ -2121,9 +2184,77 @@
                 <div id="uniquenessResults" class="pom-results">No Unique Rectangle search has been run.</div>
               </div>
             </details>
-            <div class="avoidable-family-contents" id="avoidableUniquenessFamily">
+            <details class="pom-panel uniqueness-family">
+              <summary><span>Hidden Rectangle</span></summary>
+              <div class="uniqueness-family-body">
+                <div class="uniqueness-actions">
+                  <div class="uniqueness-action-row">
+                    <button id="hiddenRectangleType1Build" class="secondary search-action" type="button"
+                      title="Find a swappable trade forced by internal sector locks and bivalue cells.">Type 1</button>
+                    <button id="hiddenRectangleType25Build" class="secondary search-action" type="button"
+                      title="Find a swappable trade when external guardians are off. One guardian group is Type 2. Multiple groups form a Type 5 pincer.">Type 2,5</button>
+                    <button id="hiddenRectangleType3MenuToggle" class="secondary search-action uniqueness-type3-toggle"
+                      type="button" aria-expanded="false" aria-controls="hiddenRectangleType3Menu"
+                      title="Choose a Hidden Rectangle Type 3 AHS search.">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button id="hiddenRectangleType4Build" class="secondary search-action" type="button"
+                      title="Use a strong link on one trade digit to remove the other digit from both linked cells.">Type 4</button>
+                    <button id="hiddenRectangleType6Build" class="secondary search-action" type="button"
+                      title="Use row, column and box locks to prove the two alternating restricted-fish placements.">Type 6</button>
+                    <button id="hiddenRectangleType7Build" class="secondary search-action" type="button"
+                      title="Use sector locks on both trade digits to force a swappable trade under a candidate assumption.">Type 7</button>
+                    <button id="hiddenRectangleType8Build" class="secondary search-action" type="button"
+                      title="Use an outside AHS to switch off external guardians and force a swappable trade.">Type 8</button>
+                    <button id="hiddenRectangleType9Build" class="secondary search-action" type="button"
+                      title="Link two outside AHSs to switch off guardians and force a swappable trade.">Type 9</button>
+                  </div>
+                  <div id="hiddenRectangleType3Menu" class="uniqueness-type3-menu" hidden>
+                    <button id="hiddenRectangleType3AhsBuild" class="secondary search-action" type="button">AHS</button>
+                    <button id="hiddenRectangleType3XzBuild" class="secondary search-action" type="button">AHS-XZ</button>
+                    <button id="hiddenRectangleType3XyBuild" class="secondary search-action" type="button">AHS-XY</button>
+                    <button id="hiddenRectangleType3ChainBuild" class="secondary search-action" type="button">AHS-Chain</button>
+                  </div>
+                </div>
+                <div id="hiddenRectangleResults" class="pom-results">No Hidden Unique Rectangle search has been run.</div>
+              </div>
+            </details>
+            <details class="pom-panel uniqueness-family avoidable-family-contents" id="avoidableUniquenessFamily">
+              <summary><span>Avoidable / Partial-state</span></summary>
+              <div class="uniqueness-family-body">
+                <details class="pom-panel uniqueness-family" data-avoidable-family="hidden">
+              <summary><span>Avoidable Hidden Rectangle</span></summary>
+                  <div class="uniqueness-family-body">
+                    <div class="uniqueness-actions">
+                      <div class="uniqueness-action-row">
+                        <button id="avoidableHiddenType1Build" class="secondary search-action" type="button"
+                          title="Restore a non-given solved floor and test the Hidden Rectangle Type 1 proof.">Type 1.1</button>
+                        <button id="avoidableHiddenType25Build" class="secondary search-action" type="button"
+                          title="Restore a non-given solved floor and test the Hidden Rectangle Type 2 and 5 guardian proof.">Type 2.1,5.1</button>
+                        <button id="avoidableHiddenType3MenuToggle" class="secondary search-action uniqueness-type3-toggle" type="button"
+                          aria-expanded="false" aria-controls="avoidableHiddenType3Menu"
+                          title="Choose the Avoidable Hidden Rectangle Type 3.1 AHS search.">Type 3.1 <span aria-hidden="true">▾</span></button>
+                        <button id="avoidableHiddenType4Build" class="secondary search-action" type="button"
+                          title="Restore a non-given solved floor and test the Hidden Rectangle Type 4 sector-lock proof.">Type 4.1</button>
+                        <button id="avoidableHiddenType6Build" class="secondary search-action" type="button"
+                          title="Restore a non-given solved floor and test the Hidden Rectangle Type 6 restricted-fish proof.">Type 6.1</button>
+                        <button id="avoidableHiddenType7Build" class="secondary search-action" type="button"
+                          title="Restore a non-given solved floor and test the Hidden Rectangle Type 7 internal-link proof.">Type 7.1</button>
+                        <button id="avoidableHiddenType8Build" class="secondary search-action" type="button"
+                          title="Restore a non-given solved floor and test the Hidden Rectangle Type 8 external-guardian proof.">Type 8.1</button>
+                        <button id="avoidableHiddenType9Build" class="secondary search-action" type="button"
+                          title="Restore a non-given solved floor and test the Hidden Rectangle Type 9 linked-guardian proof.">Type 9.1</button>
+                      </div>
+                      <div id="avoidableHiddenType3Menu" class="uniqueness-type3-menu" hidden>
+                        <button id="avoidableHiddenType3AhsBuild" class="secondary search-action" type="button">AHS</button>
+                        <button id="avoidableHiddenType3XzBuild" class="secondary search-action" type="button">AHS-XZ</button>
+                        <button id="avoidableHiddenType3XyBuild" class="secondary search-action" type="button">AHS-XY</button>
+                        <button id="avoidableHiddenType3ChainBuild" class="secondary search-action" type="button">AHS-Chain</button>
+                      </div>
+                    </div>
+                    <div id="avoidableHiddenResults" class="pom-results">No Avoidable Hidden Rectangle search has been run.</div>
+                  </div>
+                </details>
                 <details class="pom-panel uniqueness-family" data-avoidable-family="ur">
-                  <summary><span>Avoidable Unique Rectangle</span></summary>
+              <summary><span>Avoidable Unique Rectangle</span></summary>
                   <div class="uniqueness-family-body">
                     <div class="uniqueness-actions">
                       <div class="uniqueness-action-row">
@@ -2156,7 +2287,7 @@
                   </div>
                 </details>
                 <details class="pom-panel uniqueness-family" data-avoidable-family="eur">
-                  <summary><span>Avoidable Extended Unique Rectangle</span></summary>
+              <summary><span>Avoidable Extended Unique Rectangle</span></summary>
                   <div class="uniqueness-family-body">
                     <div class="uniqueness-actions">
                       <div class="uniqueness-action-row">
@@ -2221,7 +2352,8 @@
                     <div id="avoidableBugResults" class="pom-results">No Avoidable Bivalve Universal Grave search has been run.</div>
                   </div>
                 </details>
-            </div>
+              </div>
+            </details>
             <details class="pom-panel uniqueness-family">
               <summary><span>Extended Unique Rectangle</span></summary>
               <div class="uniqueness-family-body">
@@ -2295,6 +2427,32 @@
               </div>
             </details>
             <details class="pom-panel uniqueness-family">
+              <summary><span>B.U.G.-Lite</span></summary>
+              <div class="uniqueness-family-body">
+                <div class="uniqueness-actions">
+                  <div class="uniqueness-action-row">
+                    <button id="bugLiteBuild" class="secondary search-action" type="button"
+                      title="Find BUG-Lite constructs only.">Type 1</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="2,5">Type 2,5</button>
+                    <button id="bugLiteType3Toggle" class="secondary search-action uniqueness-type3-toggle" type="button"
+                      aria-expanded="false" aria-controls="bugLiteType3Menu">Type 3 <span aria-hidden="true">▾</span></button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="4">Type 4</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="6">Type 6</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="7">Type 7</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="8">Type 8</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="9">Type 9</button>
+                  </div>
+                  <div id="bugLiteType3Menu" class="uniqueness-type3-menu" hidden>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="3">ALS</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="3-xz">ALS-XZ</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="3-xy">ALS-XY</button>
+                    <button class="secondary search-action" type="button" data-bug-lite-type="3-chain">ALS-Chain</button>
+                  </div>
+                </div>
+                <div id="bugLiteResults" class="pom-results">No BUG-Lite search has been run.</div>
+              </div>
+            </details>
+            <details class="pom-panel uniqueness-family">
               <summary><span>Strmckr’s Double Guardian</span></summary>
               <div class="uniqueness-family-body">
                 <div class="uniqueness-actions">
@@ -2321,7 +2479,7 @@
               </div>
             </details>
             <details class="pom-panel uniqueness-family">
-              <summary><span>Qiu's Deadly Pattern</span></summary>
+              <summary><span>Q.D.P.</span></summary>
               <div class="uniqueness-family-body">
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
@@ -2345,7 +2503,7 @@
               </div>
             </details>
             <details class="pom-panel uniqueness-family">
-              <summary><span>Reverse BUG</span></summary>
+              <summary><span>Reverse B.U.G.</span></summary>
               <div class="uniqueness-family-body">
                 <div class="uniqueness-actions">
                   <div class="uniqueness-action-row">
@@ -2615,287 +2773,287 @@
     </section>
   </main>
 
-    <script src="./src/browser-core.js?v=20261208-01"></script>
-  <script src="./src/set-tools-core.js?v=20261208-01"></script>
-  <script src="./src/pom-core.js?v=20261208-01"></script>
-  <script src="./src/als-core.js?v=20261208-01"></script>
-  <script src="./src/als-link-core.js?v=20261208-01"></script>
-  <script src="./src/als-dof-core.js?v=20261208-01"></script>
-  <script src="./src/hydra-core.js?v=20261208-01"></script>
-  <script src="./src/ahs-core.js?v=20261208-01"></script>
-  <script src="./src/ahs-link-core.js?v=20261208-01"></script>
-  <script src="./src/subset-report-core.js?v=20261208-01"></script>
-  <script src="./src/mini-sectors-core.js?v=20261208-01"></script>
-  <script src="./src/chromatic-core.js?v=20261208-01"></script>
-  <script src="./src/chromatic-als-core.js?v=20261208-01"></script>
-    <script src="./src/strong-link-core.js?v=20261208-01"></script>
-      <script src="./src/chain-core.js?v=20261208-01"></script>
-  <script src="./src/alc-core.js?v=20261208-01"></script>
-  <script src="./src/ahs-xy-core.js?v=20261208-01"></script>
-  <script src="./src/ahs-dof-core.js?v=20261208-01"></script>
-  <script src="./src/msls-core.js?v=20261208-01"></script>
-    <script src="./src/app-context.js?v=20261208-01"></script>
-    <script src="./src/app-worker-runtime.js?v=20261208-01"></script>
-    <script src="./src/app-generator-runtime.js?v=20261208-01"></script>
-    <script src="./src/app-puzzle-generator.js?v=20261208-01"></script>
-    <script src="./src/app-ocr-assets.js?v=20261208-01"></script>
-    <script src="./src/app-ocr-grid.js?v=20261208-01"></script>
-    <script src="./src/app-ocr-controller.js?v=20261208-01"></script>
-    <script src="./src/app-clipboard.js?v=20261208-01"></script>
-    <script src="./src/app-link-state.js?v=20261208-01"></script>
-    <script src="./src/app-variant-controls.js?v=20261208-01"></script>
-    <script src="./src/app-search-control.js?v=20261208-01"></script>
-    <script src="./src/app-search-result-reset.js?v=20261208-01"></script>
-    <script src="./src/app-history-state.js?v=20261208-01"></script>
-    <script src="./src/app-history-snapshot.js?v=20261208-01"></script>
-    <script src="./src/app-history-restore.js?v=20261208-01"></script>
-    <script src="./src/app-history-cycle.js?v=20261208-01"></script>
-    <script src="./src/app-ui-state.js?v=20261208-01"></script>
-    <script src="./src/app-toggle-ui.js?v=20261208-01"></script>
-    <script src="./src/app-fish-controls.js?v=20261208-01"></script>
-    <script src="./src/app-candidate-controls.js?v=20261208-01"></script>
-    <script src="./src/app-grid-text-view.js?v=20261208-01"></script>
-    <script src="./src/app-form-controls.js?v=20261208-01"></script>
-    <script src="./src/app-candidate-filter.js?v=20261208-01"></script>
-    <script src="./src/app-technique-controls.js?v=20261208-01"></script>
-    <script src="./src/app-input-loader.js?v=20261208-01"></script>
-    <script src="./src/app-puzzle-loader.js?v=20261208-01"></script>
-    <script src="./src/app-basic-events.js?v=20261208-01"></script>
-    <script src="./src/app-ocr-events.js?v=20261208-01"></script>
-    <script src="./src/app-variant-events.js?v=20261208-01"></script>
-    <script src="./src/app-example-events.js?v=20261208-01"></script>
-    <script src="./src/app-board-events.js?v=20261208-01"></script>
-    <script src="./src/app-search-events.js?v=20261208-01"></script>
-    <script src="./src/app-pom-events.js?v=20261208-01"></script>
-    <script src="./src/app-pom-search.js?v=20261208-01"></script>
-    <script src="./src/app-bug-search.js?v=20261208-01"></script>
-    <script src="./src/app-uniqueness-search.js?v=20261208-01"></script>
-    <script src="./src/app-als-events.js?v=20261208-01"></script>
-    <script src="./src/app-als-link-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-events.js?v=20261208-01"></script>
-    <script src="./src/app-msls-events.js?v=20261208-01"></script>
-    <script src="./src/app-strong-link-events.js?v=20261208-01"></script>
-    <script src="./src/app-simple-coloring-events.js?v=20261208-01"></script>
-    <script src="./src/app-multi-coloring-events.js?v=20261208-01"></script>
-    <script src="./src/app-chain-events.js?v=20261208-01"></script>
-    <script src="./src/app-chain-build.js?v=20261208-01"></script>
-    <script src="./src/app-alc-build.js?v=20261208-01"></script>
-    <script src="./src/app-fish-events.js?v=20261208-01"></script>
-    <script src="./src/app-als-xz-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-xz-events.js?v=20261208-01"></script>
-    <script src="./src/app-alc-xz-events.js?v=20261208-01"></script>
-    <script src="./src/app-alc-xy-events.js?v=20261208-01"></script>
-    <script src="./src/app-alc-chain-events.js?v=20261208-01"></script>
-    <script src="./src/app-alc-dof-events.js?v=20261208-01"></script>
-    <script src="./src/app-alc-hydra-build.js?v=20261208-01"></script>
-    <script src="./src/app-alc-hydra-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-xy-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-chain-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-dof-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-dof-build.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-dof-chain-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-dof-chain-build.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-hydra-build.js?v=20261208-01"></script>
-    <script src="./src/app-als-dof-build.js?v=20261208-01"></script>
-    <script src="./src/app-als-dof-chain-build.js?v=20261208-01"></script>
-    <script src="./src/app-als-hydra-build.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-link-build.js?v=20261208-01"></script>
-    <script src="./src/app-als-build.js?v=20261208-01"></script>
-    <script src="./src/app-als-link-build.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-record-build.js?v=20261208-01"></script>
-    <script src="./src/app-strong-link-build.js?v=20261208-01"></script>
-    <script src="./src/app-simple-coloring-build.js?v=20261208-01"></script>
-    <script src="./src/app-three-d-medusa-build.js?v=20261208-01"></script>
-    <script src="./src/app-multi-coloring-build.js?v=20261208-01"></script>
-    <script src="./src/app-three-d-medusa-multi-build.js?v=20261208-01"></script>
-    <script src="./src/app-fish-build.js?v=20261208-01"></script>
-    <script src="./src/app-generic-subset-build.js?v=20261208-01"></script>
-    <script src="./src/app-box-line-build.js?v=20261208-01"></script>
-    <script src="./src/app-difficulty-data.js?v=20261208-01"></script>
-    <script src="./src/app-rating-data.js?v=20261208-01"></script>
-    <script src="./src/app-rating-runtime.js?v=20261208-01"></script>
-    <script src="./src/app-dof-step.js?v=20261208-01"></script>
-    <script src="./src/app-hydra-step.js?v=20261208-01"></script>
-    <script src="./src/app-player-state.js?v=20261208-01"></script>
-    <script src="./src/app-player-editing.js?v=20261208-01"></script>
-    <script src="./src/app-subset-report-controller.js?v=20261208-01"></script>
-    <script src="./src/app-player-mode.js?v=20261208-01"></script>
-    <script src="./src/app-toy-math.js?v=20261208-01"></script>
-    <script src="./src/app-toy-catalog.js?v=20261208-01"></script>
-    <script src="./src/app-symmetrical-placement.js?v=20261208-01"></script>
-    <script src="./src/exocet-core.js?v=20261208-01"></script>
-    <script src="./src/exocet-msls-core.js?v=20261208-01"></script>
-    <script src="./src/app-exocet-search.js?v=20261208-01"></script>
-    <script src="./src/app-toy-minilex-view.js?v=20261208-01"></script>
-    <script src="./src/app-toy-minilex-controller.js?v=20261208-01"></script>
-    <script src="./src/app-toy-minimizer-view.js?v=20261208-01"></script>
-    <script src="./src/app-toy-automorph-view.js?v=20261208-01"></script>
-    <script src="./src/app-toy-automorph-controller.js?v=20261208-01"></script>
-    <script src="./src/app-toy-minimizer.js?v=20261208-01"></script>
-    <script src="./src/app-toy-minimizer-controller.js?v=20261208-01"></script>
-    <script src="./src/app-toy-controls.js?v=20261208-01"></script>
-    <script src="./src/app-toy-compatibility.js?v=20261208-01"></script>
-    <script src="./src/app-toy-state.js?v=20261208-01"></script>
-    <script src="./src/app-toy-actions.js?v=20261208-01"></script>
-    <script src="./src/app-toy-runtime.js?v=20261208-01"></script>
-    <script src="./src/app-report-selection.js?v=20261208-01"></script>
-    <script src="./src/app-candidate-state.js?v=20261208-01"></script>
-    <script src="./src/app-candidate-visibility.js?v=20261208-01"></script>
-    <script src="./src/app-sector-view.js?v=20261208-01"></script>
-    <script src="./src/app-vantage-view.js?v=20261208-01"></script>
-    <script src="./src/app-rating-scoring.js?v=20261208-01"></script>
-    <script src="./src/app-chain-scoring.js?v=20261208-01"></script>
-    <script src="./src/app-chain-rating.js?v=20261208-01"></script>
-    <script src="./src/app-step-rating.js?v=20261208-01"></script>
-    <script src="./src/app-chain-step.js?v=20261208-01"></script>
-    <script src="./src/app-chain-visual-palette.js?v=20261208-01"></script>
-    <script src="./src/app-chain-visual-model.js?v=20261208-01"></script>
-    <script src="./src/app-chain-visual-geometry.js?v=20261208-01"></script>
-    <script src="./src/app-chain-arc-drawing.js?v=20261208-01"></script>
-    <script src="./src/app-chain-side-box-drawing.js?v=20261208-01"></script>
-    <script src="./src/app-chain-strong-link-drawing.js?v=20261208-01"></script>
-    <script src="./src/app-colouring-model.js?v=20261208-01"></script>
-    <script src="./src/app-colouring-sequence-assignments.js?v=20261208-01"></script>
-    <script src="./src/app-highlight-context.js?v=20261208-01"></script>
-    <script src="./src/app-current-highlights.js?v=20261208-01"></script>
-    <script src="./src/app-analysis-state.js?v=20261208-01"></script>
-    <script src="./src/app-chain-selection.js?v=20261208-01"></script>
-<script src="./src/app-selected-chain-controller.js?v=20261208-01"></script>
-    <script src="./src/app-chain-report-view.js?v=20261208-01"></script>
-<script src="./src/app-chain-search-view.js?v=20261208-01"></script>
-<script src="./src/app-chain-runtime.js?v=20261208-01"></script>
-<script src="./src/app-als-dof-view.js?v=20261208-01"></script>
-<script src="./src/app-hydra-view.js?v=20261208-01"></script>
-<script src="./src/app-search-results-controller.js?v=20261208-01"></script>
-<script src="./src/app-ahs-dof-view.js?v=20261208-01"></script>
-<script src="./src/app-dof-group-view.js?v=20261208-01"></script>
-<script src="./src/app-auxiliary-link-view.js?v=20261208-01"></script>
-<script src="./src/app-auxiliary-record-view.js?v=20261208-01"></script>
-<script src="./src/app-auxiliary-record-controller.js?v=20261208-01"></script>
-<script src="./src/app-strong-link-view.js?v=20261208-01"></script>
-<script src="./src/app-strong-link-report-controller.js?v=20261208-01"></script>
-<script src="./src/app-colouring-report-view.js?v=20261208-01"></script>
-<script src="./src/app-colouring-report-controller.js?v=20261208-01"></script>
-<script src="./src/app-multicoloring-style.js?v=20261208-01"></script>
-<script src="./src/app-multicoloring-text.js?v=20261208-01"></script>
-<script src="./src/app-multicoloring-report-controller.js?v=20261208-01"></script>
-<script src="./src/app-fish-view.js?v=20261208-01"></script>
-<script src="./src/app-fish-report-controller.js?v=20261208-01"></script>
-<script src="./src/app-step-list-view.js?v=20261208-01"></script>
-<script src="./src/app-box-line-report-controller.js?v=20261208-01"></script>
-<script src="./src/app-subset-view.js?v=20261208-01"></script>
-<script src="./src/app-pom-report-view.js?v=20261208-01"></script>
-<script src="./src/app-solution-actions-view.js?v=20261208-01"></script>
-<script src="./src/app-selected-result-steps.js?v=20261208-01"></script>
-<script src="./src/app-highlighted-eureka.js?v=20261208-01"></script>
-<script src="./src/app-highlighted-move.js?v=20261208-01"></script>
-<script src="./src/app-highlighted-move-actions.js?v=20261208-01"></script>
-<script src="./src/app-highlighted-move-selection.js?v=20261208-01"></script>
-<script src="./src/app-panel-navigation-view.js?v=20261208-01"></script>
-<script src="./src/app-grid-view-controller.js?v=20261208-01"></script>
-<script src="./src/app-board-container-view.js?v=20261208-01"></script>
-<script src="./src/app-board-cell-view.js?v=20261208-01"></script>
-<script src="./src/app-board-candidate-view.js?v=20261208-01"></script>
-<script src="./src/app-board-renderer.js?v=20261208-01"></script>
-<script src="./src/app-render-cycle.js?v=20261208-01"></script>
-<script src="./src/app-ocr-scan.js?v=20261208-01"></script>
-<script src="./src/app-history-controls-view.js?v=20261208-01"></script>
-<script src="./src/app-vantage-overlay-drawing.js?v=20261208-01"></script>
-<script src="./src/app-vantage-overlay-renderer.js?v=20261208-01"></script>
-<script src="./src/app-strong-link-overlay-renderer.js?v=20261208-01"></script>
-<script src="./src/app-als-dof-overlay-renderer.js?v=20261208-01"></script>
-<script src="./src/app-colouring-sequence-controls.js?v=20261208-01"></script>
-<script src="./src/app-chain-highlight-builder.js?v=20261208-01"></script>
-<script src="./src/app-board-overlay-view.js?v=20261208-01"></script>
-<script src="./src/app-board-overlay-runtime.js?v=20261208-01"></script>
-<script src="./src/app-board-view-runtime.js?v=20261208-01"></script>
-<script src="./src/app-chain-sector-frame-renderer.js?v=20261208-01"></script>
-<script src="./src/app-chain-overlay-renderer.js?v=20261208-01"></script>
-<script src="./src/app-almost-fish-overlay.js?v=20261208-01"></script>
-<script src="./src/app-run-all.js?v=20261208-01"></script>
-<script src="./src/app-cycle-controls.js?v=20261208-01"></script>
-<script src="./src/app-als-chain-search.js?v=20261208-01"></script>
-<script src="./src/app-chromatic-search.js?v=20261208-01"></script>
-<script src="./src/app-interactive-profile.js?v=20261208-01"></script>
-<script src="./src/app-player-analysis-reset.js?v=20261208-01"></script>
-<script src="./src/app-interactive-search.js?v=20261208-01"></script>
-<script src="./src/app-puzzle-reset.js?v=20261208-01"></script>
-<script src="./src/app-generated-puzzle-rating.js?v=20261208-01"></script>
-<script src="./src/app-player-keyboard.js?v=20261208-01"></script>
-<script src="./src/app-player-interaction.js?v=20261208-01"></script>
-    <script src="./src/app-chain-safety.js?v=20261208-01"></script>
-    <script src="./src/app-solver-ranking.js?v=20261208-01"></script>
-    <script src="./src/app-als-dof-selection.js?v=20261208-01"></script>
-    <script src="./src/app-alc-search.js?v=20261208-01"></script>
-    <script src="./src/app-chain-modifiers.js?v=20261208-01"></script>
-    <script src="./src/app-chain-classification.js?v=20261208-01"></script>
-    <script src="./src/app-chain-naming.js?v=20261208-01"></script>
-    <script src="./src/app-chain-single-digit.js?v=20261208-01"></script>
-    <script src="./src/app-chain-node-analysis.js?v=20261208-01"></script>
-    <script src="./src/app-chain-als-info.js?v=20261208-01"></script>
-    <script src="./src/app-chain-barns-info.js?v=20261208-01"></script>
-    <script src="./src/app-chain-xy-info.js?v=20261208-01"></script>
-    <script src="./src/app-chain-folder-info.js?v=20261208-01"></script>
-    <script src="./src/app-chain-display.js?v=20261208-01"></script>
-    <script src="./src/app-chain-location-dedupe.js?v=20261208-01"></script>
-    <script src="./src/app-chain-folder-x.js?v=20261208-01"></script>
-    <script src="./src/app-chain-folder-wings.js?v=20261208-01"></script>
-    <script src="./src/app-chain-folder-als.js?v=20261208-01"></script>
-    <script src="./src/app-chain-folder-orchestrator.js?v=20261208-01"></script>
-    <script src="./src/app-chain-text.js?v=20261208-01"></script>
-    <script src="./src/app-dof-rating.js?v=20261208-01"></script>
-    <script src="./src/app-rating-aggregation.js?v=20261208-01"></script>
-    <script src="./src/app-rating-view.js?v=20261208-01"></script>
-    <script src="./src/app-solution-log-view.js?v=20261208-01"></script>
-    <script src="./src/app-solution-step-log.js?v=20261208-01"></script>
-    <script src="./src/app-solved-state.js?v=20261208-01"></script>
-    <script src="./src/app-display-names.js?v=20261208-01"></script>
-    <script src="./src/app-pom-view.js?v=20261208-01"></script>
-    <script src="./src/app-promotion-view.js?v=20261208-01"></script>
-    <script src="./src/app-promotion-controller.js?v=20261208-01"></script>
-    <script src="./src/app-elimination-verifier.js?v=20261208-01"></script>
-    <script src="./src/app-cycle-application.js?v=20261208-01"></script>
-    <script src="./src/app-difficulty-info.js?v=20261208-01"></script>
-    <script src="./src/app-variant-settings.js?v=20261208-01"></script>
-    <script src="./src/app-settings-runtime.js?v=20261208-01"></script>
-    <script src="./src/app-msls-view.js?v=20261208-01"></script>
-    <script src="./src/app-msls-search.js?v=20261208-01"></script>
-    <script src="./src/app-colouring-step.js?v=20261208-01"></script>
-    <script src="./src/app-chain-node-limits.js?v=20261208-01"></script>
-    <script src="./src/app-chain-search-options.js?v=20261208-01"></script>
-    <script src="./src/app-chain-search-plan.js?v=20261208-01"></script>
-    <script src="./src/app-solver-phase.js?v=20261208-01"></script>
-    <script src="./src/app-solver-phase-runtime.js?v=20261208-01"></script>
-    <script src="./src/app-solver-direct-phase.js?v=20261208-01"></script>
-    <script src="./src/app-solver-chain-execution.js?v=20261208-01"></script>
-    <script src="./src/app-solver-special-search.js?v=20261208-01"></script>
-    <script src="./src/app-solver-search-config.js?v=20261208-01"></script>
-    <script src="./src/app-solver-dof-ranking.js?v=20261208-01"></script>
-    <script src="./src/app-solver-dof-search.js?v=20261208-01"></script>
-    <script src="./src/app-solver-alc-search.js?v=20261208-01"></script>
-    <script src="./src/app-solver-msls-search.js?v=20261208-01"></script>
-    <script src="./src/app-solver-runner.js?v=20261208-01"></script>
-    <script src="./src/app-solver-hierarchy.js?v=20261208-01"></script>
-    <script src="./src/app-solver-simulation.js?v=20261208-01"></script>
-    <script src="./src/app-phase-builder.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-build.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-hydra-events.js?v=20261208-01"></script>
-    <script src="./src/app-ahs-link-events.js?v=20261208-01"></script>
-    <script src="./src/app-als-xy-events.js?v=20261208-01"></script>
-    <script src="./src/app-als-chain-events.js?v=20261208-01"></script>
-    <script src="./src/app-als-dof-events.js?v=20261208-01"></script>
-    <script src="./src/app-als-dof-chain-events.js?v=20261208-01"></script>
-    <script src="./src/app-als-hydra-events.js?v=20261208-01"></script>
-    <script src="./src/app-subset-events.js?v=20261208-01"></script>
-    <script src="./src/app-copy-events.js?v=20261208-01"></script>
-    <script src="./src/app-solution-events.js?v=20261208-01"></script>
-    <script src="./src/app-toy-events.js?v=20261208-01"></script>
-    <script src="./src/app-chromatic-view.js?v=20261208-01"></script>
-<script src="./src/app-chromatic-report-controller.js?v=20261208-01"></script>
-    <script src="./src/app-chromatic-events.js?v=20261208-01"></script>
-    <script src="./src/app-medusa-simple-coloring-events.js?v=20261208-01"></script>
-    <script src="./src/app-medusa-multi-coloring-events.js?v=20261208-01"></script>
-    <script src="./src/app-diagnostics.js?v=20261208-01"></script>
-    <script src="./src/app.js?v=20261208-01"></script>
+    <script src="./src/browser-core.js?v=20261210-15"></script>
+  <script src="./src/set-tools-core.js?v=20261210-15"></script>
+  <script src="./src/pom-core.js?v=20261210-15"></script>
+  <script src="./src/als-core.js?v=20261210-15"></script>
+  <script src="./src/als-link-core.js?v=20261210-15"></script>
+  <script src="./src/als-dof-core.js?v=20261210-15"></script>
+  <script src="./src/hydra-core.js?v=20261210-15"></script>
+  <script src="./src/ahs-core.js?v=20261210-15"></script>
+  <script src="./src/ahs-link-core.js?v=20261210-15"></script>
+  <script src="./src/subset-report-core.js?v=20261210-15"></script>
+  <script src="./src/mini-sectors-core.js?v=20261210-15"></script>
+  <script src="./src/chromatic-core.js?v=20261210-15"></script>
+  <script src="./src/chromatic-als-core.js?v=20261210-15"></script>
+    <script src="./src/strong-link-core.js?v=20261210-15"></script>
+      <script src="./src/chain-core.js?v=20261210-15"></script>
+  <script src="./src/alc-core.js?v=20261210-15"></script>
+  <script src="./src/ahs-xy-core.js?v=20261210-15"></script>
+  <script src="./src/ahs-dof-core.js?v=20261210-15"></script>
+  <script src="./src/msls-core.js?v=20261210-15"></script>
+    <script src="./src/app-context.js?v=20261210-15"></script>
+    <script src="./src/app-worker-runtime.js?v=20261210-15"></script>
+    <script src="./src/app-generator-runtime.js?v=20261210-15"></script>
+    <script src="./src/app-puzzle-generator.js?v=20261210-15"></script>
+    <script src="./src/app-ocr-assets.js?v=20261210-15"></script>
+    <script src="./src/app-ocr-grid.js?v=20261210-15"></script>
+    <script src="./src/app-ocr-controller.js?v=20261210-15"></script>
+    <script src="./src/app-clipboard.js?v=20261210-15"></script>
+    <script src="./src/app-link-state.js?v=20261210-15"></script>
+    <script src="./src/app-variant-controls.js?v=20261210-15"></script>
+    <script src="./src/app-search-control.js?v=20261210-15"></script>
+    <script src="./src/app-search-result-reset.js?v=20261210-15"></script>
+    <script src="./src/app-history-state.js?v=20261210-15"></script>
+    <script src="./src/app-history-snapshot.js?v=20261210-15"></script>
+    <script src="./src/app-history-restore.js?v=20261210-15"></script>
+    <script src="./src/app-history-cycle.js?v=20261210-15"></script>
+    <script src="./src/app-ui-state.js?v=20261210-15"></script>
+    <script src="./src/app-toggle-ui.js?v=20261210-15"></script>
+    <script src="./src/app-fish-controls.js?v=20261210-15"></script>
+    <script src="./src/app-candidate-controls.js?v=20261210-15"></script>
+    <script src="./src/app-grid-text-view.js?v=20261210-15"></script>
+    <script src="./src/app-form-controls.js?v=20261210-15"></script>
+    <script src="./src/app-candidate-filter.js?v=20261210-15"></script>
+    <script src="./src/app-technique-controls.js?v=20261210-15"></script>
+    <script src="./src/app-input-loader.js?v=20261210-15"></script>
+    <script src="./src/app-puzzle-loader.js?v=20261210-15"></script>
+    <script src="./src/app-basic-events.js?v=20261210-15"></script>
+    <script src="./src/app-ocr-events.js?v=20261210-15"></script>
+    <script src="./src/app-variant-events.js?v=20261210-15"></script>
+    <script src="./src/app-example-events.js?v=20261210-15"></script>
+    <script src="./src/app-board-events.js?v=20261210-15"></script>
+    <script src="./src/app-search-events.js?v=20261210-15"></script>
+    <script src="./src/app-pom-events.js?v=20261210-15"></script>
+    <script src="./src/app-pom-search.js?v=20261210-15"></script>
+    <script src="./src/app-bug-search.js?v=20261210-15"></script>
+    <script src="./src/app-uniqueness-search.js?v=20261210-15"></script>
+    <script src="./src/app-als-events.js?v=20261210-15"></script>
+    <script src="./src/app-als-link-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-events.js?v=20261210-15"></script>
+    <script src="./src/app-msls-events.js?v=20261210-15"></script>
+    <script src="./src/app-strong-link-events.js?v=20261210-15"></script>
+    <script src="./src/app-simple-coloring-events.js?v=20261210-15"></script>
+    <script src="./src/app-multi-coloring-events.js?v=20261210-15"></script>
+    <script src="./src/app-chain-events.js?v=20261210-15"></script>
+    <script src="./src/app-chain-build.js?v=20261210-15"></script>
+    <script src="./src/app-alc-build.js?v=20261210-15"></script>
+    <script src="./src/app-fish-events.js?v=20261210-15"></script>
+    <script src="./src/app-als-xz-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-xz-events.js?v=20261210-15"></script>
+    <script src="./src/app-alc-xz-events.js?v=20261210-15"></script>
+    <script src="./src/app-alc-xy-events.js?v=20261210-15"></script>
+    <script src="./src/app-alc-chain-events.js?v=20261210-15"></script>
+    <script src="./src/app-alc-dof-events.js?v=20261210-15"></script>
+    <script src="./src/app-alc-hydra-build.js?v=20261210-15"></script>
+    <script src="./src/app-alc-hydra-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-xy-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-chain-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-dof-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-dof-build.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-dof-chain-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-dof-chain-build.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-hydra-build.js?v=20261210-15"></script>
+    <script src="./src/app-als-dof-build.js?v=20261210-15"></script>
+    <script src="./src/app-als-dof-chain-build.js?v=20261210-15"></script>
+    <script src="./src/app-als-hydra-build.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-link-build.js?v=20261210-15"></script>
+    <script src="./src/app-als-build.js?v=20261210-15"></script>
+    <script src="./src/app-als-link-build.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-record-build.js?v=20261210-15"></script>
+    <script src="./src/app-strong-link-build.js?v=20261210-15"></script>
+    <script src="./src/app-simple-coloring-build.js?v=20261210-15"></script>
+    <script src="./src/app-three-d-medusa-build.js?v=20261210-15"></script>
+    <script src="./src/app-multi-coloring-build.js?v=20261210-15"></script>
+    <script src="./src/app-three-d-medusa-multi-build.js?v=20261210-15"></script>
+    <script src="./src/app-fish-build.js?v=20261210-15"></script>
+    <script src="./src/app-generic-subset-build.js?v=20261210-15"></script>
+    <script src="./src/app-box-line-build.js?v=20261210-15"></script>
+    <script src="./src/app-difficulty-data.js?v=20261210-15"></script>
+    <script src="./src/app-rating-data.js?v=20261210-15"></script>
+    <script src="./src/app-rating-runtime.js?v=20261210-15"></script>
+    <script src="./src/app-dof-step.js?v=20261210-15"></script>
+    <script src="./src/app-hydra-step.js?v=20261210-15"></script>
+    <script src="./src/app-player-state.js?v=20261210-15"></script>
+    <script src="./src/app-player-editing.js?v=20261210-15"></script>
+    <script src="./src/app-subset-report-controller.js?v=20261210-15"></script>
+    <script src="./src/app-player-mode.js?v=20261210-15"></script>
+    <script src="./src/app-toy-math.js?v=20261210-15"></script>
+    <script src="./src/app-toy-catalog.js?v=20261210-15"></script>
+    <script src="./src/app-symmetrical-placement.js?v=20261210-15"></script>
+    <script src="./src/exocet-core.js?v=20261210-15"></script>
+    <script src="./src/exocet-msls-core.js?v=20261210-15"></script>
+    <script src="./src/app-exocet-search.js?v=20261210-15"></script>
+    <script src="./src/app-toy-minilex-view.js?v=20261210-15"></script>
+    <script src="./src/app-toy-minilex-controller.js?v=20261210-15"></script>
+    <script src="./src/app-toy-minimizer-view.js?v=20261210-15"></script>
+    <script src="./src/app-toy-automorph-view.js?v=20261210-15"></script>
+    <script src="./src/app-toy-automorph-controller.js?v=20261210-15"></script>
+    <script src="./src/app-toy-minimizer.js?v=20261210-15"></script>
+    <script src="./src/app-toy-minimizer-controller.js?v=20261210-15"></script>
+    <script src="./src/app-toy-controls.js?v=20261210-15"></script>
+    <script src="./src/app-toy-compatibility.js?v=20261210-15"></script>
+    <script src="./src/app-toy-state.js?v=20261210-15"></script>
+    <script src="./src/app-toy-actions.js?v=20261210-15"></script>
+    <script src="./src/app-toy-runtime.js?v=20261210-15"></script>
+    <script src="./src/app-report-selection.js?v=20261210-15"></script>
+    <script src="./src/app-candidate-state.js?v=20261210-15"></script>
+    <script src="./src/app-candidate-visibility.js?v=20261210-15"></script>
+    <script src="./src/app-sector-view.js?v=20261210-15"></script>
+    <script src="./src/app-vantage-view.js?v=20261210-15"></script>
+    <script src="./src/app-rating-scoring.js?v=20261210-15"></script>
+    <script src="./src/app-chain-scoring.js?v=20261210-15"></script>
+    <script src="./src/app-chain-rating.js?v=20261210-15"></script>
+    <script src="./src/app-step-rating.js?v=20261210-15"></script>
+    <script src="./src/app-chain-step.js?v=20261210-15"></script>
+    <script src="./src/app-chain-visual-palette.js?v=20261210-15"></script>
+    <script src="./src/app-chain-visual-model.js?v=20261210-15"></script>
+    <script src="./src/app-chain-visual-geometry.js?v=20261210-15"></script>
+    <script src="./src/app-chain-arc-drawing.js?v=20261210-15"></script>
+    <script src="./src/app-chain-side-box-drawing.js?v=20261210-15"></script>
+    <script src="./src/app-chain-strong-link-drawing.js?v=20261210-15"></script>
+    <script src="./src/app-colouring-model.js?v=20261210-15"></script>
+    <script src="./src/app-colouring-sequence-assignments.js?v=20261210-15"></script>
+    <script src="./src/app-highlight-context.js?v=20261210-15"></script>
+    <script src="./src/app-current-highlights.js?v=20261210-15"></script>
+    <script src="./src/app-analysis-state.js?v=20261210-15"></script>
+    <script src="./src/app-chain-selection.js?v=20261210-15"></script>
+<script src="./src/app-selected-chain-controller.js?v=20261210-15"></script>
+    <script src="./src/app-chain-report-view.js?v=20261210-15"></script>
+<script src="./src/app-chain-search-view.js?v=20261210-15"></script>
+<script src="./src/app-chain-runtime.js?v=20261210-15"></script>
+<script src="./src/app-als-dof-view.js?v=20261210-15"></script>
+<script src="./src/app-hydra-view.js?v=20261210-15"></script>
+<script src="./src/app-search-results-controller.js?v=20261210-15"></script>
+<script src="./src/app-ahs-dof-view.js?v=20261210-15"></script>
+<script src="./src/app-dof-group-view.js?v=20261210-15"></script>
+<script src="./src/app-auxiliary-link-view.js?v=20261210-15"></script>
+<script src="./src/app-auxiliary-record-view.js?v=20261210-15"></script>
+<script src="./src/app-auxiliary-record-controller.js?v=20261210-15"></script>
+<script src="./src/app-strong-link-view.js?v=20261210-15"></script>
+<script src="./src/app-strong-link-report-controller.js?v=20261210-15"></script>
+<script src="./src/app-colouring-report-view.js?v=20261210-15"></script>
+<script src="./src/app-colouring-report-controller.js?v=20261210-15"></script>
+<script src="./src/app-multicoloring-style.js?v=20261210-15"></script>
+<script src="./src/app-multicoloring-text.js?v=20261210-15"></script>
+<script src="./src/app-multicoloring-report-controller.js?v=20261210-15"></script>
+<script src="./src/app-fish-view.js?v=20261210-15"></script>
+<script src="./src/app-fish-report-controller.js?v=20261210-15"></script>
+<script src="./src/app-step-list-view.js?v=20261210-15"></script>
+<script src="./src/app-box-line-report-controller.js?v=20261210-15"></script>
+<script src="./src/app-subset-view.js?v=20261210-15"></script>
+<script src="./src/app-pom-report-view.js?v=20261210-15"></script>
+<script src="./src/app-solution-actions-view.js?v=20261210-15"></script>
+<script src="./src/app-selected-result-steps.js?v=20261210-15"></script>
+<script src="./src/app-highlighted-eureka.js?v=20261210-15"></script>
+<script src="./src/app-highlighted-move.js?v=20261210-15"></script>
+<script src="./src/app-highlighted-move-actions.js?v=20261210-15"></script>
+<script src="./src/app-highlighted-move-selection.js?v=20261210-15"></script>
+<script src="./src/app-panel-navigation-view.js?v=20261210-15"></script>
+<script src="./src/app-grid-view-controller.js?v=20261210-15"></script>
+<script src="./src/app-board-container-view.js?v=20261210-15"></script>
+<script src="./src/app-board-cell-view.js?v=20261210-15"></script>
+<script src="./src/app-board-candidate-view.js?v=20261210-15"></script>
+<script src="./src/app-board-renderer.js?v=20261210-15"></script>
+<script src="./src/app-render-cycle.js?v=20261210-15"></script>
+<script src="./src/app-ocr-scan.js?v=20261210-15"></script>
+<script src="./src/app-history-controls-view.js?v=20261210-15"></script>
+<script src="./src/app-vantage-overlay-drawing.js?v=20261210-15"></script>
+<script src="./src/app-vantage-overlay-renderer.js?v=20261210-15"></script>
+<script src="./src/app-strong-link-overlay-renderer.js?v=20261210-15"></script>
+<script src="./src/app-als-dof-overlay-renderer.js?v=20261210-15"></script>
+<script src="./src/app-colouring-sequence-controls.js?v=20261210-15"></script>
+<script src="./src/app-chain-highlight-builder.js?v=20261210-15"></script>
+<script src="./src/app-board-overlay-view.js?v=20261210-15"></script>
+<script src="./src/app-board-overlay-runtime.js?v=20261210-15"></script>
+<script src="./src/app-board-view-runtime.js?v=20261210-15"></script>
+<script src="./src/app-chain-sector-frame-renderer.js?v=20261210-15"></script>
+<script src="./src/app-chain-overlay-renderer.js?v=20261210-15"></script>
+<script src="./src/app-almost-fish-overlay.js?v=20261210-15"></script>
+<script src="./src/app-run-all.js?v=20261210-15"></script>
+<script src="./src/app-cycle-controls.js?v=20261210-15"></script>
+<script src="./src/app-als-chain-search.js?v=20261210-15"></script>
+<script src="./src/app-chromatic-search.js?v=20261210-15"></script>
+<script src="./src/app-interactive-profile.js?v=20261210-15"></script>
+<script src="./src/app-player-analysis-reset.js?v=20261210-15"></script>
+<script src="./src/app-interactive-search.js?v=20261210-15"></script>
+<script src="./src/app-puzzle-reset.js?v=20261210-15"></script>
+<script src="./src/app-generated-puzzle-rating.js?v=20261210-15"></script>
+<script src="./src/app-player-keyboard.js?v=20261210-15"></script>
+<script src="./src/app-player-interaction.js?v=20261210-15"></script>
+    <script src="./src/app-chain-safety.js?v=20261210-15"></script>
+    <script src="./src/app-solver-ranking.js?v=20261210-15"></script>
+    <script src="./src/app-als-dof-selection.js?v=20261210-15"></script>
+    <script src="./src/app-alc-search.js?v=20261210-15"></script>
+    <script src="./src/app-chain-modifiers.js?v=20261210-15"></script>
+    <script src="./src/app-chain-classification.js?v=20261210-15"></script>
+    <script src="./src/app-chain-naming.js?v=20261210-15"></script>
+    <script src="./src/app-chain-single-digit.js?v=20261210-15"></script>
+    <script src="./src/app-chain-node-analysis.js?v=20261210-15"></script>
+    <script src="./src/app-chain-als-info.js?v=20261210-15"></script>
+    <script src="./src/app-chain-barns-info.js?v=20261210-15"></script>
+    <script src="./src/app-chain-xy-info.js?v=20261210-15"></script>
+    <script src="./src/app-chain-folder-info.js?v=20261210-15"></script>
+    <script src="./src/app-chain-display.js?v=20261210-15"></script>
+    <script src="./src/app-chain-location-dedupe.js?v=20261210-15"></script>
+    <script src="./src/app-chain-folder-x.js?v=20261210-15"></script>
+    <script src="./src/app-chain-folder-wings.js?v=20261210-15"></script>
+    <script src="./src/app-chain-folder-als.js?v=20261210-15"></script>
+    <script src="./src/app-chain-folder-orchestrator.js?v=20261210-15"></script>
+    <script src="./src/app-chain-text.js?v=20261210-15"></script>
+    <script src="./src/app-dof-rating.js?v=20261210-15"></script>
+    <script src="./src/app-rating-aggregation.js?v=20261210-15"></script>
+    <script src="./src/app-rating-view.js?v=20261210-15"></script>
+    <script src="./src/app-solution-log-view.js?v=20261210-15"></script>
+    <script src="./src/app-solution-step-log.js?v=20261210-15"></script>
+    <script src="./src/app-solved-state.js?v=20261210-15"></script>
+    <script src="./src/app-display-names.js?v=20261210-15"></script>
+    <script src="./src/app-pom-view.js?v=20261210-15"></script>
+    <script src="./src/app-promotion-view.js?v=20261210-15"></script>
+    <script src="./src/app-promotion-controller.js?v=20261210-15"></script>
+    <script src="./src/app-elimination-verifier.js?v=20261210-15"></script>
+    <script src="./src/app-cycle-application.js?v=20261210-15"></script>
+    <script src="./src/app-difficulty-info.js?v=20261210-15"></script>
+    <script src="./src/app-variant-settings.js?v=20261210-15"></script>
+    <script src="./src/app-settings-runtime.js?v=20261210-15"></script>
+    <script src="./src/app-msls-view.js?v=20261210-15"></script>
+    <script src="./src/app-msls-search.js?v=20261210-15"></script>
+    <script src="./src/app-colouring-step.js?v=20261210-15"></script>
+    <script src="./src/app-chain-node-limits.js?v=20261210-15"></script>
+    <script src="./src/app-chain-search-options.js?v=20261210-15"></script>
+    <script src="./src/app-chain-search-plan.js?v=20261210-15"></script>
+    <script src="./src/app-solver-phase.js?v=20261210-15"></script>
+    <script src="./src/app-solver-phase-runtime.js?v=20261210-15"></script>
+    <script src="./src/app-solver-direct-phase.js?v=20261210-15"></script>
+    <script src="./src/app-solver-chain-execution.js?v=20261210-15"></script>
+    <script src="./src/app-solver-special-search.js?v=20261210-15"></script>
+    <script src="./src/app-solver-search-config.js?v=20261210-15"></script>
+    <script src="./src/app-solver-dof-ranking.js?v=20261210-15"></script>
+    <script src="./src/app-solver-dof-search.js?v=20261210-15"></script>
+    <script src="./src/app-solver-alc-search.js?v=20261210-15"></script>
+    <script src="./src/app-solver-msls-search.js?v=20261210-15"></script>
+    <script src="./src/app-solver-runner.js?v=20261210-15"></script>
+    <script src="./src/app-solver-hierarchy.js?v=20261210-15"></script>
+    <script src="./src/app-solver-simulation.js?v=20261210-15"></script>
+    <script src="./src/app-phase-builder.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-build.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-hydra-events.js?v=20261210-15"></script>
+    <script src="./src/app-ahs-link-events.js?v=20261210-15"></script>
+    <script src="./src/app-als-xy-events.js?v=20261210-15"></script>
+    <script src="./src/app-als-chain-events.js?v=20261210-15"></script>
+    <script src="./src/app-als-dof-events.js?v=20261210-15"></script>
+    <script src="./src/app-als-dof-chain-events.js?v=20261210-15"></script>
+    <script src="./src/app-als-hydra-events.js?v=20261210-15"></script>
+    <script src="./src/app-subset-events.js?v=20261210-15"></script>
+    <script src="./src/app-copy-events.js?v=20261210-15"></script>
+    <script src="./src/app-solution-events.js?v=20261210-15"></script>
+    <script src="./src/app-toy-events.js?v=20261210-15"></script>
+    <script src="./src/app-chromatic-view.js?v=20261210-15"></script>
+<script src="./src/app-chromatic-report-controller.js?v=20261210-15"></script>
+    <script src="./src/app-chromatic-events.js?v=20261210-15"></script>
+    <script src="./src/app-medusa-simple-coloring-events.js?v=20261210-15"></script>
+    <script src="./src/app-medusa-multi-coloring-events.js?v=20261210-15"></script>
+    <script src="./src/app-diagnostics.js?v=20261210-15"></script>
+    <script src="./src/app.js?v=20261210-15"></script>
 </body>
 </html>

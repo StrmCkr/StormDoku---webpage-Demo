@@ -17,7 +17,7 @@
     renderActionButtons,
   }) {
     function canApply(step) {
-      if (!step || getBoardComplete()) return false;
+      if (!step || step.rectangleApplicable === false || getBoardComplete()) return false;
       if (step.tech === 'last-man-standing') return !getPromotionQueue().length;
       const candidates = getCandidates();
       if ((step.symmetryApplicable || step.exocetApplicable) && step.placements?.some(item => candidates[item.cell]?.length === 1

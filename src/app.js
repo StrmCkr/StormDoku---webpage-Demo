@@ -547,6 +547,10 @@
       refreshSymmetricalPlacementReport();
       return result;
     }
+    function resetAnalysisForNewBoard() {
+      uniquenessSearch.resetRectangleReports();
+      return resetAnalysisAfterPlayerEdit();
+    }
     const variantSettingsController = appNamespace.variantSettings.create({
       state: {
         variantSettings,
@@ -563,7 +567,7 @@
         configureVariants: settings => core.configureVariants(settings),
         allCandidates: core.allCandidates,
         solveFully: core.solveFully,
-        resetAnalysisAfterPlayerEdit,
+        resetAnalysisAfterPlayerEdit: resetAnalysisForNewBoard,
         render,
         setStatus,
       },
@@ -731,7 +735,7 @@
     const searchWorkerLifecycle = workerRuntime.createSearchWorkerLifecycle({
       state: appNamespace.workerState,
       diagnostics: appNamespace.searchDiagnostics,
-      workerPath: './src/search-worker.js?v=20261208-01',
+      workerPath: './src/search-worker.js?v=20261210-15',
       onProgressActivity: () => interactiveSearchProgress?.(),
     });
 
@@ -1050,14 +1054,12 @@
           [chainResultsEl, 'No chain search has been run.'],
           [chromaticGraphResultsEl, 'No chromatic graph search has been run.'],
           [chromaticAlsGraphResultsEl, 'No ALS chromatic graph search has been run.'],
-          [uniquenessResultsEl, 'No Unique Rectangle search has been run.'],
           [bugResultsEl, 'No Bivalve Universal Grave search has been run.'],
           [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
           [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
           [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
           [document.getElementById('uniquenessDoubleGuardianResults'), 'No Double Guardian search has been run.'],
           [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
-          [uniquenessExtendedResultsEl, 'No Extended Unique Rectangle search has been run.'],
           [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
           [multiColoringResultsEl, 'No Multi-colouring search has been run.'],
           [threeDMedusaResultsEl, 'No 3D-Medusa search has been run.'],
@@ -1144,7 +1146,7 @@
       isBusy: () => busy,
       leaveHistoryPreview,
       snapshotState,
-      resetAnalysis: resetAnalysisAfterPlayerEdit,
+      resetAnalysis: resetAnalysisForNewBoard,
       clearAutomorphResults: clearToyAutomorphResults,
       clearMiniLex: () => clearToyMiniLex(),
       clearMinimizerResults: clearToyMinimizerResults,
@@ -1679,6 +1681,7 @@
         cellHasCandidateFn: cellHasCandidate,
         atomKeyFn: atomKey,
         ahsRecordColor: AHS_RECORD_COLOR,
+        ahsChainColors: AHS_CHAIN_COLORS,
       });
 
     const resetAnalysisSelections = appNamespace.analysisState.resetAnalysisSelections;
@@ -1934,6 +1937,22 @@
         type6Button: uniquenessType6BuildEl,
         type7Button: uniquenessType7BuildEl,
         type8Button: uniquenessType8BuildEl,
+        hiddenRectangleType1Button: document.getElementById('hiddenRectangleType1Build'),
+        hiddenRectangleType25Button: document.getElementById('hiddenRectangleType25Build'),
+        hiddenRectangleType3MenuToggle: document.getElementById('hiddenRectangleType3MenuToggle'),
+        hiddenRectangleType3Menu: document.getElementById('hiddenRectangleType3Menu'),
+        hiddenRectangleType3Buttons: {
+          ahs: document.getElementById('hiddenRectangleType3AhsBuild'),
+          xz: document.getElementById('hiddenRectangleType3XzBuild'),
+          xy: document.getElementById('hiddenRectangleType3XyBuild'),
+          chain: document.getElementById('hiddenRectangleType3ChainBuild'),
+        },
+        hiddenRectangleType4Button: document.getElementById('hiddenRectangleType4Build'),
+        hiddenRectangleType6Button: document.getElementById('hiddenRectangleType6Build'),
+        hiddenRectangleType7Button: document.getElementById('hiddenRectangleType7Build'),
+        hiddenRectangleType8Button: document.getElementById('hiddenRectangleType8Build'),
+        hiddenRectangleType9Button: document.getElementById('hiddenRectangleType9Build'),
+        hiddenRectangleResults: document.getElementById('hiddenRectangleResults'),
         doubleGuardianButton: document.getElementById('uniquenessDoubleGuardianBuild'),
         doubleDoubleButton: document.getElementById('uniquenessDoubleDoubleBuild'),
         entangledGuardiansButton: document.getElementById('uniquenessEntangledGuardiansBuild'),
@@ -1961,6 +1980,20 @@
         avoidableUrType3MenuToggle: document.getElementById('avoidableUrType3MenuToggle'),
         avoidableUrType3Menu: document.getElementById('avoidableUrType3Menu'),
         avoidableUrResults: document.getElementById('avoidableUrResults'),
+        avoidableHiddenType1Button: document.getElementById('avoidableHiddenType1Build'),
+        avoidableHiddenType25Button: document.getElementById('avoidableHiddenType25Build'),
+        avoidableHiddenType3AhsButton: document.getElementById('avoidableHiddenType3AhsBuild'),
+        avoidableHiddenType3XzButton: document.getElementById('avoidableHiddenType3XzBuild'),
+        avoidableHiddenType3XyButton: document.getElementById('avoidableHiddenType3XyBuild'),
+        avoidableHiddenType3ChainButton: document.getElementById('avoidableHiddenType3ChainBuild'),
+        avoidableHiddenType3MenuToggle: document.getElementById('avoidableHiddenType3MenuToggle'),
+        avoidableHiddenType3Menu: document.getElementById('avoidableHiddenType3Menu'),
+        avoidableHiddenType4Button: document.getElementById('avoidableHiddenType4Build'),
+        avoidableHiddenType6Button: document.getElementById('avoidableHiddenType6Build'),
+        avoidableHiddenType7Button: document.getElementById('avoidableHiddenType7Build'),
+        avoidableHiddenType8Button: document.getElementById('avoidableHiddenType8Build'),
+        avoidableHiddenType9Button: document.getElementById('avoidableHiddenType9Build'),
+        avoidableHiddenResults: document.getElementById('avoidableHiddenResults'),
         avoidableEurType1Button: document.getElementById('avoidableEurType1Build'),
         avoidableEurType2Button: document.getElementById('avoidableEurType2Build'),
         avoidableEurType3AlsButton: document.getElementById('avoidableEurType3AlsBuild'),
@@ -3645,6 +3678,7 @@
         resetAnalysisAfterPlayerEdit,
         resetSymmetricalPlacementReport,
         resetExocetReport: () => exocetSearch?.reset(),
+        resetRectangleReports: () => uniquenessSearch.resetRectangleReports(),
         closeSolutionPanel: () => {
           if (solutionStepsPanelEl) solutionStepsPanelEl.open = false;
         },

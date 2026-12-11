@@ -28,15 +28,18 @@
   // Every real solution supplies a cell for each hidden digit in each AHS.
   // Search these necessary assignments, preserving cell uniqueness and Sudoku peers.
   function hasPlacement(cand, sets, forced = null) {
+    const trials = Array.isArray(forced) ? forced : forced ? [forced] : [];
+    const compatible = ({ cell, digit }, previous) => cell === previous.cell
+      ? digit === previous.digit : digit !== previous.digit || !sees(cell, previous.cell);
+    if (trials.some((trial, index) => !(cand[trial.cell] || []).includes(trial.digit)
+      || trials.slice(0, index).some(previous => !compatible(trial, previous)))) return false;
     const variables = new Map();
     for (const ahs of sets) {
       for (const digit of ahs.ahsDigits) {
         const key = `${ahs.ahsSector}:${digit}`;
         if (variables.has(key)) continue;
         const cells = ahs.ahsAllCells.filter(cell => cand[cell].includes(digit)
-          && (!forced || (cell === forced.cell
-            ? digit === forced.digit
-            : digit !== forced.digit || !sees(cell, forced.cell))));
+          && trials.every(trial => compatible({ cell, digit }, trial)));
         if (!cells.length) return false;
         variables.set(key, { digit, cells });
       }
@@ -48,15 +51,7 @@
       if (index === ordered.length) return true;
       const { digit, cells } = ordered[index];
       for (const cell of cells) {
-        let valid = true;
-        for (const previous of assigned) {
-          if (cell === previous.cell ? digit !== previous.digit
-            : digit === previous.digit && sees(cell, previous.cell)) {
-            valid = false;
-            break;
-          }
-        }
-        if (!valid) continue;
+        if (assigned.some(previous => !compatible({ cell, digit }, previous))) continue;
         assigned.push({ cell, digit });
         if (walk(index + 1)) return true;
         assigned.pop();

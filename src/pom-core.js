@@ -525,6 +525,21 @@
     return uniqueSorted([...cells].filter(cell => (cand[cell] || []).includes(digit)));
   }
 
+  // An endo-fin restriction is a sector relation, not merely a generic peer
+  // relation.  Keep the containing sectors alongside each affected cell so
+  // the proof can name the actual row/column/box (or enabled variant unit).
+  function endoFinPeerSectors(endoFins, cells) {
+    const fins = uniqueSorted([...endoFins]);
+    if (!fins.length) return [];
+    return uniqueSorted(cells).map(cell => ({
+      cell,
+      sectors: core.UNITS
+        .map((unit, sector) => ({ unit, sector }))
+        .filter(({ unit }) => fins.every(fin => unit.includes(fin)) && unit.includes(cell))
+        .map(({ sector }) => sector),
+    })).filter(item => item.sectors.length);
+  }
+
   function omissionFishEliminations(cand, digit, size, coverSize, baseSaved, coverSaved) {
     const extraCoverCount = coverSize - size;
     const coverMinusBase = setDifference(coverSaved.allUsedCells, baseSaved.allUsedCells);
@@ -581,8 +596,11 @@
       }
     }
 
+    const cells = activeCandidateEliminations(cand, digit, setUnion(...parts));
+    const endoFinPeerSectorDetails = endoFinPeerSectors(endoFins, cells);
+
     return {
-      cells: activeCandidateEliminations(cand, digit, setUnion(...parts)),
+      cells,
       baseIntersections: uniqueSorted([...baseSaved.baseIntersections]),
       peersOfBaseIntersection: uniqueSorted([
         ...peerCandidateCellsForAll(cand, digit, baseSaved.baseIntersections),
@@ -590,6 +608,7 @@
       overcovered: uniqueSorted(overcovered),
       triCovered: uniqueSorted(threeCovers),
       endoFins: uniqueSorted(endoFins),
+      endoFinPeerSectors: endoFinPeerSectorDetails,
     };
   }
 
@@ -597,7 +616,12 @@
     if (isImpossibleBoxFish(baseSectors, coverSectors)) return null;
 
     const coverSaved = saveSectorCells(state, digit, coverSectors);
-    if (!isSetSubset(baseSaved.allUsedCells, coverSaved.allUsedCells)) return null;
+    const uncoveredBase = setDifference(baseSaved.allUsedCells, coverSaved.allUsedCells);
+    // A complete fish requires every base candidate to be covered, except
+    // for a verified base-sector intersection.  That uncovered intersection
+    // is precisely the endo-fin; rejecting it here suppresses valid mixed
+    //  n x n  endo-fish reports before their peer restriction is checked.
+    if (uncoveredBase.size && !isSetSubset(uncoveredBase, baseSaved.baseIntersections)) return null;
 
     const type = fishType(baseSectors, coverSectors);
     if (!fishTypeAllowed(type, options)) return null;
@@ -628,6 +652,7 @@
       overcovered: details.overcovered,
       triCovered: details.triCovered,
       endoFins: details.endoFins,
+      endoFinPeerSectors: details.endoFinPeerSectors,
       vertices: uniqueSorted([...setIntersection(baseCells, coverCells)]),
     };
   }
@@ -644,7 +669,8 @@
       if (!baseCombinationAllowed(sectors, options)) continue;
 
       const baseSaved = saveSectorCells(state, digit, sectors);
-      if (isSetSubset(triggerCells, baseSaved.allUsedCells)) continue;
+      const baseTrigger = setIntersection(triggerCells, baseSaved.baseIntersections);
+      if (isSetSubset(triggerCells, baseSaved.allUsedCells) && !baseTrigger.size) continue;
       if (!sectorCellCountsInRange(state, digit, sectors, size)) continue;
       if (!noDuplicateCellSectors(state, digit, sectors)) continue;
 
@@ -669,6 +695,9 @@
     const canCoverRemaining = (start, covered) => {
       for (const cell of baseSaved.allUsedCells) {
         if (covered.has(cell)) continue;
+        // An uncovered base intersection is the allowed endo-fin; it is
+        // intentionally not required to be covered by a cover sector.
+        if (baseSaved.baseIntersections.has(cell)) continue;
         let possible = false;
         for (let index = start; index < candidates.length; index++) {
           if (state.cellsByDigit[digit - 1][candidates[index]].has(cell)) {
@@ -704,7 +733,8 @@
       }
       const remaining = coverSize - chosen.length;
       if (remaining === 0) {
-        if (!isSetSubset(baseSaved.allUsedCells, covered) || !hasTrigger) return;
+        const uncoveredBase = setDifference(baseSaved.allUsedCells, covered);
+        if ((uncoveredBase.size && !isSetSubset(uncoveredBase, baseSaved.baseIntersections)) || !hasTrigger) return;
         if (!fishTypeAllowed(fishType(baseSectors, chosen), options)) return;
         stop = onCover([...chosen]) === true;
         return;
@@ -813,7 +843,9 @@
 
         for (const baseSectors of baseCombinations) {
           const baseSaved = saveSectorCells(state, digit, baseSectors);
-          if (baseSaved.rcbOverlap.size) continue;
+          // A base intersection is a valid endo-fin location.  Do not reject
+          // the fish before omissionFishEliminations can verify that the
+          // intersection is the actual fin and restrict its peers.
           const coverSectorsForBase = coverSearchSectors(usableCoverSectors, baseSectors, opts);
 
           let stopCoverExpansion = false;
@@ -1095,7 +1127,13 @@
 
   function formatPomOmissionFish(fish) {
     const eliminations = fish.cells.map(cell => ({ cell, digit: fish.digit }));
-    return `${fish.name}: (${fish.digit}) ${core.sectorGroupName(fish.baseSectors)} / ${core.sectorGroupName(fish.coverSectors)} => ${core.formatRemovals(eliminations)}`;
+    const endo = (fish.endoFinPeerSectors || []).map(item => {
+      const fins = (fish.endoFins || []).map(cell => `r${Math.floor(cell / 9) + 1}c${cell % 9 + 1}`).join(',');
+      const target = `r${Math.floor(item.cell / 9) + 1}c${item.cell % 9 + 1}`;
+      return `Endo-fin sector ${core.sectorGroupName(item.sectors)}: (${fish.digit})${fins} -> ${target}<>${fish.digit}`;
+    }).join('; ');
+    return `${fish.name}: (${fish.digit}) ${core.sectorGroupName(fish.baseSectors)} / ${core.sectorGroupName(fish.coverSectors)}`
+      + (endo ? `; ${endo}` : '') + ` => ${core.formatRemovals(eliminations)}`;
   }
 
   function findOmissionFishReports(cand, options = {}) {
@@ -1143,7 +1181,11 @@
   // AF needs the fish proposition before any omission/elimination pass has
   // run. Enumerate the template coverage directly and retain the candidates
   // in the cover outside the covered base cells as the fish's own exclusions.
-  function findTemplateFishReports(cand, options = {}) {
+  // Structural Almost-Fish/XOR reports.  This is intentionally independent
+  // of the template-omission pass: it starts from candidate sector geometry,
+  // splits the selected cover into N core sectors and k extra sectors, then
+  // removes any apparent skip rescued by the extra cover.
+  function findAlmostFishXorReports(cand, options = {}) {
     const opts = normaliseOmissionFishOptions(options);
     const state = buildDigitSectorState(cand);
     const reports = [];
@@ -1175,7 +1217,10 @@
         });
         for (const baseSectors of baseCombinations) {
           const baseSaved = saveSectorCells(state, digit, baseSectors);
-          if (baseSaved.rcbOverlap.size || !noDuplicateCellSectors(state, digit, baseSectors)) continue;
+          // Mixed base sectors may intersect at an endo-fin.  The fin/peer
+          // validation below handles that intersection; rejecting it here
+          // hides legitimate  n x n  endo-fish structures.
+          if (!noDuplicateCellSectors(state, digit, baseSectors)) continue;
           const coverCandidates = coverSearchSectors(
             active.filter(sector => !baseSectors.includes(sector)),
             baseSectors,
@@ -1200,48 +1245,95 @@
               if (isImpossibleBoxFish(baseSectors, coverSectors)) continue;
               const type = fishType(baseSectors, coverSectors);
               if (!fishTypeAllowed(type, opts)) continue;
-              const coverSaved = saveSectorCells(state, digit, coverSectors);
-              const missing = setDifference(baseSaved.allUsedCells, coverSaved.allUsedCells);
-              if (!missing.size || missing.size > opts.maxUncoveredCells) continue;
-              const basicFormation = isBasicRow(baseSectors)
-                || isBasicCol(baseSectors)
-                || isBasicBox(baseSectors);
-              const fishCoreLimit = basicFormation ? size : size + 4;
-              if (baseSectors.some(sector => {
-                const coreCells = setIntersection(
-                  state.cellsByDigit[digit - 1][sector],
-                  coverSaved.allUsedCells,
-                );
-                return coreCells.size > fishCoreLimit;
-              })) continue;
-              const cells = activeCandidateEliminations(
-                cand,
-                digit,
-                setDifference(coverSaved.allUsedCells, baseSaved.allUsedCells),
-              );
-              if (!cells.length) continue;
-              const baseCells = setIntersection(baseSaved.allUsedCells, coverSaved.allUsedCells);
-              reports.push({
-                name: fishName(size, k, type),
-                category: type === 0 ? 'Basic' : type === 1 ? 'Franken' : 'Mutant',
-                digit,
+
+              // Treat an N×(N+k) cover as an N×N core plus k extra cover
+              // sectors.  A candidate missed by the core is not an Almost
+              // Fish cell when one of those extra sectors covers it: the
+              // +k part has rescued it and the apparent XOR side must be
+              // discarded.
+              const coreCoverChoices = boundedCombinations(
+                coverSectors,
                 size,
-                coverSize,
-                k,
-                baseSectors: uniqueSorted(baseSectors),
-                coverSectors: uniqueSorted(coverSectors),
-                cells,
-                fishCells: uniqueSorted([...baseCells]),
-                uncoveredCells: uniqueSorted([...missing]),
-                triggerCells: uniqueSorted([...missing]),
-                overcovered: [],
-                triCovered: [],
-                endoFins: [],
-                vertices: uniqueSorted([...baseCells].filter(cell =>
-                  (cand[cell] || []).includes(digit))),
-                reason: 'template-fish',
-              });
-              digitReports += 1;
+                opts.maxSearchCombinations,
+              );
+              for (const coreCoverSectors of coreCoverChoices) {
+                const extraCoverSectors = coverSectors.filter(sector =>
+                  !coreCoverSectors.includes(sector));
+                const coreCoverSaved = saveSectorCells(state, digit, coreCoverSectors);
+                const extraCoverSaved = saveSectorCells(state, digit, extraCoverSectors);
+                const apparentSkip = setDifference(
+                  baseSaved.allUsedCells,
+                  coreCoverSaved.allUsedCells,
+                );
+                const rescuedByExtraCover = setIntersection(
+                  apparentSkip,
+                  extraCoverSaved.allUsedCells,
+                );
+                const skipCells = setDifference(apparentSkip, rescuedByExtraCover);
+                if (!skipCells.size || skipCells.size > opts.maxUncoveredCells) continue;
+
+                const basicFormation = isBasicRow(baseSectors)
+                  || isBasicCol(baseSectors)
+                  || isBasicBox(baseSectors);
+                const fishCoreLimit = basicFormation ? size : size + 4;
+                const coverSaved = saveSectorCells(state, digit, coverSectors);
+                if (baseSectors.some(sector => {
+                  const coreCells = setIntersection(
+                    state.cellsByDigit[digit - 1][sector],
+                    coverSaved.allUsedCells,
+                  );
+                  return coreCells.size > fishCoreLimit;
+                })) continue;
+
+                // Reuse the normal fin calculation, but retain its endo-fin
+                // cells in the report and in the XOR construction.  They
+                // are part of the structural proof, not ordinary uncovered
+                // trigger cells.
+                const finDetails = omissionFishEliminations(
+                  cand,
+                  digit,
+                  size,
+                  coverSize,
+                  baseSaved,
+                  coverSaved,
+                );
+                const cells = uniqueSorted([
+                  ...activeCandidateEliminations(
+                    cand,
+                    digit,
+                    setDifference(coverSaved.allUsedCells, baseSaved.allUsedCells),
+                  ),
+                  ...finDetails.cells,
+                ]);
+                if (!cells.length) continue;
+                const baseCells = setIntersection(baseSaved.allUsedCells, coverSaved.allUsedCells);
+                reports.push({
+                  name: fishName(size, k, type),
+                  category: type === 0 ? 'Basic' : type === 1 ? 'Franken' : 'Mutant',
+                  digit,
+                  size,
+                  coverSize,
+                  k,
+                  baseSectors: uniqueSorted(baseSectors),
+                  coreCoverSectors: uniqueSorted(coreCoverSectors),
+                  extraCoverSectors: uniqueSorted(extraCoverSectors),
+                  coverSectors: uniqueSorted(coverSectors),
+                  cells,
+                  fishCells: uniqueSorted([...baseCells]),
+                  uncoveredCells: uniqueSorted([...skipCells]),
+                  triggerCells: uniqueSorted([...skipCells]),
+                  apparentUncoveredCells: uniqueSorted([...apparentSkip]),
+                  rescuedByExtraCover: uniqueSorted([...rescuedByExtraCover]),
+                  overcovered: finDetails.overcovered,
+                  triCovered: finDetails.triCovered,
+                  endoFins: finDetails.endoFins,
+                  vertices: uniqueSorted([...baseCells].filter(cell =>
+                    (cand[cell] || []).includes(digit))),
+                  reason: 'structural-fish-xor',
+                });
+                digitReports += 1;
+                if (reports.length >= maxReports) break;
+              }
               if (reports.length >= maxReports) break;
             }
           }
@@ -1310,6 +1402,7 @@
         peersOfBaseIntersection: report.peersOfBaseIntersection || [],
         fins: report.triggerCells || [],
         endofins: report.endoFins || [],
+        endoFinPeerSectors: report.endoFinPeerSectors || [],
         overcovered: report.overcovered || [],
         triCovered: report.triCovered || [],
       };
@@ -1439,7 +1532,10 @@
   core.pomCheck = pomCheck;
   core.omissionFishStep = omissionFishStep;
   core.findOmissionFishReports = findOmissionFishReports;
-  core.findTemplateFishReports = findTemplateFishReports;
+  core.findAlmostFishXorReports = findAlmostFishXorReports;
+  // Compatibility for the report view and older callers.  The implementation
+  // above is now structural rather than driven by an omission/template list.
+  core.findTemplateFishReports = findAlmostFishXorReports;
   core.formatPomOmission = formatPomOmission;
   core.formatPomOmissionFish = formatPomOmissionFish;
 })(globalThis);
