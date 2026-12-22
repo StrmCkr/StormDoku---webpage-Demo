@@ -35,6 +35,21 @@ jobs:
       - name: Verify synchronized application build ID
         run: node scripts/check-build-id.js
 
+      - name: Verify U.C.C. area search
+        run: node scripts/check-ucc-areas.js
+
+      - name: Verify ERI strong-link geometry
+        run: node scripts/check-eri-strong-link.js
+
+      - name: Verify chunked U.C.C. catalogue
+        run: node scripts/check-ucc-catalogue-chunks.js
+
+      - name: Check XYZ Wing precedes named wings
+        run: node scripts/check-xyz-search-order.js
+
+      - name: Verify advanced family ratings and search order
+        run: node scripts/check-advanced-ratings.js
+
       - name: Verify bundled OCR integrity
         run: node scripts/check-ocr-integrity.js
 
@@ -42,11 +57,21 @@ jobs:
         shell: bash
         run: |
           while IFS= read -r -d '' file; do
+            # U.C.C. hash buckets are generated JSON-as-JavaScript data files.
+            # Their dedicated catalogue check validates headers, paths, bucket
+            # counts, and records without reparsing 1.7 GB of generated data.
+            case "$file" in
+              src/ucc-catalogue-base-*.js|src/ucc-catalogue-level-*-*.js) continue ;;
+            esac
             node --check "$file"
           done < <(find src -maxdepth 1 -type f -name '*.js' -print0)
           node --check scripts/build-search-worker.js
           node --check scripts/check-build-id.js
           node --check scripts/check-ocr-integrity.js
+          node --check scripts/check-ucc-areas.js
+          node --check scripts/check-ucc-catalogue-chunks.js
+          node --check scripts/check-eri-strong-link.js
+          node --check scripts/generate-ucc-catalogue.js
 
       - name: Check patch formatting
         run: git diff --check

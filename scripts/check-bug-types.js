@@ -60,6 +60,32 @@ for (const type of ['2', '5', '6', '7', '8', '3', '3-xz']) {
     item.cell === transpose(expected[0]) && item.digit === 10 - expected[1])), 'Transformed ' + type);
 }
 
+for (const map of [cell => cell, transpose]) {
+  const virtual = base();
+  virtual[0].push(3);
+  virtual[1] = [1, 5];
+  virtual[18] = [1, 6];
+  const candidateGrid = Array.from({ length: 81 }, () => []);
+  virtual.forEach((marks, cell) => { candidateGrid[map(cell)] = marks; });
+  const floor = map(3);
+  assert.ok(search(candidateGrid, '7').results.some(record =>
+    record.eliminations.some(item => item.cell === floor && item.digit === 1)));
+
+  const grid = new Array(81).fill(0);
+  grid[floor] = 2;
+  candidateGrid[floor] = [];
+  self.onmessage({ data: { id: 1, type: 'avoidable-bug', payload: {
+    candidateGrid, grid, givens: new Array(81).fill(0), avoidableType: '7',
+  } } });
+  assert.ok(response.result, JSON.stringify(response));
+  const { results } = response.result;
+  assert.ok(results.some(record => record.tech === 'bug-avoidable-bug-type-7' && record.isLite
+    && record.eliminations.some(item => item.cell === map(0) && item.digit === 1)));
+  assert.ok(results.every(record => record.eliminations.every(item =>
+    !grid[item.cell] && candidateGrid[item.cell].includes(item.digit))),
+  'Avoidable BUG-Lite Type 7 must report only live candidates');
+}
+
 const core = context.StormDoku;
 let seed = 9876;
 const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed; };

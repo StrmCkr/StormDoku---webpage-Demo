@@ -15,8 +15,9 @@
       actions.setManualMode(false, false);
       state.puzzle = [...state.originalPuzzle];
       state.promotedValues = new Array(81).fill(0);
-      state.cand = startingCandidates
-        ? core.cloneCandidates(startingCandidates)
+      const candidates = startingCandidates || state.originalCandidates;
+      state.cand = candidates
+        ? core.cloneCandidates(candidates)
         : core.allCandidates(state.puzzle);
       // Keep every technique panel and selection on the same reset path.
       actions.resetSymmetricalPlacementReport?.();

@@ -144,10 +144,9 @@
         searchLimit: alsSearchLimit,
       }).filter(als => effectiveAlsMaxCells == null
         || (als.alsAllCells || []).length <= effectiveAlsMaxCells)
-        .filter(als => phase?.alsCellCount == null
-        || (allowedAlsCellCounts
+        .filter(als => allowedAlsCellCounts
           ? allowedAlsCellCounts.has((als.alsAllCells || []).length)
-          : (als.alsAllCells || []).length === phase.alsCellCount))
+          : phase?.alsCellCount == null || (als.alsAllCells || []).length === phase.alsCellCount)
         .filter(als => alsMaxDigits == null || (als.alsDigits || []).length <= alsMaxDigits) : null;
       const alsLinkSet = buildSets && includeAlsRcc ? core.buildAlsLinks(candidateGrid, {
         alsList,

@@ -2,7 +2,10 @@
 (function installFishControls(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
-  function create({ core, variantSettings, settings, elements, ranges, toggleUi, fillNumberSelect, selectedNumbers, onChanged }) {
+  function create({ core, variantSettings, settings, elements, ranges, toggleUi, fillNumberSelect, selectedNumbers, onChanged, onLargeSizeRangeChanged }) {
+    // Bound the selector for interactive use. Repeated house equations
+    // do not impose this ceiling on DCB itself.
+
     function syncRanges(changed, controls = null) {
       const range = controls || ranges;
       const minSize = Number(range.minSize.value);
@@ -93,21 +96,43 @@
       onChanged();
     }
 
+    function syncFishKOptions() {
+      const max = 2;
+      for (const [select, fallback] of [[elements.fishMinK, 1], [elements.fishMaxK, 2]]) {
+        const selected = select.value === '' ? fallback : Number(select.value);
+        fillNumberSelect(select, 0, max, Math.min(selected, max));
+      }
+    }
+
+    function syncFishSizeOptions() {
+      const max = elements.showLargeFishSizes?.checked ? 13 : 7;
+      const refresh = (select, min, fallback) => {
+        const selected = Number(select.value) || fallback;
+        fillNumberSelect(select, min, max, Math.max(min, Math.min(selected, max)));
+      };
+      refresh(elements.fishMinSize, 1, 2);
+      refresh(elements.fishMaxSize, 1, 4);
+      refresh(elements.afMinSize, 2, 2);
+      refresh(elements.afMaxSize, 2, 4);
+    }
+
     function initialize() {
-      fillNumberSelect(elements.fishMinSize, 1, 7, 2);
-      fillNumberSelect(elements.fishMaxSize, 1, 7, 4);
-      fillNumberSelect(elements.fishMinK, 0, 2, 1);
-      fillNumberSelect(elements.fishMaxK, 0, 2, 2);
-      fillNumberSelect(elements.afMinSize, 2, 7, 2);
-      fillNumberSelect(elements.afMaxSize, 2, 7, 4);
+      syncFishSizeOptions();
+      syncFishKOptions();
       fillNumberSelect(elements.afMinK, 0, 2, 0);
       fillNumberSelect(elements.afMaxK, 1, 2, 2);
       for (const select of [elements.fishMinSize, elements.fishMaxSize, elements.fishMinK, elements.fishMaxK]) {
         select.addEventListener('change', () => syncRanges(select));
       }
-      for (const checkbox of [elements.fishFast, elements.fishBasic, elements.fishFranken, elements.fishMutant]) {
+      for (const checkbox of [elements.fishFast, elements.fishOverConfined,
+        elements.fishBasic, elements.fishFranken, elements.fishMutant]) {
         checkbox.addEventListener('change', onChanged);
       }
+      elements.showLargeFishSizes?.addEventListener('change', () => {
+        syncFishSizeOptions();
+        onLargeSizeRangeChanged?.(elements.showLargeFishSizes.checked);
+        onChanged();
+      });
       const ahsRanges = {
         minSize: elements.afMinSize,
         maxSize: elements.afMaxSize,
@@ -149,6 +174,7 @@
         basicsEnabled: elements.fishBasic.checked,
         frankenEnabled: elements.fishFranken.checked,
         mutantEnabled: elements.fishMutant.checked,
+        includeOverConfined: elements.fishOverConfined?.checked === true,
         earlyTermination: elements.fishFast.checked,
       };
     }

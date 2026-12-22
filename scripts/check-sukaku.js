@@ -1,0 +1,24 @@
+const assert = require('node:assert/strict');
+global.window = global;
+require('../src/browser-core');
+const core = global.StormDoku;
+const empty = Array(81).fill(0);
+const solution = [...'695432817742815369318796245954263178873941526126587934237659481469128753581374692'].map(Number);
+const singles = solution.map(digit => [digit]);
+core.configureVariants({});
+assert.equal(core.solveSukaku(singles, empty, 2).count, 1);
+assert.deepEqual(core.solveSukaku(singles, empty, 2).solution, solution);
+const impossible = singles.map(values => [...values]);
+impossible[0] = [solution[1]];
+assert.equal(core.solveSukaku(impossible, empty, 2).count, 0);
+const broad = empty.map(() => [1,2,3,4,5,6,7,8,9]);
+assert.equal(core.solveSukaku(broad, empty, 2).count, 2);
+assert.equal(core.solveSukaku(broad, empty, 2, { timeoutMs: 0 }).timedOut, true);
+// Candidate restrictions also apply to the variants that use backtracking.
+core.configureVariants({ antiKnight: true });
+const variantSolution = core.solveDlx(empty, 1, { timeoutMs: 10000 });
+assert.ok(variantSolution.solution);
+assert.equal(core.solveSukaku(variantSolution.solution.map(d => [d]), empty, 2).count, 1);
+assert.equal(core.solveSukaku(singles, empty, 2).count, 0);
+core.configureVariants({});
+console.log('Sukaku uniqueness, contradictions, multiple solutions, timeout and variant restrictions verified.');

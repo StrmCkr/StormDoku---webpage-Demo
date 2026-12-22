@@ -19,6 +19,7 @@
         'selectedUniquenessExtendedType1Index',
         'selectedUniquenessExtendedType2Index',
         'bugReports',
+        'bugLiteReports',
         'reverseBugReports',
         'mugReports',
         'pugReports',

@@ -7,7 +7,8 @@
       const proposed = (items || []).filter(item =>
         Number.isInteger(item?.cell) && Number.isInteger(item?.digit));
       if (!proposed.length) return { ok: true, checked: 0 };
-      if (!state.solution || !state.puzzle?.some(Boolean)) {
+      const sourceCandidates = state.originalCandidates;
+      if (!state.solution || (!sourceCandidates && !state.puzzle?.some(Boolean))) {
         return { ok: true, checked: 0, skipped: true };
       }
 
@@ -25,7 +26,17 @@
           return { ok: false, errors: [`${core.cellName(item.cell)} is already fixed.`] };
         }
         forced[item.cell] = item.digit;
-        const completions = typeof core.countSolutionsDlx === 'function'
+        // Pencilmark puzzles have constraints beyond the fixed values. Check
+        // against the imported/generated marks, independently of later edits.
+        const restricted = sourceCandidates?.map((values, cell) =>
+          cell === item.cell ? values.filter(digit => digit === item.digit) : [...values]);
+        const result = restricted
+          ? core.solveSukaku(restricted, state.puzzle, 1, { timeoutMs: 30000 })
+          : null;
+        if (result?.timedOut) {
+          return { ok: false, errors: ['Pencilmark verification timed out.'] };
+        }
+        const completions = result ? result.count : typeof core.countSolutionsDlx === 'function'
           ? core.countSolutionsDlx(forced, 1)
           : core.solveDlx(forced, 1).count;
         if (completions > 0) {

@@ -35,6 +35,30 @@
       const nodes = [];
       const seen = new Set();
       for (const step of steps) {
+        // Some ALS_RCC traversals deliberately carry no module payload.  In
+        // that compact form the two logical B.A.R.N.S. nodes are exposed by
+        // the step sides: the grouped ALS side and the one-cell/type-4 side.
+        // Do not discard that information merely because chainModuleSubsets()
+        // has no module object to normalize.
+        if (step.family === 'ALS'
+          && String(step.linkTypeName || '').toUpperCase() === 'ALS_RCC'
+          && chainModuleSubsets(step.module).length === 0
+          && (step.alsNodeIds || []).length === 1) {
+          const sides = [step.entry, step.exit];
+          const groupSide = sides.find(side => (side?.cells || []).length > 1);
+          const cellSide = sides.find(side => (side?.cells || []).length === 1);
+          for (const side of [groupSide, cellSide]) {
+            if (!side?.cells?.length || !side?.digits?.length) continue;
+            const cells = [...new Set(side.cells)].sort((a, b) => a - b);
+            const digits = [...new Set(side.digits)].sort((a, b) => a - b);
+            const key = `BIVALVE|${cells.join(',')}|${digits.join('')}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              nodes.push({ id: key, cells, digits });
+            }
+          }
+          continue;
+        }
         if (isBivalentAls(step) || isGroupedAls(step)) {
           const cells = [...new Set([
             ...(step.entry.cells || []),

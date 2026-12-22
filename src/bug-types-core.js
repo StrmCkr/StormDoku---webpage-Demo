@@ -7,7 +7,9 @@
     const report = options.verifiedMugPatterns
       ? { results: options.verifiedMugPatterns }
       : core.findBug(candidates, {
-        mode: 'lite', includePatterns: true, onProgress: options.onProgress,
+        mode: options.scope === 'full'
+          ? (candidates.filter(digits => digits.length > 2).length === 1 ? '1' : 'n') : 'lite',
+        includePatterns: true, onProgress: options.onProgress,
         maxN: options.maxN, maxStates: options.maxStates || (type === '9' ? 16000 : undefined),
       });
     if (report.unsupportedVariants) return report;
@@ -18,7 +20,7 @@
     const atoms = candidates.flatMap((digits, cell) => digits.map(digit => ({ cell, digit })));
     const unsolvedCells = candidates.flatMap((digits, cell) => digits.length > 1 ? [cell] : []);
     let patterns = report.results;
-    if (type === '9') {
+    if (type === '9' && options.scope !== 'lite' && options.scope !== 'full') {
       const polyCount = unsolvedCells.filter(cell => candidates[cell].length > 2).length;
       const full = core.findBug(candidates, {
         mode: polyCount === 1 ? '1' : 'n', includePatterns: true,
@@ -78,6 +80,7 @@
       progress();
       const selected = new Set(pattern.cells);
       const isLite = unsolvedCells.some(cell => !selected.has(cell));
+      if ((options.scope === 'full' && isLite) || (options.scope === 'lite' && !isLite)) continue;
       if (guardianAic) {
         const extraDigits = [...new Set(pattern.guardians.map(item => item.digit))].sort((a, b) => a - b);
         if (extraDigits.length !== 2) continue;
@@ -238,11 +241,12 @@
       { type: '3-chain' }, { type: '4' }, { type: '6' }, { type: '7' },
       { type: '8' }, { type: '9' },
     ];
-    const searches = options.type
+    let searches = options.type
       ? allSearches.filter(search => search.mode
         ? String(options.type) === '1'
         : search.type === String(options.type))
       : allSearches;
+    if (options.scope === 'lite') searches = searches.filter(search => search.mode === 'lite' || search.type);
     // An Avoidable B.U.G may have more than one restored, non-given cell.
     // Search the restored cells as a subset rather than treating each cell
     // independently; otherwise a valid multi-cell floor is either missed or
@@ -281,16 +285,23 @@
           for (const search of searches) {
             const report = search.mode
               ? core.findBug(virtual, { mode: search.mode, onProgress: options.onProgress })
-              : findBugType(virtual, { type: search.type, onProgress: options.onProgress });
+              : findBugType(virtual, { type: search.type, scope: options.scope, onProgress: options.onProgress });
+            if (options.scope === 'lite') {
+              report.results = (report.results || []).filter(record => search.mode
+                ? record.tech === 'bug-lite' : record.isLite);
+            }
             for (const record of report.results || []) {
-              if (!record.eliminations?.length || !floor.every(cell => record.cells?.includes(cell))) continue;
+              if (!floor.every(cell => record.cells?.includes(cell)) || record.cells.some(cell => original.has(cell))) continue;
+              const eliminations = (record.eliminations || []).filter(({ cell, digit }) =>
+                !grid[cell] && !original.has(cell) && baseCandidates[cell].includes(digit));
+              if (!eliminations.length) continue;
               const key = JSON.stringify([
                 record.tech, record.name, floor, restoredPairs.map(item => item.pair),
-                record.cells, record.eliminations,
+                record.cells, eliminations,
               ]);
               if (seen.has(key)) continue;
               seen.add(key);
-              results.push({ ...record,
+              results.push({ ...record, eliminations,
                 tech: 'bug-avoidable-' + (record.tech || 'type'),
                 name: 'Avoidable ' + (record.name || 'B.U.G'),
                 classification: 'Avoidable Bivalve Universal Grave', avoidable: true,

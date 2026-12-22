@@ -8,15 +8,16 @@
       actions.leaveHistoryPreview();
       actions.resetAnalysisAfterPlayerEdit();
       actions.renderBoard();
-      const givens = Math.min(81, Math.max(1, Number(elements.givens.value) || 21));
-      elements.givens.value = String(givens);
+      const sukaku = actions.isSukaku();
+      const givens = sukaku ? null : Math.min(81, Math.max(1, Number(elements.givens.value) || 21));
+      if (!sukaku) elements.givens.value = String(givens);
       const targetCategory = elements.difficulty.value;
-      const isAnyTarget = actions.normalizeRatingCategory(targetCategory) === 'Any';
+      const isAnyTarget = sukaku || actions.normalizeRatingCategory(targetCategory) === 'Any';
       const requestToken = ++state.generationToken;
       actions.setBusy(true);
       const article = /^[AEIOU]/i.test(targetCategory) ? 'an' : 'a';
       actions.setStatus(isAnyTarget
-        ? 'Generating...'
+        ? (sukaku ? 'Generating unique Sukaku...' : 'Generating...')
         : `Generating ${article} ${targetCategory} puzzle...`);
 
       setTimeout(() => {
@@ -42,8 +43,14 @@
           if (requestToken !== state.generationToken) return;
           if (quickGeneration) {
             installResult(result);
-            actions.resetCandidates('Generated a unique puzzle.', null,
+            actions.resetCandidates('Generated a unique puzzle.', result.candidates || null,
               actions.unknownRating('Generated puzzle is unrated.'));
+            if (sukaku) {
+              const count = result.candidates.reduce((sum, values) => sum + values.length, 0);
+              actions.setStatus(`Generated a unique Sukaku with ${count} pencilmarks and no givens.`, 'ok');
+              actions.setBusy(false);
+              return;
+            }
             const actualGivens = result.puzzle.filter(Boolean).length;
             actions.setStatus(`Generated a unique puzzle with ${actualGivens} givens.`, 'ok');
             actions.setBusy(false);
@@ -133,7 +140,10 @@
     function installResult(result) {
       state.puzzle = result.puzzle;
       state.originalPuzzle = [...result.puzzle];
-      elements.input.value = core.encode(state.originalPuzzle);
+      state.originalCandidates = result.candidates ? core.cloneCandidates(result.candidates) : null;
+      elements.input.value = result.candidates
+        ? result.candidates.flatMap(values => Array.from({ length: 9 }, (_, i) => values.includes(i + 1) ? '1' : '0')).join('')
+        : core.encode(state.originalPuzzle);
       state.solution = result.solution;
       actions.hideSolution();
     }

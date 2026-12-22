@@ -83,6 +83,7 @@
             ],
             fishOptions: {
               ...context.currentPomFishOptions(),
+              searchMode: 'standard',
               fishSizes: [2, 3, 4], minSize: 2, maxSize: 4, minK: 0, maxK: 0,
               basicsEnabled: true, frankenEnabled: false, mutantEnabled: false,
             },

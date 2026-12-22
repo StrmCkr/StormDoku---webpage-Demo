@@ -14,19 +14,31 @@
     function fishStepFromReport(fish) {
       const removals = fish.cells.map(cell => ({ cell, digit: fish.digit }));
       const endo = endoText(fish);
+      const alternateBases = fish.outerFish?.boxes
+        || fish.jointCoverProofs?.flatMap(proof => proof.partition.alternate) || [];
       return {
         tech: 'fish',
         name: fish.name,
         category: fish.category,
         size: fish.size,
         k: fish.k,
-        desc: `${fish.name}: (${fish.digit}) ${core.sectorGroupName(fish.baseSectors)} / `
-          + `${core.sectorGroupName(fish.coverSectors)}`
+        desc: fish.boxConflicts || fish.capacityProof || fish.jointCoverProofs?.length ? core.formatPomOmissionFish(fish)
+          : `${fish.name}: (${fish.digit}) ${core.sectorGroupName(fish.baseSectorMultiset || fish.baseSectors)} / `
+          + `${core.sectorGroupName(fish.coverSectorMultiset || fish.coverSectors)}`
           + (endo ? `; ${endo}` : '') + ` => ${core.formatRemovals(removals)}`,
         elim: { items: removals },
         digits: [fish.digit],
-        baseSectors: fish.baseSectors,
-        coverSectors: fish.coverSectors,
+        baseSectors: fish.outerFish
+          ? [...new Set([...fish.outerFish.commonLines, ...fish.outerFish.alternateLines,
+            ...(fish.outerFish.addedBases || []),
+            ...(fish.linkedTargets || []).map(link => link.base)])]
+          : fish.baseSectorMultiset || fish.baseSectors,
+        fishAlternateSectors: [...new Set(alternateBases)],
+        coverSectors: fish.outerFish
+          ? [...new Set([...fish.outerFish.covers, ...(fish.linkedTargets || []).map(link => link.cover)])]
+          : fish.boxConflicts
+          ? [...new Set([...fish.coverSectors, ...fish.boxConflicts.flat().map(conflict => conflict.box)])]
+          : fish.coverSectorMultiset || fish.coverSectors,
         fishCells: fish.fishCells || [],
         baseIntersections: fish.baseIntersections || [],
         peersOfBaseIntersection: fish.peersOfBaseIntersection || [],

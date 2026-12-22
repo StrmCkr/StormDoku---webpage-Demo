@@ -1533,4 +1533,4 @@
     find, findChains, classify, getAutomorphisms, discoverMappings, automorphismResults, tupleDigitLocks, hiddenTupleConfinements, jointSymmetryTuples, exactDigitCounts, cycleDigitRestrictions, tupleHouseConfinements,
     combineMoves, renderResults, previewStep, markPreview, captureReport, reportCompatibility, actionStep,
   };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

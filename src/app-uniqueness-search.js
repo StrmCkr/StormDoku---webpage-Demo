@@ -838,6 +838,8 @@
     let proofSnapshots = new WeakMap();
     let reportEpoch = 0;
     let boardKey = JSON.stringify(state.originalGivens || []);
+    const uccResults = document.getElementById('uccResults');
+    const uccEmpty = 'No Uniqueness Clue Cover search has been run.';
     const ordinaryReportKeys = [
       'report', 'type2Report', 'type3Report', 'type3XzReport', 'type3XyReport',
       'type3ChainReport', 'type4Report', 'type6Report', 'type7Report', 'type8Report', 'type9Report',
@@ -851,6 +853,8 @@
     function resetRectangleReports() {
       reportEpoch += 1;
       boardKey = JSON.stringify(state.originalGivens || []);
+      if (uccResults) uccResults.textContent = uccEmpty;
+      if (state.activeStep?.tech === 'uniqueness-clue-cover') state.activeStep = null;
       if (proofSnapshots.has(state.activeStep?.uniquenessRecord)
         || proofSnapshots.has(state.activeStep?.avoidableRecord)) {
         state.activeStep = null;
@@ -910,6 +914,7 @@
         'Symmetrical Placement': 'uniquenessFolderSymmetrical',
         'Strmckr’s Double Guardian': 'uniquenessFolderDoubleGuardian',
         'Q.D.P.': 'uniquenessFolderQiu',
+        'Uniqueness Clue Cover: “Yuck”': 'uniquenessFolderUcc',
       };
       names.forEach((panel, name) => { if (folderIds[name]) panel.id = folderIds[name]; });
       const categories = [
@@ -925,7 +930,7 @@
           'B.U.G.-Lite', 'Reverse B.U.G.', 'Multivalve Universal Grave', 'Permeable Universal Grave',
         ]],
         ['Symmetrical', ['Symmetrical Placement']],
-        ["Exotic", ["Strmckr’s Double Guardian", 'Q.D.P.']],
+        ['Exotic', ['Strmckr’s Double Guardian', 'Q.D.P.', 'Uniqueness Clue Cover: “Yuck”']],
       ];
       for (const [title, members] of categories) {
         const selected = members.map(name => names.get(name)).filter(Boolean);
@@ -954,6 +959,85 @@
       body.dataset.familyCategoriesBuilt = 'true';
     }
     organizeUniquenessFamilies();
+    document.getElementById('uccBuild')?.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const originalGivens = [...state.originalGivens];
+      const grid = [...state.grid];
+      const candidateGrid = core.cloneCandidates(state.candidates);
+      const epoch = reportEpoch;
+      if (state.activeStep?.tech === 'uniqueness-clue-cover') {
+        state.activeStep = null;
+        actions.renderBoard();
+      }
+      const token = actions.setBusy(true);
+      actions.openReportPanel(uccResults);
+      uccResults.textContent = 'Checking U.C.C. areas…';
+      actions.scheduleSearch(async () => {
+        try {
+          const report = await actions.runSearchWorker('uniqueness-clue-cover', {
+            originalGivens,
+            grid,
+            candidateGrid,
+            uccAssetBase: new URL('./src/', document.baseURI).href,
+          });
+          if (epoch !== reportEpoch) return;
+          uccResults.textContent = report.unavailable || (report.records.length ? ''
+            : report.incomplete ? 'No proved eliminations. Some areas reached the search limit.'
+              : 'No Uniqueness Clue Cover eliminations found.');
+          if (report.unavailable) return;
+          for (const record of report.records) {
+            const clues = record.clues.map(({ cell, digit }) => core.cellName(cell) + '=' + digit);
+            const proof = record.area + ' {' + clues.join(', ') + '} · each completion with a removed candidate shares its footprint';
+            const describe = items => 'Uniqueness Clue Cover: ' + proof + ' => ' + core.formatRemovals(items);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'chain-result';
+            button.textContent = describe(record.eliminations);
+            button.addEventListener('click', () => {
+              if (epoch !== reportEpoch) return;
+              if (Object.values(state.variants || {}).some(Boolean)) {
+                actions.setStatus('Uniqueness Clue Cover currently supports classic Sudoku.', 'warn');
+                return;
+              }
+              if (record.clues.some(({ cell, digit }) => state.grid[cell] !== digit)) {
+                actions.setStatus('A clue or placement has changed. Run the search again.', 'warn');
+                return;
+              }
+              const items = core.eliminationItems({ items: record.eliminations }, state.candidates)
+                .filter(({ cell }) => !state.grid[cell]);
+              if (!items.length) {
+                actions.setStatus('These eliminations are no longer on the grid.', 'warn');
+                return;
+              }
+              for (const other of uccResults.querySelectorAll('.selected')) other.classList.remove('selected');
+              button.classList.add('selected');
+              const vertices = record.clues.map(({ cell }) => cell);
+              state.activeStep = {
+                tech: 'uniqueness-clue-cover', name: 'Uniqueness Clue Cover', desc: describe(items),
+                at: vertices, vertices, elim: { items },
+              };
+              actions.renderBoard();
+              actions.focusMap();
+              actions.setStatus('Uniqueness Clue Cover selected.', 'ok');
+            });
+            uccResults.appendChild(button);
+          }
+          if (report.incomplete && report.records.length) {
+            const note = document.createElement('p');
+            note.textContent = 'Some areas reached the search limit.';
+            uccResults.appendChild(note);
+          }
+        } catch (error) {
+          if (epoch === reportEpoch && !actions.isSearchCancelled(error)) {
+            const reason = error?.message || String(error || 'Unknown search error.');
+            uccResults.textContent = `Could not complete the Uniqueness Clue Cover search. ${reason}`;
+          }
+        } finally {
+          actions.setBusy(false, token);
+        }
+      });
+    });
     // The uniqueness header is a launcher: keep every category and object
     // folder collapsed until the user explicitly opens one.
     document.querySelectorAll('#uniquenessPanel details.uniqueness-family').forEach(folder => {
@@ -989,6 +1073,7 @@
           'reverse-bug': 'uniquenessFolderReverseBug', mug: 'uniquenessFolderMug',
           permeable: 'uniquenessFolderPermeable', symmetrical: 'uniquenessFolderSymmetrical',
           'double-guardian': 'uniquenessFolderDoubleGuardian', qiu: 'uniquenessFolderQiu',
+          ucc: 'uniquenessFolderUcc',
         }[button.dataset.uniquenessFolderOpen];
         const folder = document.getElementById(folderKey || button.dataset.uniquenessFolderOpen);
         if (!folder) return;
@@ -1011,6 +1096,7 @@
         }
         folder.hidden = false;
         folder.open = true;
+        if (folder.id === 'uniquenessFolderHidden') render();
         folder.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       });
     });
@@ -1035,8 +1121,8 @@
       },
       state: {
         get candidates() { return state.candidates; },
-        get reports() { return state.bugReports; },
-        set reports(value) { state.bugReports = value; },
+        get reports() { return state.bugLiteReports; },
+        set reports(value) { state.bugLiteReports = value; },
         get activeStep() { return state.activeStep; },
         set activeStep(value) { state.activeStep = value; },
       },
@@ -1128,10 +1214,23 @@
       const solved = record.proof?.solvedCell === undefined ? ''
         : `; solved (${record.proof.solvedDigit})${core.cellName(record.proof.solvedCell)}`;
       if (record.type === 'avoidable-hidden-1') {
-        return `Avoidable Hidden Rectangle Type 1.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; hidden trade proof => ${core.formatRemovals(record.eliminations || [])}`;
+        const missing = record.proof?.missingCell;
+        const setup = missing === undefined ? `restored non-given floor ${floor}`
+          : `missing (${record.proof.missingDigit})${core.cellName(missing)}`;
+        const locks = record.houseLocks?.length
+          ? ` · (${record.lockedDigit}) locked in ${hiddenRectangleLockText(record.houseLocks, core)}` : '';
+        const bivalue = record.internalProof?.bivalueCells;
+        const support = bivalue?.length ? ` · bivalue ${core.cellGroupName(bivalue)}` : '';
+        return `Avoidable Hidden Rectangle Type 1.1: (${record.digits.join('')}) ${cells} · ${setup}${locks}${support} => ${core.formatRemovals(record.eliminations || [])}`;
       }
       if (record.type === 'avoidable-hidden-2' || record.type === 'avoidable-hidden-5') {
-        return `Avoidable Hidden Rectangle Type ${record.type.slice(-1)}.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; external guardians ${core.cellGroupName(record.guardianCells || [])} => ${core.formatRemovals(record.eliminations || [])}`;
+        const missing = record.proof?.missingCell === undefined ? ''
+          : ` · missing (${record.proof.missingDigit})${core.cellName(record.proof.missingCell)}`;
+        const locks = record.houseLocks?.length
+          ? ` · covers ${hiddenRectangleLockText(record.houseLocks, core)}` : '';
+        const guardians = record.guardianGroups?.length
+          ? record.guardianGroups.map(group => core.cellGroupName(group)).join(' / ') : core.cellGroupName(record.guardianCells || []);
+        return `Avoidable Hidden Rectangle Type ${record.type.slice(-1)}.1: (${record.digits.join('')}) ${cells}${missing}${locks}; external guardians ${guardians} off forces the trade => ${core.formatRemovals(record.eliminations || [])}`;
       }
       if (String(record.type || '').startsWith('avoidable-hidden-3-')) {
         const variant = record.type.slice('avoidable-hidden-3-'.length).toUpperCase();
@@ -1152,6 +1251,29 @@
       }
       if (record.type === 'avoidable-hidden-9') {
         return `Avoidable Hidden Rectangle Type 9.1: (${record.digits.join('')}) ${cells}; restored non-given floor ${floor}; linked guardian trade ${core.cellGroupName(record.guardianCells || [])} => ${core.formatRemovals(record.eliminations || [])}`;
+      }
+      if (record.proof?.missingCandidates?.length) {
+        const missing = core.formatRemovals(record.proof.missingCandidates);
+        const deduction = record.type === 'avoidable-3'
+          ? `subset ${core.cellGroupName(record.subsetCells)} with roof ${core.cellGroupName(record.ceiling)}`
+          : record.type === 'avoidable-4'
+            ? `(${record.lockedDigit}) locked at ${core.cellGroupName(record.ceiling)} in ${core.sectorGroupName(record.targetUnits)}`
+          : record.type === 'avoidable-6'
+            ? `(${record.lockedDigit}) restricted fish ${record.proof.fish.map(({ bases, covers }) =>
+              `[${core.sectorGroupName(bases)}/${core.sectorGroupName(covers)}]`).join(' or ')}`
+          : record.type === 'avoidable-7'
+            ? record.internalLinks.map(link => {
+              const [digit] = link.startingDigits;
+              return `(${digit})${core.cellGroupName(link.activeCells)}=(${digit})${core.cellGroupName(link.linkedCells)}`;
+            }).join(', ')
+          : record.type === 'avoidable-8'
+            ? `(${record.externalDigit})${core.cellName(record.externalCell)} switches off ${core.cellGroupName(record.guardianCells)} via ${record.forcingPlacements.map(({ cell, digit, sector }) =>
+              `(${digit})${core.cellName(cell)} in ${core.sectorGroupName([sector])}`).join(', ')}`
+          : record.type === 'avoidable-9'
+            ? `guardian chain ${record.guardians.map(({ digit, cells }) =>
+              `(${digit})${core.cellGroupName(cells)}`).join(' / ')}`
+            : `shared escape (${record.extraDigit}) in ${core.cellGroupName(record.zCells)}`;
+        return `${record.classification}: (${record.digits.join('')}) ${cells} · missing ${missing} · ${deduction} => ${core.formatRemovals(record.eliminations)}`;
       }
       if (record.type === 'avoidable-2' || record.type === 'avoidable-5') {
         return `Avoidable Unique Rectangle Type ${record.type.slice(-1)}.1: (${record.digits.join('')}) ${cells}; shared escape (${record.extraDigit}) in ${core.cellGroupName(record.zCells || [])}; partial construct with solved non-given floor ${floor} => ${core.formatRemovals(record.eliminations || [])}`;
@@ -1202,7 +1324,18 @@
       if (record.type === 'avoidable-extended-9') {
         return `Avoidable Extended Unique Rectangle Type 9.1: (${record.digits.join('')}) eUR ${cells}; restored non-given bivalve ${core.cellName(record.proof?.restoredCell)} = ${record.proof?.restoredPair?.join('')}; open-chain or guardian-ring proof => ${core.formatRemovals(record.eliminations || [])}`;
       }
+      if (record.proof?.missingDigit != null) {
+        return `Avoidable Unique Rectangle Type 1.1: (${record.digits.join('')}) ${cells} · ${core.cellName(record.exception)} is missing (${record.proof.missingDigit}) => ${core.formatRemovals(record.eliminations || [])}`;
+      }
       return `Avoidable Unique Rectangle Type 1.1: (${record.digits.join('')}) ${cells}; partial construct with solved non-given floor ${floor}${solved}; alternate (${record.proof?.alternate})${core.cellName(record.exception)} would complete the deadly trade => ${core.formatRemovals(record.eliminations || [])}`;
+    }
+
+    function avoidableStrongLinks(record) {
+      if (record.type === 'avoidable-7') return record.internalLinks;
+      if (record.type !== 'avoidable-hidden-1') return [];
+      return (record.houseLocks || []).map(({ seats: [left, right], digit = record.lockedDigit }) => ({
+        activeCells: [left], linkedCells: [right], startingDigits: [digit], linkDigits: [digit], linkType: 0,
+      }));
     }
 
     function renderAvoidable(kind = 'ur') {
@@ -1240,6 +1373,7 @@
           const items = core.eliminationItems({ items: record.eliminations || [] }, state.candidates);
           state.activeStep = { tech: record.tech, name: record.classification, desc: button.textContent,
             at: record.cells, digits: record.digits, elim: { items }, avoidableRecord: record,
+            uniquenessStrongLinks: avoidableStrongLinks(record),
             rectangleApplicable: rectangleProofApplicable(record) };
           actions.renderBoard(); renderAvoidable(kind); actions.focusMap();
           if (!state.activeStep.rectangleApplicable) {
@@ -1851,6 +1985,7 @@
     function render() {
       if (boardKey !== JSON.stringify(state.originalGivens || [])) resetRectangleReports();
       bugSearch.render();
+      bugLiteSearch.render();
       avoidableBugSearch.render();
       reverseBugSearch.render();
       qiuSearch.render();
@@ -1869,7 +2004,7 @@
             }
           });
         } else {
-          elements.hiddenRectangleResults.textContent = '';
+          elements.hiddenRectangleResults.textContent = 'No Hidden Rectangle results were found.';
         }
       }
       const currentReport = key => {
@@ -2255,6 +2390,7 @@
             const record = report.results[0];
             state.activeStep = { tech: record.tech, name: record.classification, desc: avoidableDescription(record),
               at: record.cells, digits: record.digits,
+              uniquenessStrongLinks: avoidableStrongLinks(record),
               elim: { items: core.eliminationItems({ items: record.eliminations || [] }, state.candidates) },
               avoidableRecord: record };
             actions.renderBoard();
@@ -2326,6 +2462,7 @@
     elements.avoidableHiddenType9Button?.addEventListener('click', event => runAvoidable('avoidable-hidden-9', event));
     elements.avoidableUrType2Button?.addEventListener('click', event => runAvoidable('avoidable-2', event));
     elements.avoidableUrType3AlsButton?.addEventListener('click', event => runAvoidable('avoidable-3-als', event));
+    elements.avoidableUrType3SubsetButton?.addEventListener('click', event => runAvoidable('avoidable-3', event));
     elements.avoidableUrType3XzButton?.addEventListener('click', event => runAvoidable('avoidable-3-xz', event));
     elements.avoidableUrType3XyButton?.addEventListener('click', event => runAvoidable('avoidable-3-xy', event));
     elements.avoidableUrType3ChainButton?.addEventListener('click', event => runAvoidable('avoidable-3-chain', event));

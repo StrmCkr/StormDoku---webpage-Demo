@@ -14,14 +14,23 @@ function buildSearchWorkerSource() {
   vm.runInNewContext(imports[0], {
     importScripts(...values) { files = values; },
   }, { timeout: 1000 });
-  const cores = files.map(file => {
+  const cores = [];
+  let uccImportsInserted = false;
+  for (const file of files) {
     const filename = file.split('?')[0];
     if (!/^\.\/[-a-z0-9]+\.js$/.test(filename)) {
       throw new Error(`Unexpected search worker dependency: ${file}`);
     }
-    return fs.readFileSync(path.join(root, 'src', filename), 'utf8')
-      .replace(/\r\n/g, '\n');
-  });
+    if (['./ucc-catalogue-data.js', './ucc-catalogue-level-index.js'].includes(filename)) {
+      if (!uccImportsInserted) {
+        cores.push('/*__STORM_DOKU_UCC_IMPORTS__*/');
+        uccImportsInserted = true;
+      }
+      continue;
+    }
+    cores.push(fs.readFileSync(path.join(root, 'src', filename), 'utf8')
+      .replace(/\r\n/g, '\n'));
+  }
   return [...cores, worker.slice(0, imports.index)
     + worker.slice(imports.index + imports[0].length)].join('\n;\n');
 }

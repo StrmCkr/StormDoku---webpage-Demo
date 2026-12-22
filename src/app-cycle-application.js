@@ -39,7 +39,10 @@
         context.core.eliminationItems(step.elim, context.cand),
       );
       if (!verification.ok) {
-        context.activeStep = null;
+        // Keep the rejected result selected so its proof can be inspected. A
+        // rejection is a diagnostic for a bad proof or verifier mismatch, not
+        // a normal state that should silently disable the result.
+        context.activeStep = step;
         context.lastRemoved = [];
         context.setStatus(
           `Move rejected by independent verification: ${verification.errors.join('; ')}`,

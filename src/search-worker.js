@@ -4,41 +4,112 @@
  * the page and returns structured-cloneable search results to the UI thread.
  */
 importScripts(
-  './browser-core.js?v=20261210-15',
-  './set-tools-core.js?v=20261210-15',
-  './pom-core.js?v=20261210-15',
-  './als-core.js?v=20261210-15',
-  './als-dof-core.js?v=20261210-15',
-  './hydra-core.js?v=20261210-15',
-  './als-link-core.js?v=20261210-15',
-  './ahs-core.js?v=20261210-15',
-  './ahs-link-core.js?v=20261210-15',
-  './subset-report-core.js?v=20261210-15',
-  './mini-sectors-core.js?v=20261210-15',
-  './strong-link-core.js?v=20261210-15',
-  './chain-core.js?v=20261210-15',
-  './alc-core.js?v=20261210-15',
-  './ahs-xy-core.js?v=20261210-15',
-  './ahs-dof-core.js?v=20261210-15',
-  './msls-core.js?v=20261210-15',
-  './chromatic-core.js?v=20261210-15',
-  './chromatic-als-core.js?v=20261210-15',
-  './guardian-seat-certificate.js?v=20261210-15',
-  './uniqueness-core.js?v=20261210-15',
-  './bug-core.js?v=20261210-15',
-  './mug-core.js?v=20261210-15',
-  './bug-types-core.js?v=20261210-15',
-  './reverse-bug-core.js?v=20261210-15',
-  './reverse-bug-lite-core.js?v=20261210-15',
-  './reverse-bug-types-core.js?v=20261210-15',
-  './qiu-deadly-pattern-core.js?v=20261210-15',
-  './app-toy-math.js?v=20261210-15',
-  './app-toy-catalog.js?v=20261210-15',
-  './app-toy-compatibility.js?v=20261210-15',
-  './exocet-core.js?v=20261210-15',
-  './exocet-alc-dof-test-core.js?v=20261210-15',
-  './exocet-msls-core.js?v=20261210-15',
+  './browser-core.js?v=20261221-14',
+  './set-tools-core.js?v=20261221-14',
+  './pom-core.js?v=20261221-14',
+  './als-core.js?v=20261221-14',
+  './als-dof-core.js?v=20261221-14',
+  './hydra-core.js?v=20261221-14',
+  './als-link-core.js?v=20261221-14',
+  './ahs-core.js?v=20261221-14',
+  './ahs-link-core.js?v=20261221-14',
+  './subset-report-core.js?v=20261221-14',
+  './mini-sectors-core.js?v=20261221-14',
+  './strong-link-core.js?v=20261221-14',
+  './chain-core.js?v=20261221-14',
+  './alc-core.js?v=20261221-14',
+  './ahs-xy-core.js?v=20261221-14',
+  './ahs-dof-core.js?v=20261221-14',
+  './msls-core.js?v=20261221-14',
+  './chromatic-core.js?v=20261221-14',
+  './chromatic-als-core.js?v=20261221-14',
+  './guardian-seat-certificate.js?v=20261221-14',
+  './uniqueness-core.js?v=20261221-14',
+  './bug-core.js?v=20261221-14',
+  './mug-core.js?v=20261221-14',
+  './bug-types-core.js?v=20261221-14',
+  './reverse-bug-core.js?v=20261221-14',
+  './reverse-bug-lite-core.js?v=20261221-14',
+  './reverse-bug-types-core.js?v=20261221-14',
+  './qiu-deadly-pattern-core.js?v=20261221-14',
+  './ucc-catalogue-data.js?v=20261221-14',
+  './ucc-catalogue-level-index.js?v=20261221-14',
+  './ucc-core.js?v=20261221-14',
+  './app-toy-math.js?v=20261221-14',
+  './app-toy-catalog.js?v=20261221-14',
+  './app-toy-compatibility.js?v=20261221-14',
+  './app-symmetrical-placement.js?v=20261221-14',
+  './exocet-core.js?v=20261221-14',
+  './exocet-alc-dof-test-core.js?v=20261221-14',
+  './exocet-msls-core.js?v=20261221-14',
+  './advanced-family-core.js?v=20261221-14',
 );
+
+if (!globalThis.StormDokuUccAssetBase) {
+  globalThis.StormDokuUccAssetBase = '__STORM_DOKU_UCC_ASSET_BASE__';
+}
+if (!globalThis.StormDokuUccAssetVersion) {
+  globalThis.StormDokuUccAssetVersion = '__STORM_DOKU_UCC_ASSET_VERSION__';
+}
+const uccAssetBaseNamePrefix = 'StormDokuUccAssetBase:';
+if (typeof self.name === 'string' && self.name.startsWith(uccAssetBaseNamePrefix)) {
+  try {
+    globalThis.StormDokuUccAssetBase = decodeURIComponent(self.name.slice(uccAssetBaseNamePrefix.length));
+  } catch {
+    // Keep the source bootstrap or per-request URL if the encoded name is malformed.
+  }
+}
+const loadedUccCatalogueBaseBuckets = new Set();
+const loadedUccCatalogueLevelBuckets = new Set();
+function uccPatternBucket(pattern) {
+  let hash = 2166136261;
+  for (let index = 0; index < pattern.length; index++) {
+    hash = Math.imul(hash ^ pattern.charCodeAt(index), 16777619) >>> 0;
+  }
+  return String(hash & 63).padStart(2, '0');
+}
+function loadUccCatalogueLevel(level, pattern, assetBaseOverride, assetVersionOverride) {
+  if (typeof pattern !== 'string') return;
+  const bucket = uccPatternBucket(pattern);
+  const levelKey = `${level}:${bucket}`;
+  const baseFiles = loadedUccCatalogueBaseBuckets.has(bucket)
+    ? [] : globalThis.StormDokuUccCatalogueBaseBuckets?.[bucket] || [];
+  const levelFiles = loadedUccCatalogueLevelBuckets.has(levelKey)
+    ? [] : globalThis.StormDokuUccCatalogueLevelIndex?.[level]?.[bucket] || [];
+  let base = assetBaseOverride || globalThis.StormDokuUccAssetBase;
+  if (!base || base === '__STORM_DOKU_UCC_ASSET_BASE__') {
+    if (typeof self.name === 'string' && self.name.startsWith(uccAssetBaseNamePrefix)) {
+      try { base = decodeURIComponent(self.name.slice(uccAssetBaseNamePrefix.length)); } catch { /* use protocol fallback */ }
+    }
+  }
+  if (!base || base === '__STORM_DOKU_UCC_ASSET_BASE__') {
+    if (self.location.protocol === 'blob:') {
+      const requestBase = assetBaseOverride ? 'present' : 'missing';
+      const workerBuild = globalThis.StormDokuUccAssetVersion || 'unknown';
+      const receivedBase = typeof assetBaseOverride === 'string'
+        ? assetBaseOverride.slice(0, 180) : String(assetBaseOverride);
+      const resolvedBase = typeof base === 'string' ? base.slice(0, 180) : String(base);
+      throw new Error(`U.C.C. catalogue asset base was not provided to the offline worker (build ${workerBuild}; request base ${requestBase}: ${receivedBase}; resolved base: ${resolvedBase}).`);
+    }
+    base = new URL('./', self.location.href).href;
+  }
+  const files = [...baseFiles, ...levelFiles];
+  const version = assetVersionOverride
+    || new URL(self.location.href).searchParams.get('v')
+    || globalThis.StormDokuUccAssetVersion;
+  if (files.length) {
+    importScripts(...files.map(file => {
+      const url = new URL(file, base);
+      if (version && version !== '__STORM_DOKU_UCC_ASSET_VERSION__') url.searchParams.set('v', version);
+      return url.href;
+    }));
+    const catalogue = globalThis.StormDokuUccCatalogue;
+    if (catalogue) catalogue.recordIndex = null;
+  }
+  loadedUccCatalogueBaseBuckets.add(bucket);
+  loadedUccCatalogueLevelBuckets.add(levelKey);
+}
+globalThis.StormDokuEnsureUccCatalogueLevel = loadUccCatalogueLevel;
 
 const core = globalThis.StormDoku;
 const cancelled = new Set();
@@ -842,17 +913,32 @@ function runMsls(payload) {
     options.alsInventory = inventory.alsList;
     options.ahsInventory = inventory.ahsList;
   }
-  return options.model === 'MS-AHS' && typeof core.findMsAhs === 'function'
+  const runStandard = () => options.model === 'MS-AHS' && typeof core.findMsAhs === 'function'
     ? core.findMsAhs(payload.candidateGrid, options)
     : core.findMsls(payload.candidateGrid, options);
+  if (!options.includeAhsAhs || typeof core.findMslsHidden !== 'function') return runStandard();
+  const standard = runStandard();
+  const hidden = core.findMslsHidden(payload.candidateGrid, {
+    ...(options.ahsAhsOptions || {}),
+    ahsInventory: options.ahsInventory || core.ahsConstructor(payload.candidateGrid, { maxSize: 8, maxSizeFox: 8 }),
+  });
+  const results = [...standard.results, ...hidden.results];
+  return { results, stats: {
+    ...standard.stats,
+    results: results.length,
+    ahsAhsResults: hidden.results.length,
+    ahsAhsStats: hidden.stats,
+    truncated: !!standard.stats?.truncated || !!hidden.stats?.truncated,
+    incomplete: !!standard.stats?.incomplete || !!hidden.stats?.incomplete,
+  } };
 }
 
 const coreSearchMethods = new Set([
   'pomCheck', 'alsConstructor', 'buildAlsLinks', 'ahsConstructor',
   'buildAhsLinks', 'buildStrongLinks', 'buildSimpleColoring',
   'buildThreeDMedusa', 'buildMultiColoring', 'buildThreeDMedusaMultiColoring',
-  'findBoxLineReports', 'findGenericSubsetReports', 'findAicChains', 'findImplicationPaths', 'findAhsXyChains',
-  'findAhsMixedChains', 'generate', 'solveDlx',
+  'findBoxLineReports', 'findGenericSubsetReports', 'findAicChains', 'findImplicationPaths', 'findUniquenessType9', 'findAhsXyChains',
+  'findAhsMixedChains', 'generate', 'generateSukaku', 'solveDlx', 'solveSukaku',
 ]);
 
 function runCoreSearch(payload) {
@@ -870,6 +956,16 @@ function runCoreSearch(payload) {
 
 self.onmessage = event => {
   const { id, type, payload } = event.data || {};
+  if (type === 'initialize') {
+    if (typeof payload?.uccAssetBase === 'string' && payload.uccAssetBase) {
+      globalThis.StormDokuUccAssetBase = payload.uccAssetBase;
+    }
+    if (typeof payload?.uccAssetVersion === 'string' && payload.uccAssetVersion) {
+      globalThis.StormDokuUccAssetVersion = payload.uccAssetVersion;
+    }
+    self.postMessage({ type: 'initialized' });
+    return;
+  }
   if (type === 'cancel') {
     cancelled.add(id);
     return;
@@ -895,7 +991,11 @@ self.onmessage = event => {
     };
     onProgress({ stage: 'start' });
     let result;
-    if (type === 'toy-automorph') result = runToyAutomorph(payload || {}, onProgress);
+    if (type === 'advanced-family') result = globalThis.StormDokuAdvancedFamilies.find(
+      payload.kind, payload.mode, payload.candidateGrid, payload.grid, payload.givens,
+      { ...payload.options, onProgress },
+    );
+    else if (type === 'toy-automorph') result = runToyAutomorph(payload || {}, onProgress);
     else if (type === 'exocet') {
       const inventory = exocetInventory(payload);
       result = core.exocet.find(payload.candidateGrid, payload.grid, {
@@ -947,6 +1047,7 @@ self.onmessage = event => {
     else if (type.startsWith('bug-type-')) {
       result = core.findBugType(payload.candidateGrid, {
         type: type.slice(9), enableFullGuardianLinks: payload.enableFullGuardianLinks,
+        scope: payload.bugScope,
         maxN: payload.maxN, maxStates: payload.maxStates, onProgress,
       });
     }
@@ -979,6 +1080,32 @@ self.onmessage = event => {
       result = core.findReverseBugLite(payload.candidateGrid, {
         originalGivens: payload.originalGivens, fixedGrid: payload.fixedGrid, onProgress,
       });
+    }
+    else if (type === 'uniqueness-clue-cover') {
+      const { originalGivens, grid, candidateGrid, variantSettings } = payload;
+      // Also take the location from the individual U.C.C. request. This keeps
+      // lazy catalogue loading independent of worker startup timing/caching.
+      if (typeof payload.uccAssetBase === 'string' && payload.uccAssetBase) {
+        globalThis.StormDokuUccAssetBase = payload.uccAssetBase;
+      }
+      if (typeof payload.uccAssetVersion === 'string' && payload.uccAssetVersion) {
+        globalThis.StormDokuUccAssetVersion = payload.uccAssetVersion;
+      }
+      if (Object.values(variantSettings || {}).some(Boolean)) {
+        result = { unavailable: 'Uniqueness Clue Cover currently supports classic Sudoku.' };
+      } else {
+        const check = core.solveDlx(originalGivens, 2, { timeoutMs: 5000 });
+        if (check.timedOut || check.count !== 1) {
+          result = { unavailable: 'Uniqueness Clue Cover requires verified unique original givens.' };
+        } else if (grid.some((digit, cell) => digit && digit !== check.solution[cell])) {
+          result = { unavailable: 'A current placement conflicts with the original givens.' };
+        } else {
+          result = globalThis.StormDokuApp.uccCore.find(
+            originalGivens, grid, candidateGrid, onProgress,
+            { assetBase: payload.uccAssetBase, assetVersion: payload.uccAssetVersion },
+          );
+        }
+      }
     }
     else if (type.startsWith('qiu-deadly-pattern-')) {
       result = core.findQiuDeadlyPattern(payload.candidateGrid, {

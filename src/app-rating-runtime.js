@@ -55,6 +55,8 @@
       addAt(140, 'aic-als');
       addAt(160, 'als-dof', 'ahs-dof', 'alc-dof', 'dds', 'adds');
       addAt(170, 'msls');
+      addAt(170, 'exocet');
+      addAt(40, 'uniqueness');
       addAt(180, 'ahs-dof-chain');
       addAt(180, 'als-dof-chain');
       addAt(190, 'chromatic', 'chromatic-als');
@@ -84,7 +86,7 @@
 
     function formatRatingValue(value) {
       if (!Number.isFinite(value)) return '';
-      return Number.isInteger(value) ? String(value) : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+      return Number.isInteger(value) ? String(value) : value.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
     }
 
     const ratingTags = Object.freeze(ratingData.tags.map(({ category, value, tag, tech }) =>

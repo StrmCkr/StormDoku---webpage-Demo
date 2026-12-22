@@ -10,6 +10,14 @@
 
     function ratingForStep(step) {
       const tech = String(step?.tech || '');
+      const advanced = global.StormDokuAdvancedFamilies?.modeForStep(step);
+      if (advanced) {
+        const { kind, mode } = advanced;
+        const value = global.StormDokuAdvancedFamilies.score(kind, mode,
+          step.uniquenessRecord || step.qiuRecord || step);
+        return { ...ratingDefinition(ratingCategoryForValue(value), value, step.name || mode),
+          hardestMove: step.desc || '' };
+      }
       if (tech === 'chain') return ratingForChain(step.chain || step, step);
       if (tech === 'als-dof') {
         const score = alsDofScore(step);
@@ -77,7 +85,7 @@
           hardestMove: step.desc || '',
         };
       }
-      if (tech === 'msls') {
+      if (tech === 'msls' || tech === 'msls-hs') {
         return {
           ...ratingDefinition('Ascendant', 14, 'MSLS'),
           hardestMove: step.desc || '',
@@ -148,7 +156,7 @@
           const category = ratingCategoryForValue(value);
           const shape = fishCategory === 'Basic' && k === 0
             ? ({ 2: 'X-Wing', 3: 'SwordFish', 4: 'JellyFish' }[size] || `${size}x${size} Fish`)
-            : `${fishCategory} ${size}x${size}+K${k} Fish`;
+            : `${fishCategory} ${size} × (${size}+${k}) Fish`;
           return {
             ...ratingDefinition(category, value, shape),
             hardestMove: step.desc || '',

@@ -71,7 +71,12 @@ assert.equal(tripleText,
   + '; Almost cover: AHS DOF 2: r3c134679 {1236}; Almost cover: AHS DOF 2: r7c145679 {1236}'
   + ' => r4c2<>24, r9c467<>3, r5c78<>3, r26c1<>3, r1c346<>6, r5c23<>6, r48c9<>6');
 const tripleStep = global.StormDokuApp.exocetSearch.stepFromRecord(triple, candidates, grid, tripleText);
-assert.equal(tripleStep.elim.items.length, 16);
+assert.equal(triple.eliminations.length, 16);
+const tripleExpectedItems = new Set(triple.eliminations.map(item => item.cell + ':' + item.digit));
+for (const { cell, digit } of triple.placements || []) for (const other of candidates[cell]) {
+  if (other !== digit) tripleExpectedItems.add(cell + ':' + other);
+}
+assert.deepEqual(new Set(tripleStep.elim.items.map(item => item.cell + ':' + item.digit)), tripleExpectedItems);
 assert.equal(triple.eliminations.filter(item => triple.digits.includes(item.digit)).length, 14);
 assert.equal(triple.coverProof.covers, record.coverProof.covers);
 assert.equal(tripleStep.exocetPreview.marks.get('1:6'), 'ahs');
@@ -162,7 +167,9 @@ assert.ok(!coverReport.results.some(result => result.proofKind === 'als-base-tar
 assert.deepEqual(sameMove[0].coverProof.covers.map(node => node.sector), [10, 13, 15]);
 assert.deepEqual(sameMove[0].coverProof.extraAhs.map(node => node.sector), [1, 2]);
 const coverStep = checkRendering(sameMove[0], coverMarks, coverGrid);
-assert.equal(coverStep.exocetPreview.linkedAhs.size, 16);
+assert.deepEqual(coverStep.exocetPreview.linkedAhs, new Set([
+  ...sameMove[0].coverProof.covers, ...sameMove[0].coverProof.extraAhs,
+].flatMap(node => [...(node.atoms || []), ...(node.fixed || [])].map(item => item.cell))));
 assert.equal(coverStep.exocetPreview.marks.get('23:8'), 'ahs');
 assert.equal(coverStep.exocetPreview.marks.get('0:6'), 'base');
 assert.deepEqual(coverStep.elim.items, [{ cell: 0, digit: 9 }]);

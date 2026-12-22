@@ -1,0 +1,760 @@
+{
+  "schemaVersion": 1,
+  "levels": {
+    "14": {
+      "area": "one band; one stack by transpose",
+      "canonicalPatterns": 212853602,
+      "exactChecked": 212853602,
+      "uccPatterns": 1469819,
+      "complete": true,
+      "method": "all valid clue placements modulo band automorphisms and digit relabeling; exact completion/footprint proof",
+      "buckets": {
+        "10": [
+          "./ucc-catalogue-level-14-10.js"
+        ],
+        "11": [
+          "./ucc-catalogue-level-14-11.js"
+        ],
+        "12": [
+          "./ucc-catalogue-level-14-12.js"
+        ],
+        "13": [
+          "./ucc-catalogue-level-14-13.js"
+        ],
+        "14": [
+          "./ucc-catalogue-level-14-14.js"
+        ],
+        "15": [
+          "./ucc-catalogue-level-14-15.js"
+        ],
+        "16": [
+          "./ucc-catalogue-level-14-16.js"
+        ],
+        "17": [
+          "./ucc-catalogue-level-14-17.js"
+        ],
+        "18": [
+          "./ucc-catalogue-level-14-18.js"
+        ],
+        "19": [
+          "./ucc-catalogue-level-14-19.js"
+        ],
+        "20": [
+          "./ucc-catalogue-level-14-20.js"
+        ],
+        "21": [
+          "./ucc-catalogue-level-14-21.js"
+        ],
+        "22": [
+          "./ucc-catalogue-level-14-22.js"
+        ],
+        "23": [
+          "./ucc-catalogue-level-14-23.js"
+        ],
+        "24": [
+          "./ucc-catalogue-level-14-24.js"
+        ],
+        "25": [
+          "./ucc-catalogue-level-14-25.js"
+        ],
+        "26": [
+          "./ucc-catalogue-level-14-26.js"
+        ],
+        "27": [
+          "./ucc-catalogue-level-14-27.js"
+        ],
+        "28": [
+          "./ucc-catalogue-level-14-28.js"
+        ],
+        "29": [
+          "./ucc-catalogue-level-14-29.js"
+        ],
+        "30": [
+          "./ucc-catalogue-level-14-30.js"
+        ],
+        "31": [
+          "./ucc-catalogue-level-14-31.js"
+        ],
+        "32": [
+          "./ucc-catalogue-level-14-32.js"
+        ],
+        "33": [
+          "./ucc-catalogue-level-14-33.js"
+        ],
+        "34": [
+          "./ucc-catalogue-level-14-34.js"
+        ],
+        "35": [
+          "./ucc-catalogue-level-14-35.js"
+        ],
+        "36": [
+          "./ucc-catalogue-level-14-36.js"
+        ],
+        "37": [
+          "./ucc-catalogue-level-14-37.js"
+        ],
+        "38": [
+          "./ucc-catalogue-level-14-38.js"
+        ],
+        "39": [
+          "./ucc-catalogue-level-14-39.js"
+        ],
+        "40": [
+          "./ucc-catalogue-level-14-40.js"
+        ],
+        "41": [
+          "./ucc-catalogue-level-14-41.js"
+        ],
+        "42": [
+          "./ucc-catalogue-level-14-42.js"
+        ],
+        "43": [
+          "./ucc-catalogue-level-14-43.js"
+        ],
+        "44": [
+          "./ucc-catalogue-level-14-44.js"
+        ],
+        "45": [
+          "./ucc-catalogue-level-14-45.js"
+        ],
+        "46": [
+          "./ucc-catalogue-level-14-46.js"
+        ],
+        "47": [
+          "./ucc-catalogue-level-14-47.js"
+        ],
+        "48": [
+          "./ucc-catalogue-level-14-48.js"
+        ],
+        "49": [
+          "./ucc-catalogue-level-14-49.js"
+        ],
+        "50": [
+          "./ucc-catalogue-level-14-50.js"
+        ],
+        "51": [
+          "./ucc-catalogue-level-14-51.js"
+        ],
+        "52": [
+          "./ucc-catalogue-level-14-52.js"
+        ],
+        "53": [
+          "./ucc-catalogue-level-14-53.js"
+        ],
+        "54": [
+          "./ucc-catalogue-level-14-54.js"
+        ],
+        "55": [
+          "./ucc-catalogue-level-14-55.js"
+        ],
+        "56": [
+          "./ucc-catalogue-level-14-56.js"
+        ],
+        "57": [
+          "./ucc-catalogue-level-14-57.js"
+        ],
+        "58": [
+          "./ucc-catalogue-level-14-58.js"
+        ],
+        "59": [
+          "./ucc-catalogue-level-14-59.js"
+        ],
+        "60": [
+          "./ucc-catalogue-level-14-60.js"
+        ],
+        "61": [
+          "./ucc-catalogue-level-14-61.js"
+        ],
+        "62": [
+          "./ucc-catalogue-level-14-62.js"
+        ],
+        "63": [
+          "./ucc-catalogue-level-14-63.js"
+        ],
+        "08": [
+          "./ucc-catalogue-level-14-08.js"
+        ],
+        "09": [
+          "./ucc-catalogue-level-14-09.js"
+        ],
+        "02": [
+          "./ucc-catalogue-level-14-02.js"
+        ],
+        "07": [
+          "./ucc-catalogue-level-14-07.js"
+        ],
+        "04": [
+          "./ucc-catalogue-level-14-04.js"
+        ],
+        "03": [
+          "./ucc-catalogue-level-14-03.js"
+        ],
+        "05": [
+          "./ucc-catalogue-level-14-05.js"
+        ],
+        "01": [
+          "./ucc-catalogue-level-14-01.js"
+        ],
+        "06": [
+          "./ucc-catalogue-level-14-06.js"
+        ],
+        "00": [
+          "./ucc-catalogue-level-14-00.js"
+        ]
+      }
+    },
+    "15": {
+      "area": "one band; one stack by transpose",
+      "canonicalPatterns": 481981800,
+      "exactChecked": 481981800,
+      "uccPatterns": 3249294,
+      "complete": true,
+      "method": "all valid clue placements modulo band automorphisms and digit relabeling; exact completion/footprint proof",
+      "buckets": {
+        "10": [
+          "./ucc-catalogue-level-15-10.js"
+        ],
+        "11": [
+          "./ucc-catalogue-level-15-11.js"
+        ],
+        "12": [
+          "./ucc-catalogue-level-15-12.js"
+        ],
+        "13": [
+          "./ucc-catalogue-level-15-13.js"
+        ],
+        "14": [
+          "./ucc-catalogue-level-15-14.js"
+        ],
+        "15": [
+          "./ucc-catalogue-level-15-15.js"
+        ],
+        "16": [
+          "./ucc-catalogue-level-15-16.js"
+        ],
+        "17": [
+          "./ucc-catalogue-level-15-17.js"
+        ],
+        "18": [
+          "./ucc-catalogue-level-15-18.js"
+        ],
+        "19": [
+          "./ucc-catalogue-level-15-19.js"
+        ],
+        "20": [
+          "./ucc-catalogue-level-15-20.js"
+        ],
+        "21": [
+          "./ucc-catalogue-level-15-21.js"
+        ],
+        "22": [
+          "./ucc-catalogue-level-15-22.js"
+        ],
+        "23": [
+          "./ucc-catalogue-level-15-23.js"
+        ],
+        "24": [
+          "./ucc-catalogue-level-15-24.js"
+        ],
+        "25": [
+          "./ucc-catalogue-level-15-25.js"
+        ],
+        "26": [
+          "./ucc-catalogue-level-15-26.js"
+        ],
+        "27": [
+          "./ucc-catalogue-level-15-27.js"
+        ],
+        "28": [
+          "./ucc-catalogue-level-15-28.js"
+        ],
+        "29": [
+          "./ucc-catalogue-level-15-29.js"
+        ],
+        "30": [
+          "./ucc-catalogue-level-15-30.js"
+        ],
+        "31": [
+          "./ucc-catalogue-level-15-31.js"
+        ],
+        "32": [
+          "./ucc-catalogue-level-15-32.js"
+        ],
+        "33": [
+          "./ucc-catalogue-level-15-33.js"
+        ],
+        "34": [
+          "./ucc-catalogue-level-15-34.js"
+        ],
+        "35": [
+          "./ucc-catalogue-level-15-35.js"
+        ],
+        "36": [
+          "./ucc-catalogue-level-15-36.js"
+        ],
+        "37": [
+          "./ucc-catalogue-level-15-37.js"
+        ],
+        "38": [
+          "./ucc-catalogue-level-15-38.js"
+        ],
+        "39": [
+          "./ucc-catalogue-level-15-39.js"
+        ],
+        "40": [
+          "./ucc-catalogue-level-15-40.js"
+        ],
+        "41": [
+          "./ucc-catalogue-level-15-41.js"
+        ],
+        "42": [
+          "./ucc-catalogue-level-15-42.js"
+        ],
+        "43": [
+          "./ucc-catalogue-level-15-43.js"
+        ],
+        "44": [
+          "./ucc-catalogue-level-15-44.js"
+        ],
+        "45": [
+          "./ucc-catalogue-level-15-45.js"
+        ],
+        "46": [
+          "./ucc-catalogue-level-15-46.js"
+        ],
+        "47": [
+          "./ucc-catalogue-level-15-47.js"
+        ],
+        "48": [
+          "./ucc-catalogue-level-15-48.js"
+        ],
+        "49": [
+          "./ucc-catalogue-level-15-49.js"
+        ],
+        "50": [
+          "./ucc-catalogue-level-15-50.js"
+        ],
+        "51": [
+          "./ucc-catalogue-level-15-51.js"
+        ],
+        "52": [
+          "./ucc-catalogue-level-15-52.js"
+        ],
+        "53": [
+          "./ucc-catalogue-level-15-53.js"
+        ],
+        "54": [
+          "./ucc-catalogue-level-15-54.js"
+        ],
+        "55": [
+          "./ucc-catalogue-level-15-55.js"
+        ],
+        "56": [
+          "./ucc-catalogue-level-15-56.js"
+        ],
+        "57": [
+          "./ucc-catalogue-level-15-57.js"
+        ],
+        "58": [
+          "./ucc-catalogue-level-15-58.js"
+        ],
+        "59": [
+          "./ucc-catalogue-level-15-59.js"
+        ],
+        "60": [
+          "./ucc-catalogue-level-15-60.js"
+        ],
+        "61": [
+          "./ucc-catalogue-level-15-61.js"
+        ],
+        "62": [
+          "./ucc-catalogue-level-15-62.js"
+        ],
+        "63": [
+          "./ucc-catalogue-level-15-63.js"
+        ],
+        "04": [
+          "./ucc-catalogue-level-15-04.js"
+        ],
+        "05": [
+          "./ucc-catalogue-level-15-05.js"
+        ],
+        "09": [
+          "./ucc-catalogue-level-15-09.js"
+        ],
+        "07": [
+          "./ucc-catalogue-level-15-07.js"
+        ],
+        "02": [
+          "./ucc-catalogue-level-15-02.js"
+        ],
+        "03": [
+          "./ucc-catalogue-level-15-03.js"
+        ],
+        "00": [
+          "./ucc-catalogue-level-15-00.js"
+        ],
+        "06": [
+          "./ucc-catalogue-level-15-06.js"
+        ],
+        "01": [
+          "./ucc-catalogue-level-15-01.js"
+        ],
+        "08": [
+          "./ucc-catalogue-level-15-08.js"
+        ]
+      }
+    }
+  },
+  "base": {
+    "records": 553463,
+    "buckets": {
+      "10": [
+        "./ucc-catalogue-base-10.js"
+      ],
+      "11": [
+        "./ucc-catalogue-base-11.js"
+      ],
+      "12": [
+        "./ucc-catalogue-base-12.js"
+      ],
+      "13": [
+        "./ucc-catalogue-base-13.js"
+      ],
+      "14": [
+        "./ucc-catalogue-base-14.js"
+      ],
+      "15": [
+        "./ucc-catalogue-base-15.js"
+      ],
+      "16": [
+        "./ucc-catalogue-base-16.js"
+      ],
+      "17": [
+        "./ucc-catalogue-base-17.js"
+      ],
+      "18": [
+        "./ucc-catalogue-base-18.js"
+      ],
+      "19": [
+        "./ucc-catalogue-base-19.js"
+      ],
+      "20": [
+        "./ucc-catalogue-base-20.js"
+      ],
+      "21": [
+        "./ucc-catalogue-base-21.js"
+      ],
+      "22": [
+        "./ucc-catalogue-base-22.js"
+      ],
+      "23": [
+        "./ucc-catalogue-base-23.js"
+      ],
+      "24": [
+        "./ucc-catalogue-base-24.js"
+      ],
+      "25": [
+        "./ucc-catalogue-base-25.js"
+      ],
+      "26": [
+        "./ucc-catalogue-base-26.js"
+      ],
+      "27": [
+        "./ucc-catalogue-base-27.js"
+      ],
+      "28": [
+        "./ucc-catalogue-base-28.js"
+      ],
+      "29": [
+        "./ucc-catalogue-base-29.js"
+      ],
+      "30": [
+        "./ucc-catalogue-base-30.js"
+      ],
+      "31": [
+        "./ucc-catalogue-base-31.js"
+      ],
+      "32": [
+        "./ucc-catalogue-base-32.js"
+      ],
+      "33": [
+        "./ucc-catalogue-base-33.js"
+      ],
+      "34": [
+        "./ucc-catalogue-base-34.js"
+      ],
+      "35": [
+        "./ucc-catalogue-base-35.js"
+      ],
+      "36": [
+        "./ucc-catalogue-base-36.js"
+      ],
+      "37": [
+        "./ucc-catalogue-base-37.js"
+      ],
+      "38": [
+        "./ucc-catalogue-base-38.js"
+      ],
+      "39": [
+        "./ucc-catalogue-base-39.js"
+      ],
+      "40": [
+        "./ucc-catalogue-base-40.js"
+      ],
+      "41": [
+        "./ucc-catalogue-base-41.js"
+      ],
+      "42": [
+        "./ucc-catalogue-base-42.js"
+      ],
+      "43": [
+        "./ucc-catalogue-base-43.js"
+      ],
+      "44": [
+        "./ucc-catalogue-base-44.js"
+      ],
+      "45": [
+        "./ucc-catalogue-base-45.js"
+      ],
+      "46": [
+        "./ucc-catalogue-base-46.js"
+      ],
+      "47": [
+        "./ucc-catalogue-base-47.js"
+      ],
+      "48": [
+        "./ucc-catalogue-base-48.js"
+      ],
+      "49": [
+        "./ucc-catalogue-base-49.js"
+      ],
+      "50": [
+        "./ucc-catalogue-base-50.js"
+      ],
+      "51": [
+        "./ucc-catalogue-base-51.js"
+      ],
+      "52": [
+        "./ucc-catalogue-base-52.js"
+      ],
+      "53": [
+        "./ucc-catalogue-base-53.js"
+      ],
+      "54": [
+        "./ucc-catalogue-base-54.js"
+      ],
+      "55": [
+        "./ucc-catalogue-base-55.js"
+      ],
+      "56": [
+        "./ucc-catalogue-base-56.js"
+      ],
+      "57": [
+        "./ucc-catalogue-base-57.js"
+      ],
+      "58": [
+        "./ucc-catalogue-base-58.js"
+      ],
+      "59": [
+        "./ucc-catalogue-base-59.js"
+      ],
+      "60": [
+        "./ucc-catalogue-base-60.js"
+      ],
+      "61": [
+        "./ucc-catalogue-base-61.js"
+      ],
+      "62": [
+        "./ucc-catalogue-base-62.js"
+      ],
+      "63": [
+        "./ucc-catalogue-base-63.js"
+      ],
+      "08": [
+        "./ucc-catalogue-base-08.js"
+      ],
+      "03": [
+        "./ucc-catalogue-base-03.js"
+      ],
+      "01": [
+        "./ucc-catalogue-base-01.js"
+      ],
+      "09": [
+        "./ucc-catalogue-base-09.js"
+      ],
+      "05": [
+        "./ucc-catalogue-base-05.js"
+      ],
+      "06": [
+        "./ucc-catalogue-base-06.js"
+      ],
+      "00": [
+        "./ucc-catalogue-base-00.js"
+      ],
+      "04": [
+        "./ucc-catalogue-base-04.js"
+      ],
+      "02": [
+        "./ucc-catalogue-base-02.js"
+      ],
+      "07": [
+        "./ucc-catalogue-base-07.js"
+      ]
+    }
+  },
+  "coverage": {
+    "area": "one band; one stack by transpose",
+    "equivalence": "band-preserving cell permutations and digit relabeling",
+    "clueCounts": {
+      "2": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 6,
+        "exactChecked": 6,
+        "uccPatterns": 1,
+        "verifiedExtensionEntries": 0
+      },
+      "3": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 23,
+        "exactChecked": 23,
+        "uccPatterns": 6,
+        "verifiedExtensionEntries": 1
+      },
+      "4": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 115,
+        "exactChecked": 115,
+        "uccPatterns": 22,
+        "verifiedExtensionEntries": 2
+      },
+      "5": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 560,
+        "exactChecked": 560,
+        "uccPatterns": 93,
+        "verifiedExtensionEntries": 16
+      },
+      "6": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 3002,
+        "exactChecked": 3002,
+        "uccPatterns": 243,
+        "verifiedExtensionEntries": 4
+      },
+      "7": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 15185,
+        "exactChecked": 15185,
+        "uccPatterns": 538,
+        "verifiedExtensionEntries": 10
+      },
+      "8": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 75201,
+        "exactChecked": 75201,
+        "uccPatterns": 1091,
+        "verifiedExtensionEntries": 10
+      },
+      "9": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 352345,
+        "exactChecked": 352345,
+        "uccPatterns": 2280,
+        "verifiedExtensionEntries": 33
+      },
+      "10": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 1556206,
+        "exactChecked": 1556206,
+        "uccPatterns": 5303,
+        "verifiedExtensionEntries": 90
+      },
+      "11": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 6369979,
+        "exactChecked": 6369979,
+        "uccPatterns": 16949,
+        "verifiedExtensionEntries": 167
+      },
+      "12": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 23633234,
+        "exactChecked": 23633234,
+        "uccPatterns": 85912,
+        "verifiedExtensionEntries": 298
+      },
+      "13": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 77026068,
+        "exactChecked": 77026068,
+        "uccPatterns": 428767,
+        "verifiedExtensionEntries": 570
+      },
+      "14": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 212853602,
+        "exactChecked": 212853602,
+        "uccPatterns": 1469819,
+        "verifiedExtensionEntries": 1449
+      },
+      "15": {
+        "status": "exhaustive",
+        "area": "one band; one stack by transpose",
+        "canonicalPatterns": 481981800,
+        "exactChecked": 481981800,
+        "uccPatterns": 3249294,
+        "verifiedExtensionEntries": 10809
+      },
+      "16": {
+        "status": "not-enumerated"
+      },
+      "17": {
+        "status": "not-enumerated"
+      },
+      "18": {
+        "status": "not-enumerated"
+      },
+      "19": {
+        "status": "not-enumerated"
+      },
+      "20": {
+        "status": "not-enumerated"
+      },
+      "21": {
+        "status": "not-enumerated"
+      },
+      "22": {
+        "status": "not-enumerated"
+      },
+      "23": {
+        "status": "not-enumerated"
+      },
+      "24": {
+        "status": "not-enumerated"
+      },
+      "25": {
+        "status": "not-enumerated"
+      },
+      "26": {
+        "status": "not-enumerated"
+      },
+      "27": {
+        "status": "not-enumerated"
+      }
+    }
+  }
+}

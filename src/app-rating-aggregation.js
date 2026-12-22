@@ -13,7 +13,7 @@
       }
       return { ...(hardest || unknownRating()),
         category: hardest?.category === 'Unknown' ? 'Unknown' : ratingCategoryForValue(hardest?.value, hardest?.category || 'Unknown'),
-        cycles: (steps || []).length, score: Number(score.toFixed(3)), scoredMoves, source };
+        cycles: (steps || []).length, score: Number(score.toFixed(4)), scoredMoves, source };
     }
 
     function ratingWithSolvedState(rating, solved) {

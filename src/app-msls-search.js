@@ -6,16 +6,19 @@
     const {
       elements, getCandidateGrid, runSearchWorker, setReport,
       setSelectedIndex, render, openReportPanel, setBusy, setStatus,
-      isSearchCancelled
+      isSearchCancelled, label = 'MSLS'
     } = context;
 
     async function run() {
       const searchToken = setBusy(true);
-      setStatus('Searching Multi-Sector Locked Sets...');
-      elements.results.textContent = 'Searching MSLS...';
+      setStatus(`Searching ${label}...`);
+      elements.results.textContent = `Searching ${label}...`;
       try {
         const requestedMin = Math.max(3, Math.min(5, Number(elements.minSize.value) || 3));
         const requestedMax = Math.max(requestedMin, Math.min(5, Number(elements.maxSize.value) || 5));
+        const hsMinDigits = Math.max(2, Math.min(8, Number(elements.hsMinDigits?.value) || 4));
+        const hsMaxDigits = Math.max(hsMinDigits, Math.min(8, Number(elements.hsMaxDigits?.value) || 4));
+        const hsCoverOverlap = Math.max(1, Math.min(4, Number(elements.hsCoverOverlap?.value) || 2));
         const stateBudgetPerSize = Math.max(1000, Math.min(20000000, Number(elements.stateBudget.value) || 5000000));
         const stateBudget = Math.min(50000000, stateBudgetPerSize * requestedMax);
         const resultLimit = Math.max(1, Math.min(50000, Number(elements.resultLimit.value) || 10000));
@@ -23,9 +26,20 @@
         elements.maxSize.value = String(requestedMax);
         elements.stateBudget.value = String(stateBudgetPerSize);
         elements.resultLimit.value = String(resultLimit);
+        if (elements.hsMinDigits) elements.hsMinDigits.value = String(hsMinDigits);
+        if (elements.hsMaxDigits) elements.hsMaxDigits.value = String(hsMaxDigits);
+        if (elements.hsCoverOverlap) elements.hsCoverOverlap.value = String(hsCoverOverlap);
         const report = await runSearchWorker('msls', {
           candidateGrid: getCandidateGrid(),
           options: {
+            includeAhsAhs: true,
+            ahsAhsOptions: {
+              minDigits: hsMinDigits, maxDigits: hsMaxDigits,
+              matchDigitCount: true,
+              minimumAhsIntersections: hsCoverOverlap,
+              maxStatesPerStructure: 3000, maxStructures: 20000,
+              maxStates: 1500000,
+            },
             minBaseSectors: requestedMin,
             minCoverSectors: requestedMin,
             maxBaseSectors: requestedMax,
@@ -45,12 +59,12 @@
         setSelectedIndex(null);
         render();
         openReportPanel(elements.results);
-        setStatus(`MSLS search complete. ${report.results.length} result${report.results.length === 1 ? '' : 's'}.`, report.results.length ? 'ok' : 'warn');
+        setStatus(`${label} search complete. ${report.results.length} result${report.results.length === 1 ? '' : 's'}.`, report.results.length ? 'ok' : 'warn');
       } catch (error) {
         if (isSearchCancelled(error)) return;
-        elements.results.textContent = `Could not search MSLS: ${error.message || error}`;
+        elements.results.textContent = `Could not search ${label}: ${error.message || error}`;
         openReportPanel(elements.results);
-        setStatus('Could not search MSLS.', 'warn');
+        setStatus(`Could not search ${label}.`, 'warn');
       } finally {
         setBusy(false, searchToken);
       }

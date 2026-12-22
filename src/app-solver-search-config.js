@@ -22,13 +22,19 @@
       return solverPhase.moveType(spec, k, category, basicFishMoveType);
     }
 
+    function automaticFishOptions() {
+      const options = getPomFishOptions();
+      options.maxK = Math.min(options.maxK, 2);
+      return options;
+    }
+
     function solverFishOptions(candidateGrid, fixedGrid, moveTypes = null, profile = null) {
       const enabledTechniques = currentSolverMoveTypes(moveTypes);
       return solverPhase.fishOptions(
         candidateGrid,
         fixedGrid,
         enabledTechniques,
-        getPomFishOptions(),
+        automaticFishOptions(),
         core.omissionFishStep,
         solverFishSizes(enabledTechniques, profile?.maxFishSize ?? 4),
       );
@@ -44,7 +50,7 @@
         budget,
         moveTypes: [...currentSolverMoveTypes(profile?.moveTypes)],
         fishOptions: {
-          ...getPomFishOptions(),
+          ...automaticFishOptions(),
           fishSizes: solverFishSizes(profile?.moveTypes, profile?.maxFishSize ?? 4),
         },
         chain: {

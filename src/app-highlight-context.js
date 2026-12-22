@@ -42,7 +42,7 @@
       : Number.isInteger(activeStep?.clauseDigit) ? activeStep.clauseDigit : null;
     const isNonConsecutiveAlsDof = activeStep?.tech === 'non-consecutive-als-dof'
       || activeStep?.tech === 'non-consecutive-als-dof-peer';
-    const isMsls = activeStep?.tech === 'msls';
+    const isMsls = activeStep?.tech === 'msls' || activeStep?.tech === 'msls-hs';
     const mslsBaseCells = new Set(activeStep?.mslsBaseCells || []);
     const mslsCoverCells = new Set(activeStep?.mslsCoverCells || []);
     const mslsCoverAtoms = new Set(activeStep?.mslsCoverAtoms || []);

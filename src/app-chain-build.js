@@ -86,6 +86,23 @@
             maxBranching: 500,
             maxAlsLinks: Number.MAX_SAFE_INTEGER,
           });
+          // Guardian chains use the uniqueness trade proof and its targeted
+          // implication walker. Keep them separate from ordinary AIC links.
+          const uniquenessEnabled = elements.useUniqueness.checked && state.hasUniqueSolution;
+          if (uniquenessEnabled) {
+            try {
+              const report = await actions.runCoreSearch('findUniquenessType9', candidateGrid, {
+                includeAls: includeAlsRcc, strongLinkTypes,
+                maxDepth: 2 * Math.min(8, Math.max(2, Number(elements.chainDepth.value) || 6)),
+              });
+              state.chainReport.uniquenessChains = (report.results || []).filter(record => record.eliminations?.length);
+              state.chainReport.uniquenessUnavailable = report.unsupportedVariants?.length
+                ? 'Guardian chains currently require classic Sudoku' : null;
+            } catch (error) {
+              if (actions.isSearchCancelled(error)) throw error;
+              state.chainReport.uniquenessUnavailable = `Guardian search failed: ${error?.message || error}`;
+            }
+          }
           state.chainReport = { ...state.chainReport, candidateGrid };
 
           state.alsSearchFamily = null;
@@ -102,7 +119,12 @@
           actions.setStatus(
             `Chain BFS complete. ${chains.length} chains with eliminations from ${stats.graphLinks} graph links`
               + ` (strong ${strongLinkTypes.map(type => type + 1).join(',') || 'off'}`
-              + `, ALS_RCC ${includeAlsRcc ? 'on' : 'off'})`
+              + `, ALS_RCC ${includeAlsRcc ? 'on' : 'off'}, uniqueness ${uniquenessEnabled ? 'on' : 'off'})`
+              + (state.chainReport.uniquenessChains?.length
+                ? `; ${state.chainReport.uniquenessChains.length} uniqueness guardian proofs` : '')
+              + (elements.useUniqueness.checked && !state.hasUniqueSolution
+                ? '; uniqueness requires a verified unique solution' : '')
+              + (state.chainReport.uniquenessUnavailable ? `; ${state.chainReport.uniquenessUnavailable}` : '')
               + `${stats.truncated ? `; stopped at ${stats.stopReason}` : ''}. Grid and solving history unchanged.`,
             chains.length ? 'ok' : 'warn',
           );

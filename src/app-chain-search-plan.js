@@ -32,8 +32,9 @@
           addPhase(`barns-${barnsSize}`, [4], {
             includeAls: true,
             maxDepth: 2,
-            alsLinkMode: 'xz-only',
-            alsModuleKinds: ['ALS_XZ'],
+            // B.A.R.N.S. includes both direct ALS-XZ links and the
+            // ALS-to-bivalent traversal form used by XYZ wings.
+            alsModuleKinds: ['ALS_XZ', 'ALS_TRAVERSAL'],
             barnsSize,
             family: 'barns',
           });

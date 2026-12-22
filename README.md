@@ -3,7 +3,7 @@
 StormDoku is an on-line | off-line, browser-first Sudoku solver and analysis
 workbench. It provides a generator, candidates, subsets, fish, chains, and
 structure demonstrator for regular Sudoku 9x9 grids, Sudoku X, Anti-Knight,
-Anti-King, Non-Consecutive, and Windoku. It can load standard puzzles or
+Anti-King, Non-Consecutive, Windoku, and Sukaku. It can load standard puzzles or
 candidate-space data, generate uniquely solvable puzzles, apply the retained
 basic solving cycle, and inspect candidate structures such as subsets, fish,
 links, ALS, AHS, and chains.
@@ -96,7 +96,7 @@ the candidate grid itself may be useful while testing.
 - `P.O.M.` runs a read-only template inspection. It does not alter candidates
   or solving history.
 
-The heavier N x (N + K) fish searches and generator rating passes use a Web
+The heavier n × (n+k) fish searches and generator rating passes use a Web
 Worker. The board, reports, naming, safety checks, and rating display remain
 on the page thread. Local-file copies use a bundled Blob worker so Next Cycle
 and Run All can run the same searches without a server or internet connection.
@@ -150,9 +150,9 @@ for sizes 1 through 4. Results are grouped by size and can be selected for
 grid highlighting. The builders use the current candidate grid and retain the
 ALS/AHS set information used by the report.
 
-### N x (N + K) Fish
+### n × (n+k) Fish
 
-`Find NxN+K Fish` searches the configured digits and sectors. Its settings
+`n × (n+k)` searches the configured digits and sectors. Its settings
 include:
 
 - base size `N` from 1 through 7;
@@ -162,8 +162,8 @@ include:
 - an early-return option.
 
 The report groups results by fish category and size. The saved examples in the
-`Examples` panel include an XY example, a `3x3+2 fish` example, and a
-`4x4+2 fish` example.
+`Examples` panel include an XY example, a `3 × (3+2) fish` example, and a
+`4 × (4+2) fish` example.
 
 ### LS / ALS
 
@@ -260,15 +260,15 @@ ordered ladder:
 2. `Extremely Easy` (`1`-`1.5`): Hidden Single, Naked Single, and Box-Line
    Reduction.
 3. `Very Easy` (`2`): Hidden Pair, Naked Pair, X-Wing, and AIC X-Wing.
-4. `Modestly Easy` (`2.5`-`2.75`): 2x2+K Fish K1, Skyscraper, 2-String Kite,
-   Finned X-Wing, Sashimi X-Wing, Empty Rectangle, and 2x2+K Fish K2.
+4. `Modestly Easy` (`2.5`-`2.75`): 2 × (2+1) Fish, Skyscraper, 2-String Kite,
+   Finned X-Wing, Sashimi X-Wing, Empty Rectangle, and 2 × (2+2) Fish.
 5. `Easy` (`3`): Hidden Triple, Naked Triple, and Swordfish.
 6. `Moderate` (`3.25`-`3.75`): L(1)-Wing, 3x ERI, Dual Empty Rectangle,
-   Rec't Kite, Bridged Empty Rectangle, 3x3+K Fish, B.A.R.N.S. XYZ, and
+   Rec't Kite, Bridged Empty Rectangle, 3 × (3+k) Fish, B.A.R.N.S. XYZ, and
    XY-Wing.
 7. `Tough` (`4`): Hidden Quad, Naked Quad, and Jellyfish.
-8. `Challenging` (`4.25`-`4.75`): 4x4+K Fish K1, 4x ERI, length-4 X-Chain,
-   4x4+K Fish K2, B.A.R.N.S. XYZ Transport, and B.A.R.N.S. WXYZ.
+8. `Challenging` (`4.25`-`4.75`): 4 × (4+1) Fish, 4x ERI, length-4 X-Chain,
+   4 × (4+2) Fish, B.A.R.N.S. XYZ Transport, and B.A.R.N.S. WXYZ.
 9. `Irritating` (`5`-`5.5`): X-Chains above four nodes, ERI Chains above four
    nodes, Remote Pair, XY-Chain, Hidden Remote Pair, Hidden XY-Chain, and
    Hidden XY-Chain Ring. Ring forms receive `+0.5`.

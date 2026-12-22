@@ -7,14 +7,14 @@
 
   function run(givens, variantSettings, runLocalCore) {
     if (global.location?.protocol === 'file:') {
-      return runLocalCore('generate', givens);
+      return variantSettings.sukaku ? runLocalCore('generateSukaku') : runLocalCore('generate', givens);
     }
 
     return new Promise((resolve, reject) => {
       let worker;
       try {
         worker = workerRuntime.createWorker(
-          './src/generator-worker.js?v=20261210-15',
+          './src/generator-worker.js?v=20261221-14',
           { type: 'classic' },
         );
       } catch (error) {

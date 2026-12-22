@@ -113,6 +113,17 @@
     return result;
   }
 
+  function baseTargetTemplatesCover(allTemplates, base, targets) {
+    if (!allTemplates?.length) return false;
+    const baseSet = new Set(base), targetSet = new Set(targets);
+    const baseTemplates = allTemplates.filter(template => template.some(cell => baseSet.has(cell)));
+    return baseTemplates.length > 0 && baseTemplates.every(template => {
+      const inBase = template.some(cell => baseSet.has(cell));
+      const inTarget = template.some(cell => targetSet.has(cell));
+      return !inBase || inTarget;
+    });
+  }
+
   // The same conditional one-digit test is used for singles, mirrors and
   // simultaneous double assignments. An exhausted budget is not a false result.
   function conditionalTemplates(ctx, truths, digits, budget, collect = true) {
@@ -2265,7 +2276,10 @@
         let proofComplete = true;
         for (const digit of baseDigits) {
           const baseTemplates = templatesByBaseDigit.get(digit);
-          if (!baseTemplates.length || baseTemplates.some(template => !template.some(cell => targets.includes(cell)))) {
+          const allTemplates = templatesForDigit(digit);
+          // This proves the implication only when the digit occurs in the
+          // base. Do not assume all possible base digits occur there.
+          if (!baseTemplates.length || !baseTargetTemplatesCover(allTemplates, base, targets)) {
             proofComplete = false; break;
           }
           const targetTemplates = baseTemplates.filter(template => template.some(cell => targets.includes(cell)));
@@ -2285,25 +2299,29 @@
             }
             return true;
           }
-          const targetDigits = targets.map(cell => baseDigits.filter(digit => ctx.domains[cell].includes(digit)));
+          // Targets may hold non-base digits, and separate non-peer targets
+          // may repeat a digit. Neither restriction follows from coverage.
+          const targetDigits = targets.map(cell => ctx.domains[cell]);
           if (targetDigits.some(values => !values.length)) return true;
           const visitTargets = (targetIndex, values) => {
+            const missing = truths.filter(item => !values.includes(item.digit));
+            if (missing.length > targetDigits.length - targetIndex
+              || missing.some(item => !targetDigits.slice(targetIndex).some(ds => ds.includes(item.digit)))) return true;
             if (targetIndex === targetDigits.length) {
               const baseValues = truths.map(item => item.digit);
-              const represented = new Set([...baseValues, ...values]);
-              if (!baseDigits.every(digit => represented.has(digit))) return;
+              if (!baseValues.every(digit => values.includes(digit))) return;
               if (++checks > limit) return false;
               const candidate = [...truths, ...targets.map((cell, index) => ({ cell, digit: values[index] }))];
               if (ctx.feasible(candidate)) models.push(candidate);
               return true;
             }
             for (const digit of targetDigits[targetIndex]) {
-              if (values.includes(digit)) continue;
+              if (values.some((value, index) => value === digit && ctx.peers[targets[index]].has(targets[targetIndex]))) continue;
               if (visitTargets(targetIndex + 1, [...values, digit]) === false) return false;
             }
             return true;
           };
-          visitTargets(0, []);
+          if (visitTargets(0, []) === false) return false;
           /*
            * The old implementation explicitly enumerated two target values.
            * The recursive form above is the same test generalized to one to
@@ -2328,10 +2346,12 @@
         }
         const knownDigits = baseDigits.filter(digit => models.every(model => model.some(item => item.digit === digit)));
         for (const digit of knownDigits) {
+          const lockedInBase = models.every(model => model.some(item => item.digit === digit && base.includes(item.cell)));
+          const lockedInTargets = models.every(model => model.some(item => item.digit === digit && targets.includes(item.cell)));
           for (const cell of empty) if (!base.includes(cell) && !targets.includes(cell)
-            && ctx.domains[cell].includes(digit) && base.every(source => ctx.peers[cell].has(source))) eliminations.push({ cell, digit });
+            && lockedInBase && ctx.domains[cell].includes(digit) && base.every(source => ctx.peers[cell].has(source))) eliminations.push({ cell, digit });
           for (const cell of empty) if (!base.includes(cell) && !targets.includes(cell)
-            && ctx.domains[cell].includes(digit) && targets.every(source => ctx.peers[cell].has(source))) eliminations.push({ cell, digit });
+            && lockedInTargets && ctx.domains[cell].includes(digit) && targets.every(source => ctx.peers[cell].has(source))) eliminations.push({ cell, digit });
         }
         const unique = atoms(eliminations);
         if (!unique.length) continue;
@@ -2344,7 +2364,7 @@
           mirrorCells: [], covers: [], houseChecks: [], legalAssignments: models.length, knownDigits,
           plainProof: { rule: 'Champagne Exocet', digits: digitProof,
             baseCellCount: base.length, targetCellCount: targets.length,
-            assignmentRule: 'distinct base and target values; every base digit represented',
+            assignmentRule: 'each assigned base digit reaches a target',
             representedDigits: baseDigits.filter(digit => models.every(model =>
               model.some(item => item.digit === digit && (base.includes(item.cell) || targets.includes(item.cell))))),
             targetCoverage: baseDigits.map(digit => ({ digit,
@@ -2645,8 +2665,11 @@
       (record.base || []).length > 2 ? 'multi' : 'single',
     ].join('|');
     const theoryKeys = new Set(theoryRecords.map(proofKey));
+    const theoryRemovals = new Set(theoryRecords.flatMap(record =>
+      (record.eliminations || []).map(coverAtomKey)));
     const fallbackRecords = primaryRecords.filter(record => !isTheoryProof(record)
-      && !theoryKeys.has(proofKey(record)));
+      && !theoryKeys.has(proofKey(record))
+      && !(record.eliminations?.length && record.eliminations.every(item => theoryRemovals.has(coverAtomKey(item)))));
     const output = [
       ...theoryRecords,
       ...fallbackRecords,
@@ -3749,6 +3772,6 @@
     }
   }
   function rowsOther(targetRow, baseRow, band) { return band * 9 + 3 - targetRow - baseRow; }
-  core.exocet = { find, findAlsAhsExocet, findInverseExocet, plainExocetLayout, coverHouses, analyze, combine, createContext, classify, deadlyRectangle, xRegionProofs, lockedTargetPairs, digitTemplates, conditionalTemplates,
+  core.exocet = { find, findAlsAhsExocet, findInverseExocet, plainExocetLayout, coverHouses, analyze, combine, createContext, classify, deadlyRectangle, xRegionProofs, lockedTargetPairs, digitTemplates, conditionalTemplates, baseTargetTemplatesCover,
     directRules, crossHouseAssignments, verifyUnavoidableFootprints, verifyBivalveComplement, unavoidableWitness };
 })(typeof window !== 'undefined' ? window : globalThis);

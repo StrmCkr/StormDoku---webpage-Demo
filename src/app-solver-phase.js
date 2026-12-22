@@ -12,6 +12,7 @@
     if (phase.kind === 'als-dof-chain') return enabledTypes.has('als-dof-chain');
     if (phase.kind === 'ahs-dof-chain') return enabledTypes.has('ahs-dof-chain');
     if (phase.kind === 'msls') return enabledTypes.has('msls');
+    if (phase.kind === 'exocet' || phase.kind === 'uniqueness') return enabledTypes.has(phase.kind);
     if (phase.kind === 'chain') {
       return phase.requiredTypes.every(type => enabledTypes.has(type))
         || (phase.requiredTypes.includes('chains')
@@ -154,10 +155,23 @@
     ahsCellPasses,
     ahsMaxCells,
   } = {}) {
-    const alsPasses = alsCellPasses(phase, profile);
+    const plannedAlsPasses = alsCellPasses(phase, profile);
+    // Keep the single-cell ALS in each cumulative ALS-XY inventory.
+    const alsPasses = phase.family === 'als-xy' && plannedAlsPasses[0] > 1
+      ? [1, ...plannedAlsPasses]
+      : plannedAlsPasses;
     const ahsPasses = ahsCellPasses(phase, profile);
     const hasAls = alsPasses.some(value => value != null);
     const hasAhs = ahsPasses.some(value => value != null);
+    // A direct size-N B.A.R.N.S. is a disjoint pair whose cell counts sum to N.
+    if (phase.family === 'barns' && phase.barnsSize >= 2 && hasAls && !hasAhs) {
+      const sizes = new Set([1, ...alsPasses]);
+      const alsCellCounts = [...sizes].filter(size => size < phase.barnsSize
+        && sizes.has(phase.barnsSize - size));
+      return alsCellCounts.length
+        ? [{ alsMaxDigits: phase.barnsSize, alsCellCounts, ahsMaxDigits: null, ahsMaxCells: null }]
+        : [];
+    }
     const maxCells = ahsMaxCells(phase, profile);
     const ahsCellsForDigits = digits => maxCells == null
       ? null

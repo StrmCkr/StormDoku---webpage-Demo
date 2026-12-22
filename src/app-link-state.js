@@ -4,6 +4,7 @@
 
   function create({ variantSettings, variantInputs }) {
     const variantUrlNames = {
+      sukaku: 'sukaku',
       diagonal: 'diagonal',
       antiDiagonal: 'anti-diagonal',
       windoku: 'windoku',
@@ -32,6 +33,7 @@
         ?? hashParams?.get('variants') ?? hashParams?.get('variant');
       if (value == null) return false;
       const variantAliases = new Map([
+        ['sukaku', 'sukaku'],
         ['diagonal', 'diagonal'],
         ['antidiagonal', 'antiDiagonal'],
         ['windoku', 'windoku'],

@@ -209,10 +209,23 @@
     return ERI_OFFSETS[box]?.[offsetIndex] || [];
   }
 
+  function candidatesFitOneMiniSector(unitCells, candidateCells) {
+    if (!candidateCells.length) return false;
+    const rows = [...new Set(unitCells.map(cell => core.Rx[cell]))];
+    if (rows.some(row => candidateCells.every(cell => core.Rx[cell] === row))) return true;
+    const cols = [...new Set(unitCells.map(cell => core.Cy[cell]))];
+    return cols.some(col => candidateCells.every(cell => core.Cy[cell] === col));
+  }
+
   function eriGeometries(box, digitCells, digit, requireCount) {
     const boxSector = 18 + box;
     const boxCells = intersection(core.UNITS[boxSector], digitCells[digit]);
     if (requireCount && (boxCells.length < 4 || boxCells.length >= 6)) return [];
+    // The one-mini-sector case is already an ordinary sector link, not an
+    // ERI. Keep this structural check separate from the optional count filter:
+    // ERI chains include smaller footprints, but still require candidates in
+    // more than one row/column mini-sector of the box.
+    if (candidatesFitOneMiniSector(core.UNITS[boxSector], boxCells)) return [];
 
     const geometries = [];
     const boxRowStart = Math.floor(box / 3) * 3;
@@ -259,6 +272,7 @@
 
     const unitDigitCells = intersection(unit, digitCells[digit]);
     if (requireCount && (unitDigitCells.length < 4 || unitDigitCells.length >= 6)) return [];
+    if (candidatesFitOneMiniSector(unit, unitDigitCells)) return [];
 
     const geometries = [];
     for (const row of rows) {
@@ -529,6 +543,7 @@
       .sort((left, right) =>
         (left.uncoveredCells?.length ?? left.triggerCells?.length ?? 99)
           - (right.uncoveredCells?.length ?? right.triggerCells?.length ?? 99)
+        || Number(Boolean(right.cells?.length)) - Number(Boolean(left.cells?.length))
         || Number(left.digit) - Number(right.digit)
         || Number(left.size) - Number(right.size)
         || Number(left.k) - Number(right.k)
@@ -539,7 +554,7 @@
       const digit = Number(report.digit);
       const fishCells = [...new Set(report.fishCells || report.vertices || [])]
         .filter(cell => (cand[cell] || []).includes(digit));
-      if (!digit || !fishCells.length || !report.cells?.length) continue;
+      if (!digit || !fishCells.length) continue;
 
       const vertexSet = new Set(fishCells);
       const nextCycleCells = new Set([
@@ -563,9 +578,8 @@
               other.join(',') === group.join(',')) === index),
         ];
 
-      const fishElims = [...new Set(report.cells)]
+      const fishElims = [...new Set(report.cells || [])]
         .filter(cell => (cand[cell] || []).includes(digit));
-      if (!fishElims.length) continue;
       for (const extraGroup of extraGroups) {
         addUnique(buckets, seen, {
           id: nextStrongLinkId++,
@@ -579,7 +593,7 @@
           linkDigits: [digit],
           startCellsSector: sectorMap(digit - 1, extraGroup),
           linkCellsSector: sectorMap(digit - 1, fishCells),
-          startDigitSwapAvailable: [],
+          startDigitSwapAvailable: swapDigits(cand, digit, extraGroup),
           endDigitSwapAvailable: [],
           potentialElimStart: { [digit]: peerPotentialEliminations(cand, digit, extraGroup) },
           potentialElimEnd: { [digit]: fishElims },
@@ -2869,8 +2883,14 @@
           assign(targetKey, true);
           while (queue.length && !contradiction) {
             const [key, truth] = queue.shift();
-            const node = nodeInfo.get(key) || componentNodesByKey.get(key);
-            if (!node) continue;
+            // The proposed elimination candidate is intentionally outside
+            // the coloured component.  Keep it as a real candidate while
+            // checking the assumption so it can contradict coloured peers;
+            // looking up only graph nodes silently ignored this target and
+            // removed valid multi-colouring eliminations.
+            const parsed = key.split(':').map(Number);
+            const node = nodeInfo.get(key) || componentNodesByKey.get(key)
+              || { cell: parsed[0], digit: parsed[1] };
             if (truth) {
               for (const other of componentNodes) {
                 const otherKey = atomKey(other.cell, other.digit);

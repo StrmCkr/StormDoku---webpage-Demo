@@ -14,6 +14,7 @@
     findSolverAlsDofChainMove, findSolverAlsDofChainMoveInWorker,
     findSolverAhsDofChainMove, findSolverAhsDofChainMoveInWorker,
     findSolverMslsMove, findSolverMslsMoveInWorker,
+    findAdvancedMove,
     directSolverPhaseStep, directSolverPhaseStepInWorker,
     runSearchWorker, getAlsDofMaxDigits, getAlsDofMaxAuxiliary,
   }) {
@@ -94,6 +95,12 @@
           if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
           const ahsDofChain = findSolverAhsDofChainMove(candidateGrid, budget, profile);
           if (ahsDofChain?.step) return ahsDofChain;
+          continue;
+        }
+        if (phase.kind === 'exocet' || phase.kind === 'uniqueness') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = findAdvancedMove(phase, candidateGrid, fixedGrid, profile, false, expectedSolution);
+          if (move?.step) return move;
           continue;
         }
         if (phase.kind === 'msls') {
@@ -214,6 +221,12 @@
           if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
           const ahsDofChain = await findSolverAhsDofChainMoveInWorker(candidateGrid, budget, profile);
           if (ahsDofChain?.step) return ahsDofChain;
+          continue;
+        }
+        if (phase.kind === 'exocet' || phase.kind === 'uniqueness') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = await findAdvancedMove(phase, candidateGrid, fixedGrid, profile, true, expectedSolution);
+          if (move?.step) return move;
           continue;
         }
         if (phase.kind === 'msls') {

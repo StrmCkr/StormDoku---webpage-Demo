@@ -267,18 +267,24 @@
               : [['reverse', 'Reverse-BUG'], ['reverse-lite', 'Reverse-BUG-Lite']])
             : lite ? (type ? [['type-' + type, label]] : [['lite', 'B.U.G.-Lite']])
             : type ? [['type-' + type, label]]
-            : [['1', 'B.U.G +1'], ['n', 'B.U.G +n'], ['lite', 'B.U.G -Lite']];
+            : [['1', 'B.U.G +1'], ['n', 'B.U.G +n']];
           for (const [mode, label] of searches) {
             const report = await actions.runSearchWorker(qiu ? 'qiu-deadly-pattern-' + mode : avoidable ? 'avoidable-bug' : grave ? mode : reverse
               ? mode.startsWith('reverse-type-') ? 'reverse-bug-type-' + type
                 : mode === 'reverse-lite' ? 'reverse-bug-lite' : 'reverse-bug' : 'bug-' + mode, {
               candidateGrid, grid: state.grid, givens: state.originalGivens, originalGivens, fixedGrid,
               avoidableType: avoidable ? mode : undefined,
+              bugScope: !qiu && !avoidable && !grave && !reverse ? (lite ? 'lite' : 'full') : undefined,
               maxN: Math.max(1, Math.min(100, Number(document.getElementById('bugMaxN')?.value) || 14)),
               maxStates: qiu ? 250000 : 16000,
             });
             if (gridKey() !== key) return;
-            reports[mode] = { ...report, name: label, gridKey: key };
+            const scoped = !qiu && !avoidable && !grave && !reverse
+              ? { ...report, results: (report.results || []).filter(record => lite
+                ? record.tech === 'bug-lite' || record.isLite === true
+                : record.tech !== 'bug-lite' && record.isLite !== true) }
+              : report;
+            reports[mode] = { ...scoped, name: label, gridKey: key };
           }
           state.reports = reports;
           render();

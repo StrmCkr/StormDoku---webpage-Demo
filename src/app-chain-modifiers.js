@@ -2,7 +2,7 @@
 (function installChainModifiers(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
-  function create(getModuleSubsets) {
+  function create(getModuleSubsets, fishScoreForSize) {
     const linkModifiers = Object.freeze({ 0: 0.01, 1: 0.03, 2: 0.04, 3: 0.05, 4: 0.06 });
 
     function chainAlsRccDigitModifier(chain) {
@@ -39,6 +39,13 @@
     function chainLinkScoreModifier(chain) {
       let modifier = chainAlsRccDigitModifier(chain) + chainAhsRccCellModifier(chain);
       for (const step of chain?.steps || []) {
+        const construction = step.xorConstruction || step.view?.node?.raw?.xorConstruction;
+        if (construction?.kind === 'almost-fish' && construction.fish) {
+          const { size, k, category } = construction.fish;
+          const fishScore = fishScoreForSize(size, k, category);
+          if (fishScore != null) modifier += fishScore + 0.5;
+          continue;
+        }
         if (step.family !== 'SL') continue;
         const value = linkModifiers[Number(step.linkType)];
         if (value != null) modifier += value;

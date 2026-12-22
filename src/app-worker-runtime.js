@@ -2,6 +2,8 @@
 (function installWorkerRuntime(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
   let offlineSourcePromise = null;
+  const appBuildId = new URL(document.currentScript?.src || document.baseURI, document.baseURI)
+    .searchParams.get('v') || '';
 
   function loadLocalScript(src, globalName, failureMessage) {
     if (global[globalName]) return Promise.resolve(global[globalName]);
@@ -22,8 +24,11 @@
       return Promise.resolve(global.StormDokuSearchWorkerSource);
     }
     if (!offlineSourcePromise) {
+      const offlineCacheBust = document.baseURI.startsWith('file:')
+        ? `&offline=${Date.now()}` : '';
+      const offlineSourcePath = './src/search-worker-source.js?v=20261221-14';
       offlineSourcePromise = loadLocalScript(
-        './src/search-worker-source.js?v=20261210-15',
+        offlineSourcePath + offlineCacheBust,
         'StormDokuSearchWorkerSource',
         'Offline search worker source could not be loaded.',
       );
@@ -35,13 +40,27 @@
     return new URL(path, document.baseURI);
   }
 
+  function versionedUccUrl(filename) {
+    const url = new URL(`./src/${filename}`, document.baseURI);
+    if (appBuildId) url.searchParams.set('v', appBuildId);
+    return url.href;
+  }
+
   function createWorker(path, options = {}) {
     return new Worker(resolveWorkerUrl(path), options);
   }
 
   async function createOfflineWorkerBlobUrl() {
     const source = await loadOfflineWorkerSource();
-    return URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    const uccBase = new URL('./src/', document.baseURI).href;
+    const uccBootstrap = `globalThis.StormDokuUccAssetBase = ${JSON.stringify(uccBase)};\n`
+      + `globalThis.StormDokuUccAssetVersion = ${JSON.stringify(appBuildId)};\n`;
+    const workerSource = uccBootstrap + source
+      .replace('/*__STORM_DOKU_UCC_IMPORTS__*/', `importScripts(
+        ${JSON.stringify(versionedUccUrl('ucc-catalogue-data.js'))},
+        ${JSON.stringify(versionedUccUrl('ucc-catalogue-level-index.js'))},
+      );`);
+    return URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
   }
 
   function withVariantSettings(payload, variantSettings) {
@@ -99,12 +118,28 @@
       try {
         releaseBlobUrl();
         let workerUrl = resolveWorkerUrl(workerPath);
+        let workerOptions = { type: 'classic' };
         if (document.baseURI.startsWith('file:')) {
+          const uccBase = new URL('./src/', document.baseURI).href;
           state.blobUrl = await createOfflineWorkerBlobUrl();
           workerUrl = state.blobUrl;
+          // Also pass the local asset root in WorkerGlobalScope.name. This
+          // survives cases where an existing/cached offline bundle misses the
+          // source bootstrap replacement.
+          workerOptions = { type: 'classic', name: `StormDokuUccAssetBase:${encodeURIComponent(uccBase)}` };
         }
-        state.worker = createWorker(workerUrl, { type: 'classic' });
+        state.worker = createWorker(workerUrl, workerOptions);
         const currentWorker = state.worker;
+        // Initialize worker configuration before any search requests. In
+        // particular, file:// workers have an opaque Blob URL, so U.C.C. must
+        // receive the page-relative catalogue directory explicitly.
+        currentWorker.postMessage({
+          type: 'initialize',
+          payload: {
+            uccAssetBase: new URL('./src/', document.baseURI).href,
+            uccAssetVersion: appBuildId,
+          },
+        });
         currentWorker.onmessage = event => {
           if (state.worker !== currentWorker) return;
           const { id, result, error, type } = event.data || {};
@@ -153,6 +188,13 @@
       const id = ++state.jobId;
       const variantSettings = getVariantSettings?.();
       const workerPayload = withVariantSettings(payload, variantSettings);
+      if (type === 'uniqueness-clue-cover' && workerPayload && typeof workerPayload === 'object') {
+        // Blob workers have an opaque URL and cannot resolve relative U.C.C.
+        // catalogue chunk paths from self.location.href. Pass the page URL's
+        // absolute src directory so lazy imports work in both worker modes.
+        workerPayload.uccAssetBase = new URL('./src/', document.baseURI).href;
+        workerPayload.uccAssetVersion = appBuildId;
+      }
       diagnostics.begin(
         type,
         diagnosticsPayload(workerPayload, options, getActiveHierarchyPhase?.()),

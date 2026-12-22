@@ -36,11 +36,15 @@
         : ref.type === 'col' ? { left: index * one, top: 0, width: one, height: 100 }
           : { left: (index % 3) * (100 / 3), top: Math.floor(index / 3) * (100 / 3), width: 100 / 3, height: 100 / 3 });
     }
-    function renderSectorFrames(ref) {
+    function renderSectorFrames(ref, role) {
       for (const rect of sectorFrameRects(ref)) {
         const frame = document.createElement('div'); frame.className = 'sector-frame';
-        frame.style.left = `${rect.left}%`; frame.style.top = `${rect.top}%`;
-        frame.style.width = `${rect.width}%`; frame.style.height = `${rect.height}%`;
+        if (role) frame.classList.add(role);
+        const inset = role === 'fish-alternate-frame' ? 4 : role === 'fish-primary-frame' ? 2 : 0;
+        frame.style.left = `calc(${rect.left}% + ${inset}px)`;
+        frame.style.top = `calc(${rect.top}% + ${inset}px)`;
+        frame.style.width = `calc(${rect.width}% - ${2 * inset}px)`;
+        frame.style.height = `calc(${rect.height}% - ${2 * inset}px)`;
         boardEl.appendChild(frame);
       }
     }

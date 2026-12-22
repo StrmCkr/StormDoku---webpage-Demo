@@ -8,8 +8,8 @@
       digit: item.digit,
     }));
     return {
-      tech: 'msls',
-      name: 'MSLS',
+      tech: result.model === 'MSLS-HS' ? 'msls-hs' : 'msls',
+      name: result.model === 'MSLS-HS' ? 'MSLS-HS' : 'MSLS',
       desc: core.formatMsls(result),
       elim: { items: eliminations },
       digits: [...new Set((result.links || []).flatMap(link => link.digits || []))],
@@ -23,32 +23,34 @@
   }
 
   function create(context) {
-    const { documentRef, resultsEl, core, getReport, getSelectedIndex, onSelect } = context;
+    const { documentRef, resultsEl, core, getReport, getSelectedIndex, onSelect,
+      label = 'MSLS' } = context;
 
     function render() {
       resultsEl.textContent = '';
       const report = getReport();
       if (!report) {
-        resultsEl.textContent = 'No MSLS search has been run.';
+        resultsEl.textContent = `No ${label} search has been run.`;
         return;
       }
       const results = report.results || [];
       const flagged = results.filter(result => (result.safetyFlags || []).length);
       const summary = documentRef.createElement('p');
-      summary.textContent = `${results.length} MSLS results found.`
-        + (report.stats?.truncated ? ' Search limit reached; results are incomplete.' : '')
+      summary.textContent = `${results.length} ${label} results found.`
+        + (report.stats?.incomplete || report.stats?.truncated
+          ? ' Search reached its structure or state limit; results may be incomplete.' : '')
         + (flagged.length ? ` ${flagged.length} flagged for inspection.` : '');
       resultsEl.appendChild(summary);
       if (!results.length) {
         const empty = documentRef.createElement('p');
-        empty.textContent = 'No MSLS elimination was found.';
+        empty.textContent = `No ${label} elimination was found.`;
         resultsEl.appendChild(empty);
         return;
       }
       const categories = documentRef.createElement('div');
       categories.className = 'chain-categories';
       const groups = new Map();
-      const classOrder = ['MS-AHS', 'MS-LS', 'MS-NS', 'MSLS'];
+      const classOrder = ['MSLS-HS', 'MS-AHS', 'MS-LS', 'MS-NS', 'MSLS'];
       for (const [index, result] of results.slice(0, 500).entries()) {
         const nameClass = String(result.model || 'MSLS');
         const entries = groups.get(nameClass) || [];

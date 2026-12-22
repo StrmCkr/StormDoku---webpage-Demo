@@ -264,7 +264,7 @@
           '(' + item.digit + ') ' + core.cellGroupName(item.targets || [])).join('; ');
         return recordLabel(record) + ': (' + record.digits.join('') + ') ALS DOF '
           + record.alsProof.dof + ': ' + core.cellGroupName(record.base) + ' {'
-          + record.digits.join('') + '}' + targets + '; digit-template proof: every base digit reaches a target; '
+          + record.digits.join('') + '}' + targets + '; each digit placed in the base must reach a target; '
           + record.legalAssignments + ' compatible assignments'
           + assignment
           + (coverage ? '; target coverage {' + coverage + '}' : '')
@@ -272,7 +272,7 @@
           + core.formatRemovals(record.eliminations);
       }
       return recordLabel(record) + ': (' + record.digits.join('') + ') Base '
-        + core.cellGroupName(record.base) + targets + '; digit-template proof: every base digit reaches a target; '
+        + core.cellGroupName(record.base) + targets + '; each digit placed in the base must reach a target; '
         + record.legalAssignments + ' compatible assignments => '
         + core.formatRemovals(record.eliminations);
     }

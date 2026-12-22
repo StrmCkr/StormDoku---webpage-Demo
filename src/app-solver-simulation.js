@@ -27,6 +27,7 @@
     ) {
       const simulationCand = core.allCandidates(grid);
       const simulationGrid = [...grid];
+      const simulationProfile = { ...profile, originalGivens: [...grid] };
       const steps = [];
       const maxCycles = 100;
       let useWorker = !getSearchWorkerDisabled();
@@ -39,7 +40,7 @@
               simulationCand,
               simulationGrid,
               expectedSolution,
-              profile,
+              simulationProfile,
               'generator',
             );
           } catch (error) {
@@ -53,7 +54,7 @@
               simulationGrid,
               'generator',
               expectedSolution,
-              profile,
+              simulationProfile,
             );
           }
         } else {
@@ -62,7 +63,7 @@
             simulationGrid,
             'generator',
             expectedSolution,
-            profile,
+            simulationProfile,
           );
         }
         if (!choice?.step) break;

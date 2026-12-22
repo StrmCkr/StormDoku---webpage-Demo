@@ -212,7 +212,7 @@
           mark.classList.add('uniqueness-external-guard-digit');
           mark.title = highlights.doubleGuardianPreview ? 'Double Guardian seat' : 'External Unique Rectangle guardian';
         }
-        const guardianMatching = highlights.guardianSeatPreview?.houseSeats.get(atomKey);
+        const guardianMatching = highlights.guardianSeatPreview?.houseSeats?.get(atomKey);
         if (hasCandidate && guardianMatching?.length) {
           const names = guardianMatching.map(unit => `${'rcb'[Math.floor(unit / 9)]}${unit % 9 + 1}`);
           mark.title = [mark.title, `House matching under the trial: ${names.join(', ')}`]

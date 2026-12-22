@@ -254,20 +254,24 @@
       if (lastMan) return lastMan;
     }
 
-    if (isEnabled('box-line') || isEnabled('pointing') || isEnabled('claiming')) {
-      const boxLine = typeof core.boxLineStep === 'function' ? core.boxLineStep(cand) : null;
-      if (boxLine && (!enabled || isEnabled('box-line') || isEnabled('pointing') || isEnabled('claiming'))) {
-        return boxLine;
-      }
+    // Singles outrank Box–Line Reduction in the solver hierarchy. A hidden
+    // single can also be described as a one-cell locked subset, so running
+    // BLR first mislabels (and consumes) that placement before it is seen as
+    // a single.
+    for (const [kind, type, size] of subsetKinds.filter(entry => entry[2] === 1)) {
+      if (!isEnabled(type)) continue;
+      const report = subsetStep(cand, { ...options, kind, size });
+      if (report) return report;
     }
 
-    for (const [kind, type, size] of subsetKinds) {
+    if (isEnabled('box-line') || isEnabled('pointing') || isEnabled('claiming')) {
+      const boxLine = typeof core.boxLineStep === 'function' ? core.boxLineStep(cand) : null;
+      if (boxLine) return boxLine;
+    }
+
+    for (const [kind, type, size] of subsetKinds.filter(entry => entry[2] !== 1)) {
       if (!isEnabled(type)) continue;
-      const report = subsetStep(cand, {
-        ...options,
-        kind,
-        size,
-      });
+      const report = subsetStep(cand, { ...options, kind, size });
       if (report) return report;
     }
 

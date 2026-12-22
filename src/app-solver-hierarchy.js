@@ -3,6 +3,8 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
     function build(profile = null) {
+      // An unrestricted plan includes every tier, including guarded tiers.
+      profile = profile || { maxRank: Infinity, maxDepth: 8 };
       const phases = [];
       const addDirect = (name, methods) => phases.push({
         name,
@@ -260,7 +262,7 @@
           minDepth: 3,
           requireAls: true,
           requireMixed: true,
-          alsCellCount: 2,
+          alsCellCounts: [1, 2],
           barnsSize: 3,
           family: 'barns-transport',
           requiredTypes: ['chains', 'barns-transport'],
@@ -273,10 +275,6 @@
           minDepth: 2,
           requireAls: true,
           requireMixed: false,
-          alsCellCount: 2,
-          alsMaxDigits: 3,
-          alsMaxSizeDOF: 1,
-          alsMaxSizeFox: 3,
           alsLinkMode: 'xz-only',
           alsModuleKinds: ['ALS_XZ'],
           barnsSize: 4,
@@ -950,6 +948,13 @@
         });
       }
       if (profile?.maxRank == null || profile.maxRank >= 170) addMsls('ascendant-msls-family');
+      if (profile?.maxRank == null || profile.maxRank >= 170) {
+        for (const mode of ['Plain', 'Plain-Almost', 'Inverse', 'Inverse-Almost', 'Complex',
+          'JR', 'JE', 'SR', 'Weak', 'Complex-David', 'Almost']) {
+          if (profile?.maxRank != null && globalThis.StormDokuAdvancedFamilies.rankForScore(globalThis.StormDokuAdvancedFamilies.score('exocet', mode)) > profile.maxRank) continue;
+          phases.push({ name: 'exocet-' + mode, kind: 'exocet', mode });
+        }
+      }
       if (profile?.maxRank == null || profile.maxRank >= 180) {
         addAlsDofChain('transcendent-als-dof-chain-family');
         addAhsDofChain('transcendent-ahs-dof-chain-family');
@@ -960,6 +965,30 @@
       }
       if (profile?.maxRank == null || profile.maxRank >= 200) {
         addAlsHydra('unfathomable-als-hydra-chains');
+      }
+
+      // Place each uniqueness search after the comparable existing tier.
+      // Keep the existing technique order within each tier intact.
+      const families = globalThis.StormDokuAdvancedFamilies;
+      const tiers = [[40, 'easy-'], [50, 'moderate-'], [60, 'tough-'],
+        [70, 'challenging-'], [80, 'irritating-'], [90, 'frustrating-'],
+        [100, 'hard-'], [110, 'demanding-'], [120, 'expert-'], [130, 'brutal-'],
+        [140, 'fiendish-'], [150, 'nightmare-'], [160, 'abyssal-'],
+        [170, 'ascendant-'], [180, 'transcendent-'], [190, 'singularity-'], [200, 'unfathomable-']];
+      for (const [rank, prefix] of tiers) {
+        if (profile?.maxRank != null && rank > profile.maxRank) continue;
+        const modes = families.uniqueModes.filter(mode =>
+          families.rankForScore(families.score('uniqueness', mode)) === rank);
+        if (!modes.length) continue;
+        let last = -1;
+        for (let i = 0; i < phases.length; i++) {
+          if (phases[i].name.startsWith(prefix)) last = i;
+        }
+        // A tier without its own existing phases follows the preceding tier.
+        if (last < 0) continue;
+        phases.splice(last + 1, 0, ...modes.map(mode => ({
+          name: 'uniqueness-' + mode, kind: 'uniqueness', mode,
+        })));
       }
 
       return phases.filter(phase => {

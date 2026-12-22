@@ -23,7 +23,7 @@
     function ratingForChain(chain, step = chain) {
       if (!chain) return unknownRating(step?.desc || '');
 
-      const fullName = normalizedChainStructureName(chain);
+      const fullName = normalizedChainStructureName(chain).replace(/\s*\+\s*AF\b/i, '');
       const hierarchyPhase = String(
         step?.hierarchyPhase || chain?.hierarchyPhase || '',
       ).toLowerCase();

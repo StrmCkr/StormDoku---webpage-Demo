@@ -11,6 +11,9 @@
     chainLocationDedupe,
   }) {
     function chainFolderInfos(chain) {
+      if ((chain.steps || []).some(step => step.xorConstruction?.kind === 'almost-fish')) {
+        return [{ family: 'A.I.C + AF', path: [] }];
+      }
       const eriCount = chainEriCount(chain);
       const primary = chainFolderInfo(chain);
       const locations = [];

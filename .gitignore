@@ -24,3 +24,20 @@ Thumbs.db
 /generator-benchmark-results*/
 /scripts/*generator-benchmark*.cjs
 /scripts/*marionette*.cjs
+/data/ucc-checkpoints/
+# The 886 MB source seed dump is local catalogue-build input; the generated,
+# chunked runtime catalogue and compact manifest are the published artifacts.
+/data/ucc/catalogue-seeds.json
+
+# Local U.C.C. enumeration and resumable catalogue maintenance tools.
+# The chunked runtime catalogue, compact manifest, and CI checks remain tracked.
+/scripts/enumerate-ucc-level.js
+/scripts/enumerate-ucc-patterns-parallel.js
+/scripts/extend-ucc-catalogue.js
+/scripts/finish-ucc-level.js
+/scripts/merge-ucc-stream.js
+/scripts/refresh-ucc-catalogue-incremental.js
+/scripts/run-ucc-level.js
+/scripts/update-ucc-catalogue-incremental.js
+/scripts/check-ucc-level-parallel.js
+/scripts/check-ucc-stream.js

@@ -9,6 +9,7 @@ function documentMock() {
     const classes = new Set();
     let text = '';
     return { ownerDocument: doc, children: [], attributes: {},
+      style: { setProperty() {}, removeProperty() {} },
       get className() { return [...classes].join(' '); },
       set className(value) { classes.clear(); for (const name of value.split(' ').filter(Boolean)) classes.add(name); },
       classList: { add(...values) { values.forEach(value => classes.add(value)); }, contains: value => classes.has(value) },
@@ -25,7 +26,7 @@ function checkRendering(record, marks, grid) {
   const removed = new Set(step.elim.items.map(item => item.cell + ':' + item.digit));
   const neutral = new Map();
   const highlights = new Proxy({ exocetPreview: step.exocetPreview, removedMarks: removed,
-    symmetryPreview: null, hydraChains: [] }, { get(target, key) {
+    symmetryPreview: null, doubleGuardianPreview: null, guardianSeatPreview: null, hydraChains: [] }, { get(target, key) {
     if (key in target) return target[key];
     return String(key).startsWith('is') ? false : neutral;
   } });
@@ -141,7 +142,7 @@ function checkRendering(record, marks, grid) {
 }
 function checkProofSwitch(first,second,marks,grid) {
   const previews=[first,second].map(record=>app.exocetSearch.stepFromRecord(record,marks,grid,'proof').exocetPreview);
-  const neutral=new Map(),highlights=new Proxy({exocetPreview:previews[0],symmetryPreview:null,hydraChains:[]},{get(target,key){
+  const neutral=new Map(),highlights=new Proxy({exocetPreview:previews[0],symmetryPreview:null,doubleGuardianPreview:null,guardianSeatPreview:null,hydraChains:[]},{get(target,key){
     return key in target?target[key]:String(key).startsWith('is')?false:neutral;
   }});
   const doc=documentMock(),elements=Array.from({length:81},()=>doc.createElement('div'));

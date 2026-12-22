@@ -14,6 +14,7 @@
       actions.fishControls.syncVariantSectors(true);
       actions.fishControls.renderSectorGrid('baseSectors');
       actions.fishControls.renderSectorGrid('coverSectors');
+      if (state.variantSettings.sukaku) return actions.applySukaku();
       state.cand = actions.allCandidates(state.puzzle);
       state.solution = actions.solveFully(state.puzzle);
       actions.resetAnalysisAfterPlayerEdit();

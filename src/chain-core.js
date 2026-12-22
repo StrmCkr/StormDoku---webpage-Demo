@@ -1861,11 +1861,14 @@
     if (!weak || weak.modular || weak.digit == null || weak.weakType === LOCAL_WEAK) return;
     const left = leftView.exit;
     const right = rightView.entry;
-    const endpoints = sortedUnique([...(left.cells || []), ...(right.cells || [])]);
+    const excludesCell = (view, side, cell) =>
+      view.node.raw?.xorConstruction?.kind === 'almost-fish'
+        ? (side.potentialElimByDigit[weak.digit] || []).includes(cell)
+        : side.cells.every(endpoint => endpoint !== cell && core.peersOf(endpoint).includes(cell));
     const cells = cand
       .map((values, cell) => ({ values, cell }))
       .filter(({ values, cell }) => values.includes(weak.digit)
-        && endpoints.every(endpoint => endpoint !== cell && core.peersOf(endpoint).includes(cell)))
+        && excludesCell(leftView, left, cell) && excludesCell(rightView, right, cell))
       .map(({ cell }) => cell);
     addElimination(out, cand, weak.digit, cells, 'weak-link');
   }
@@ -2282,6 +2285,9 @@
       originSectors: [...step.view.node.originSector],
       moduleLabel: moduleLabelForView(step.view, module),
       module,
+      ...(raw.xorConstruction?.kind === 'almost-fish' ? {
+        xorConstruction: raw.xorConstruction,
+      } : {}),
       ...(step.view.node.family === 'ALS' ? {
         alsNodeIds: [raw.LS_L?.uniqueID, raw.LS_R?.uniqueID, raw.standaloneEntrySubset?.uniqueID]
           .filter(id => id != null),
@@ -3315,8 +3321,11 @@
     const publicDepth = logicalDepth(logicalSteps);
     const eriSubclass = terminalStructureName
       || classifyEriWingSubclass(publicSteps);
-    const structureName = terminalStructureName
-      || classifyChain(publicSteps, publicIsRing, ringWeak?.digit ?? null, publicDepth);
+    const hasAlmostFish = publicSteps.some(step => step.xorConstruction?.kind === 'almost-fish');
+    const structureName = hasAlmostFish
+      ? `AIC + AF${publicIsRing ? ' Ring' : ''}`
+      : terminalStructureName
+        || classifyChain(publicSteps, publicIsRing, ringWeak?.digit ?? null, publicDepth);
     const terminalFamily = eriSubclass ? 'Local - Wing | Ring' : null;
     const terminalWing = eriSubclass ? (isRing ? 'Ring' : 'Wing') : null;
     const terminalRank = eriSubclass ? 'L(1)' : null;
@@ -3329,7 +3338,13 @@
       structureName, isRing: publicIsRing, ringClosureDigit,
       steps: publicSteps, eliminations,
     });
-    const proof = rendered.split(' => ')[0].replace(/^[^:]+:\s*/, '');
+    const renderedProof = rendered.split(' => ')[0].replace(/^[^:]+:\s*/, '');
+    // Eureka compresses a same-cell NAND to (a-b). Reversing the walk
+    // prints (b-a), so normalize its digit order for AF proof identity.
+    const proof = hasAlmostFish
+      ? renderedProof.replace(/\((\d+)-(\d+)\)/g, (_, left, right) =>
+        `(${[left, right].sort().join('-')})`)
+      : renderedProof;
     const units = proof.split(' - ').map(unit => unit
       .replace(/\((\d+)=(\d+)\)/g, (_, left, right) =>
         `(${[left, right].sort().join('=')})`)
@@ -4437,25 +4452,26 @@
   }
 
   function appendStepEureka(nodes, connectors, step, index) {
-    const almostFish = step.view?.node?.raw?.xorConstruction;
+    const almostFish = step.xorConstruction || step.view?.node?.raw?.xorConstruction;
     if (almostFish?.kind === 'almost-fish') {
       const digit = Number(almostFish.digit);
       const extraCells = almostFish.extraCells || [];
-      const fishCells = almostFish.fishCells || [];
       const fish = almostFish.fish || {};
-      const fishLabel = fish.name
-        ? ` [${fish.name}: ${core.sectorGroupName(fish.baseSectors || [])}`
-          + ` / ${core.sectorGroupName(fish.coverSectors || [])}]`
-        : '';
+      // The fish side is a structural node, not the elimination list.  Keep
+      // its base/cover sectors attached to that node in both orientations of
+      // the XOR link.  Previously the label was only added when the extra
+      // cell was the entry side, which made the same link look like an
+      // unexplained cell-to-cell strong link when entered from the fish side.
+      const fishUnit = {
+        text: `(${digit})[${core.sectorGroupName(fish.baseSectors || [])}/${core.sectorGroupName(fish.coverSectors || [])}]`,
+      };
+      const extraUnit = {
+        text: `(${eurekaDigitsText([digit])})${core.cellGroupName(extraCells)}`,
+      };
       const entryIsExtra = (step.entry?.cells || []).some(cell => extraCells.includes(cell));
-      const left = entryIsExtra ? extraCells : fishCells;
-      const right = entryIsExtra ? fishCells : extraCells;
-      pushEurekaUnit(nodes, connectors, {
-        text: `(${eurekaDigitsText([digit])})${core.cellGroupName(left)}`,
-      }, index === 0 ? null : '-');
-      pushEurekaUnit(nodes, connectors, {
-        text: `(${eurekaDigitsText([digit])})${core.cellGroupName(right)}${entryIsExtra ? fishLabel : ''}`,
-      }, '=');
+      pushEurekaUnit(nodes, connectors, entryIsExtra ? extraUnit : fishUnit,
+        index === 0 ? null : '-');
+      pushEurekaUnit(nodes, connectors, entryIsExtra ? fishUnit : extraUnit, '=');
       return;
     }
     // A standalone ALS/RCC edge is displayed as one ALS node with its

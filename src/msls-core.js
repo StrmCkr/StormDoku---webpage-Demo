@@ -17,6 +17,7 @@
   // variation order.  When a variation is toggled, the same index can refer
   // to a different unit, so geometry caches must not survive that transition.
   const geometryCombinations=new Map(), geometryCells=new Map();
+  const geometryMasks=new Map();
   let houseSignature = houses.map(unit => unit.join(',')).join('|');
   const syncHouses = () => {
     if (!core.UNITS) return;
@@ -25,6 +26,7 @@
     if (nextSignature !== houseSignature) {
       geometryCombinations.clear();
       geometryCells.clear();
+      geometryMasks.clear();
       houseSignature = nextSignature;
     }
     houses = nextHouses;
@@ -218,6 +220,55 @@
       while(mask){ mask&=mask-1n; count++; }
       return count;
     };
+    if (!geometryMasks.size) {
+      for (let h=0;h<houses.length;h++) {
+        geometryMasks.set(h,houses[h].reduce((mask,id)=>mask | (1n<<BigInt(id)),0n));
+      }
+    }
+    const liveMask=grid.reduce((mask,values,id)=>values.length ? mask | (1n<<BigInt(id)) : mask,0n);
+    const sectorMask=sectors=>sectors.reduce((mask,h)=>mask | geometryMasks.get(h),0n);
+    const cellsFromMask=mask=>{
+      const cells=[];
+      for(let id=0;mask;id++,mask>>=1n) if(mask & 1n) cells.push(id);
+      return cells;
+    };
+    const coverMasks=new Map();
+    function masksFor(families,size,requireEach=false) {
+      const key=families.join(',')+':'+size+':'+requireEach;
+      if (!coverMasks.has(key)) {
+        // Distinct sector combinations can describe the same union.
+        const unique=new Map();
+        for(const sectors of sectorCombinations(families,size,requireEach)) {
+          const mask=sectorMask(sectors) & liveMask;
+          if(!unique.has(mask)) unique.set(mask,mask);
+        }
+        coverMasks.set(key,[...unique.values()]);
+      }
+      return coverMasks.get(key);
+    }
+    const visitedCoreMasks=new Set(), removedCoreMasks=new Set();
+    function intersectionCandidates(baseMask,families,size,requireEach=false) {
+      const candidates=[], local=new Set();
+      for(const coverMask of masksFor(families,size,requireEach)) {
+        const mask=baseMask & coverMask;
+        if(removedCoreMasks.has(mask) || local.has(mask)) continue;
+        local.add(mask);
+        const size=bitCount(mask);
+        if(size>=2 && size<=maxCells) candidates.push({mask,size});
+      }
+      return candidates.sort((a,b)=>a.size-b.size);
+    }
+    function inspectIntersection(mask,removeOne) {
+      if(visitedCoreMasks.has(mask) && (!removeOne || removedCoreMasks.has(mask))) return;
+      const wasVisited=visitedCoreMasks.has(mask);
+      visitedCoreMasks.add(mask);
+      const cells=cellsFromMask(mask);
+      if(!wasVisited) inspect(cells);
+      if(removeOne) removedCoreMasks.add(mask);
+      if(removeOne && (options.maxRemovedCells ?? 1)>0) {
+        for(let i=0;i<cells.length && !truncated;i++) inspect(cells.filter((_,j)=>j!==i));
+      }
+    }
     const searchData={digitSectorCells};
     const componentIndex = buildComponentIndex(options);
     const componentSeeds = options.componentMatching === false ? []
@@ -264,6 +315,7 @@
         }
       }
       let alternatives=new Map([[best.join(','),best]]);
+      const shallowest=new Map(), gainsCache=new Map();
       function walk(left, chosen) {
         if (!left) {
           if(chosen.length<best.length) { best=chosen; alternatives=new Map(); }
@@ -271,6 +323,17 @@
           return;
         }
         if(chosen.length>=best.length || !budget()) return;
+        const previous=shallowest.get(left);
+        if(previous!==undefined && previous<chosen.length) return;
+        shallowest.set(left,chosen.length);
+        let bound=gainsCache.get(left);
+        if(bound===undefined) {
+          let gain=0;
+          for(const mask of masks.values()) gain=Math.max(gain,bitCount(mask & left));
+          bound=gain ? Math.ceil(bitCount(left)/gain) : Infinity;
+          gainsCache.set(left,bound);
+        }
+        if(chosen.length+bound>best.length) return;
         let i=0; while (!(left & (1n<<BigInt(i)))) i++;
         for (const h of cellHouses[ids[i]]) {
           if (allowed && !allowed.has(h)) continue;
@@ -306,32 +369,27 @@
       const key=`${cells.join(',')}|${restrictionKey}`;
       if(tested.has(key)) return; tested.add(key);
       if(!budget()) return;
-      // Reject intersections whose greedy per-digit cover count already
-      // exceeds the allowed cover delta. This avoids spending the exact-cover
-      // search budget on cores that cannot become MSLS proofs.
-      let quickLinks=0;
+      // A greedy cover is an upper bound, so it cannot safely reject a core.
+      // Each house covers at most maxGain remaining seats. The resulting
+      // lower bound can reject impossible cores without losing valid covers.
+      let lowerLinks=0;
       for(let d=1;d<=9;d++) {
         const ids=cells.filter(id=>grid[id].includes(d));
         if(!ids.length) continue;
-        let left=(1n<<BigInt(ids.length))-1n, count=0;
-        const masks=new Map();
         const allowed=allowedHousesByDigit?.get(d) || null;
-        ids.forEach((id,i)=>cellHouses[id].forEach(h=>{
-          if (allowed && !allowed.has(h)) return;
-          masks.set(h,(masks.get(h)||0n)|(1n<<BigInt(i)));
-        }));
-        if (allowed && !masks.size) return;
-        while(left) {
-          let best=0n;
-          for(const mask of masks.values()) {
-            const gain=mask & left;
-            if(bitCount(gain) > bitCount(best)) best=gain;
+        const gains=new Map();
+        for(const id of ids) {
+          let covered=false;
+          for(const h of cellHouses[id]) {
+            if(allowed && !allowed.has(h)) continue;
+            covered=true;
+            gains.set(h,(gains.get(h)||0)+1);
           }
-          if(!best) { quickLinks=maxLinks+1; break; }
-          left &= ~best; count++;
+          if(!covered) return;
         }
-        quickLinks += count;
-        if(quickLinks>cells.length+maxK) return;
+        const maxGain=Math.max(...gains.values());
+        lowerLinks+=Math.ceil(ids.length/maxGain);
+        if(lowerLinks>cells.length+maxK) return;
       }
       const covers=[], choices=[];
       for(let d=1;d<=9;d++) {
@@ -398,43 +456,25 @@
           function chooseBase(start, selectedBase) {
             if(truncated) return;
             if(selectedBase.length===baseSize) {
-              const baseCells=new Set(unionGeometry(selectedBase));
-              const baseCellList=[...baseCells];
-              const baseIntersection=selectedCover =>
-                intersectCells(baseCellList,unionCells(selectedCover));
+              const baseMask=sectorMask(selectedBase) & liveMask;
               for(const coverFamily of activeFamilies()) {
                 if (truncated) break;
                 if(coverFamily===baseFamily) continue;
                 for(let coverSize=maxCoverSectors;coverSize>=minCoverSectors && !truncated;coverSize--) {
-                  const coverCandidates=sectorCombinations([coverFamily],coverSize).map(selectedCover=>({
-                    selectedCover,
-                    cells:baseIntersection(selectedCover).filter(id=>grid[id].length),
-                  })).filter(item=>item.cells.length>=2 && item.cells.length<=maxCells)
-                    .sort((a,b)=>a.cells.length-b.cells.length);
+                  const coverCandidates=intersectionCandidates(baseMask,[coverFamily],coverSize);
                   for(const candidate of coverCandidates) {
                     if(truncated) break;
-                    const selectedCover=candidate.selectedCover, cells=candidate.cells;
-                    inspect(cells);
-                    if ((options.maxRemovedCells ?? 1)>0) {
-                      for (let i=0;i<cells.length && !truncated;i++) {
-                        inspect(cells.filter((_,j)=>j!==i));
-                      }
-                    }
+                    inspectIntersection(candidate.mask,true);
                   }
                 }
               }
               if (allowMixedCovers && maxCoverSectors >= 2) {
                 const mixedFamilies=activeFamilies().filter(f=>f!==baseFamily);
                 for(let coverSize=maxCoverSectors;coverSize>=Math.max(2,minCoverSectors) && !truncated;coverSize--) {
-                  const coverCandidates=sectorCombinations(mixedFamilies,coverSize,true).map(selectedCover=>({
-                    selectedCover,
-                    cells:baseIntersection(selectedCover).filter(id=>grid[id].length),
-                  })).filter(item=>item.cells.length>=2 && item.cells.length<=maxCells)
-                    .sort((a,b)=>a.cells.length-b.cells.length);
+                  const coverCandidates=intersectionCandidates(baseMask,mixedFamilies,coverSize,true);
                   for(const candidate of coverCandidates) {
                     if(truncated) break;
-                    const cells=candidate.cells;
-                    inspect(cells);
+                    inspectIntersection(candidate.mask,false);
                   }
                 }
               }
@@ -450,7 +490,195 @@
     results.sort(compareResults);
     return {results, stats:{links:cache.size, results:results.length, states, cores:tested.size, truncated}};
   }
+
+  // Hidden MSLS treats each selected sector/digit as a required truth and
+  // searches a pencilmark-only exact-cover model over the selected AHS rows
+  // and cover sectors. A candidate may satisfy two sector/digit demands at
+  // an intersection (for example, a row/column crossing). The search is a
+  // relaxation of a full Sudoku: it enforces selected sector demands and
+  // single occupancy per cell, so deductions remain valid without using a
+  // completed solution.
+  function findMslsHidden(input, options={}) {
+    syncHouses();
+    const grid=normalize(input), results=[], seen=new Set();
+    const minBase=Math.max(2,Math.min(5,options.minBaseSectors ?? 3));
+    const maxBase=Math.max(minBase,Math.min(5,options.maxBaseSectors ?? 5));
+    const minCover=Math.max(2,Math.min(5,options.minCoverSectors ?? minBase));
+    const maxCover=Math.max(minCover,Math.min(5,options.maxCoverSectors ?? maxBase));
+    const minDigits=Math.max(2,Math.min(8,options.minDigits ?? 2));
+    const maxDigits=Math.max(minDigits,Math.min(8,options.maxDigits ?? 4));
+    const maxStates=options.maxStates ?? 5000000;
+    const maxResults=options.maxResults ?? 10000;
+    const maxStructures=options.maxStructures ?? 50000;
+    let states=0, structures=0, truncated=false, incompleteStructures=0;
+    const baseSectors=Array.from({length:18},(_,i)=>i); // rows and columns
+    const coverSectors=Array.isArray(options.coverSectors)
+      ? options.coverSectors.filter(h=>Number.isInteger(h)&&h>=18&&h<27)
+      : Array.from({length:9},(_,i)=>i+18); // boxes
+    const minimumAhsIntersections=Math.max(1,Math.min(4,options.minimumAhsIntersections ?? 2));
+    const ahsByDigits=new Map();
+    const inventory=options.ahsInventory || (typeof core.ahsConstructor==='function'
+      ? core.ahsConstructor(grid,{maxSize:8,maxSizeFox:8}) : []);
+    for(const node of inventory) {
+      const digits=[...(node.ahsDigits||node.digits||[])].sort((a,b)=>a-b);
+      const sectorId=node.ahsSector ?? node.sector;
+      if(digits.length<minDigits || digits.length>maxDigits || !Number.isInteger(sectorId)) continue;
+      const key=digits.join(',');
+      const group=ahsByDigits.get(key) || new Map();
+      group.set(sectorId,{sector:sectorId,digits,cells:[...(node.ahsAllCells||node.cells||[])],dof:Number(node.ahsDOF ?? node.dof)});
+      ahsByDigits.set(key,group);
+    }
+    const choose=(items,size,callback,start=0,selected=[])=>{
+      if(selected.length===size){callback(selected);return;}
+      for(let i=start;i<=items.length-(size-selected.length);i++)
+        choose(items,size,callback,i+1,[...selected,items[i]]);
+    };
+    function evaluateStructure(digits,baseNodes,coverIds) {
+      if(truncated) return;
+      if(++structures>maxStructures){truncated=true;return;}
+      const selectedHouses=[...baseNodes.map(x=>x.sector),...coverIds];
+      const demands=[];
+      for(let h=0;h<selectedHouses.length;h++) for(const digit of digits) {
+        const house=houses[selectedHouses[h]];
+        // A selected cover house contributes a requirement only for digits
+        // that have at least one live candidate seat in that house.
+        if(!house.some(cell=>grid[cell].includes(digit))) continue;
+        if(house.some(cell=>grid[cell].length===1 && grid[cell][0]===digit)) continue;
+        demands.push({house:selectedHouses[h],digit});
+      }
+      if(!demands.length || demands.length>60) return;
+      const demandIndex=new Map(demands.map((x,i)=>[`${x.house}:${x.digit}`,i]));
+      const optionByKey=new Map();
+      for(const demand of demands) for(const cell of houses[demand.house]) {
+        if(!grid[cell].includes(demand.digit)) continue;
+        const key=`${cell}:${demand.digit}`;
+        if(optionByKey.has(key)) continue;
+        const covered=[];
+        for(const otherHouse of cellHouses[cell]) for(const digit of digits) {
+          const index=demandIndex.get(`${otherHouse}:${digit}`);
+          if(index!==undefined && digit===demand.digit) covered.push(index);
+        }
+        if(covered.length) optionByKey.set(key,{cell,digit:demand.digit,covered});
+      }
+      const optionsList=[...optionByKey.values()];
+      const fullMask=(1n<<BigInt(demands.length))-1n;
+      const byDemand=demands.map((_,index)=>optionsList.map((option,i)=>
+        option.covered.includes(index)?i:-1).filter(i=>i>=0));
+      const usedCells=new Set(), selectedOptions=[];
+      const supported=new Set(), occupiedCount=new Uint32Array(81);
+      let assignments=0, localStates=0, localTruncated=false;
+      function walk(mask) {
+        if(truncated || localTruncated) return;
+        if(++localStates>Math.max(1000,Math.min(500000,options.maxStatesPerStructure ?? 100000))) {
+          localTruncated=true; return;
+        }
+        if(mask===fullMask) {
+          assignments++;
+          for(const index of selectedOptions) supported.add(`${optionsList[index].cell}:${optionsList[index].digit}`);
+          for(const cell of usedCells) occupiedCount[cell]++;
+          return;
+        }
+        let best=null, bestCount=Infinity;
+        for(let d=0;d<demands.length;d++) if(!(mask&(1n<<BigInt(d)))) {
+          const available=byDemand[d].filter(index=>{
+            const option=optionsList[index];
+            return !usedCells.has(option.cell) && option.covered.every(bit=>!(mask&(1n<<BigInt(bit))));
+          });
+          if(available.length<bestCount){best=available;bestCount=available.length;if(!bestCount)return;}
+        }
+        for(const index of best||[]) {
+          const option=optionsList[index];
+          usedCells.add(option.cell); selectedOptions.push(index);
+          let next=mask;
+          for(const bit of option.covered) next|=1n<<BigInt(bit);
+          walk(next);
+          selectedOptions.pop(); usedCells.delete(option.cell);
+          if(truncated || localTruncated) return;
+        }
+      }
+      walk(0n);
+      states+=localStates;
+      // A single structure can have a large number of compatible tuples.
+      // Skip that structure when its local budget is exhausted, then keep
+      // searching other structures; do not let one hard case starve the scan.
+      if(localTruncated){incompleteStructures++;return;}
+      if(states>=maxStates){truncated=true;return;}
+      if(!assignments) return;
+      const affected=new Set(selectedHouses.flatMap(h=>houses[h]));
+      const eliminations=[];
+      for(const cell of affected) for(const digit of grid[cell]) {
+        if(digits.includes(digit) && !supported.has(`${cell}:${digit}`))
+          eliminations.push({r:Math.floor(cell/9),c:cell%9,digit});
+        else if(!digits.includes(digit) && occupiedCount[cell]===assignments)
+          eliminations.push({r:Math.floor(cell/9),c:cell%9,digit});
+      }
+      if(!eliminations.length) return;
+      const key=eliminations.map(x=>`${x.r*9+x.c}:${x.digit}`).sort().join('|');
+      if(seen.has(key)) return;
+      seen.add(key);
+      const baseCellIds=[...new Set(baseNodes.flatMap(node=>node.cells))].sort((a,b)=>a-b);
+      const coverCellIds=[...new Set(coverIds.flatMap(h=>houses[h]))].sort((a,b)=>a-b);
+      results.push({model:'MSLS-HS',className:'Hidden Multi-Sector Locked Set',form:'Hidden MSLS',digits:[...digits],
+        baseSectors:baseNodes.map(node=>node.sector),coverSectors:[...coverIds],
+        ahsNodes:baseNodes.map(node=>({sector:node.sector,digits:[...digits],cells:[...node.cells],dof:node.dof})),
+        ns:baseNodes.length,dc:coverIds.length,assignmentCount:assignments,cellIds:baseCellIds,baseCellIds,
+        coverCellIds,coverAtoms:[],links:coverIds.map(h=>({id:`hs:${h}:${digits.join('')}`,house:h,kind:'AHS cover',sector:sector(h),digits:[...digits],cellIds:[],coverCellIds:houses[h].slice()})),
+        eliminations,safetyFlags:[]});
+      if(results.length>=maxResults) truncated=true;
+    }
+    const orderedGroups=[...ahsByDigits.entries()].sort((a,b)=>{
+      const ad=a[0].split(',').length,bd=b[0].split(',').length;
+      return bd-ad || b[1].size-a[1].size || a[0].localeCompare(b[0]);
+    });
+    outer: for(const [key,sectorMap] of orderedGroups) {
+      const digits=key.split(',').map(Number);
+      const baseNodes=[...sectorMap.values()].filter(node=>baseSectors.includes(node.sector)).sort((a,b)=>a.sector-b.sector);
+      if(baseNodes.length<minBase) continue;
+      const possibleCovers=coverSectors.filter(h=>true);
+      const baseSizes=options.matchDigitCount
+        ? (digits.length>=minBase&&digits.length<=maxBase?[digits.length]:[])
+        : Array.from({length:maxBase-minBase+1},(_,i)=>minBase+i)
+          .sort((a,b)=>Math.abs(a-digits.length)-Math.abs(b-digits.length)||a-b);
+      for(const n of baseSizes) {
+        if(n>baseNodes.length) continue;
+        choose(baseNodes,n,selectedBase=>{
+          if(truncated) return;
+          const intersectingCovers=possibleCovers.filter(h=>selectedBase.filter(node=>
+            node.cells.some(cell=>houses[h].includes(cell))).length>=minimumAhsIntersections);
+          if(intersectingCovers.length<minCover) return;
+          const coverSets=[];
+          const coverSizes=options.matchDigitCount
+            ? (digits.length>=minCover&&digits.length<=maxCover?[digits.length]:[])
+            : Array.from({length:maxCover-minCover+1},(_,i)=>minCover+i);
+          for(const m of coverSizes) choose(intersectingCovers,m,selectedCover=>coverSets.push(selectedCover));
+          const baseCells=new Set(selectedBase.flatMap(node=>node.cells));
+          coverSets.sort((a,b)=>{
+            const score=set=>set.reduce((sum,h)=>sum+houses[h].filter(cell=>baseCells.has(cell)).length,0);
+            return score(b)-score(a)||a.join(',').localeCompare(b.join(','));
+          });
+          const orderedCovers=coverSets.filter(set=>set.length===n).concat(coverSets.filter(set=>set.length!==n));
+          for(const selectedCover of orderedCovers) {
+            if(truncated) return;
+            evaluateStructure(digits,selectedBase,selectedCover);
+          }
+        });
+        if(truncated) break;
+      }
+      if(truncated) break outer;
+    }
+    results.sort((a,b)=>a.digits.length-b.digits.length || a.baseSectors.length-b.baseSectors.length
+      || a.eliminations.length-b.eliminations.length || a.eliminations.map(x=>x.r*9+x.c+':'+x.digit).join('|')
+        .localeCompare(b.eliminations.map(x=>x.r*9+x.c+':'+x.digit).join('|')));
+    return {results,stats:{results:results.length,states,structures,truncated,
+      incompleteStructures, incomplete:truncated||incompleteStructures>0}};
+  }
   function formatMsls(result) {
+    if(result.model==='MSLS-HS') {
+      const selected=(result.ahsNodes||[]).map(node=>`${sectorName(node.sector)} AHS {${node.digits.join('')}} ${greedyCellName(node.cells)}`).join(' + ');
+      const cover=(result.coverSectors||[]).map(sectorName).join(',');
+      const elims=(result.eliminations||[]).map(x=>`${cellName(x.r*9+x.c)}<>${x.digit}`).join(', ');
+      return `MSLS-HS · AHS ${selected}; covers ${cover}; ${result.assignmentCount} compatible assignments => ${elims}`;
+    }
     const links=result.links.map(x=>`${x.digits.join('')}${sectorName(x.house ?? (x.sector.kind === 'row' ? x.sector.index : x.sector.kind === 'column' ? 9 + x.sector.index : 18 + x.sector.index))}`).join(', ');
     const cells = greedyCellName(result.baseCellIds || result.cellIds || []);
     const name=result.model || 'MSLS';
@@ -461,6 +689,7 @@
     return {...report, results:report.results.map(result=>({...result, model:'MS-AHS'}))};
   }
   core.findMsls=findMsls;
+  core.findMslsHidden=findMslsHidden;
   core.findMsAhs=findMsAhs;
   core.formatMsls=formatMsls;
   core.evaluateMslsCovers=(grid,cells,covers)=>{syncHouses();return evaluate(normalize(grid),cells,covers);};

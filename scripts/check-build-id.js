@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const expectedBuildId = '20261210-15';
+const expectedBuildId = '20261221-14';
 const files = [
   'index.html',
   'src/search-worker.js',

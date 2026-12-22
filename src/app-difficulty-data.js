@@ -36,10 +36,10 @@
             ['Empty Rectangle', '2.25 + link modifiers'],
             ['Franken 2x2 Fish K0', '2.125'],
             ['Mutant 2x2 Fish K0', '2.25'],
-            ['Franken 2x2+K1 Fish', '2.375'],
-            ['Mutant 2x2+K1 Fish', '2.50'],
-            ['Franken 2x2+K2 Fish', '2.625'],
-            ['Mutant 2x2+K2 Fish', '2.75'],
+            ['Franken 2 × (2+1) Fish', '2.375'],
+            ['Mutant 2 × (2+1) Fish', '2.50'],
+            ['Franken 2 × (2+2) Fish', '2.625'],
+            ['Mutant 2 × (2+2) Fish', '2.75'],
           ],
         },
         {
@@ -57,10 +57,10 @@
             ['L(2,3), W, S, M, H(1,2,3), Strong Wing/Ring depth 3', '3.25 + link modifiers'],
             ['Franken 3x3 Fish K0', '3.125'],
             ['Mutant 3x3 Fish K0', '3.25'],
-            ['Franken 3x3+K1 Fish', '3.375'],
-            ['Mutant 3x3+K1 Fish', '3.50'],
-            ['Franken 3x3+K2 Fish', '3.625'],
-            ['Mutant 3x3+K2 Fish', '3.75'],
+            ['Franken 3 × (3+1) Fish', '3.375'],
+            ['Mutant 3 × (3+1) Fish', '3.50'],
+            ['Franken 3 × (3+2) Fish', '3.625'],
+            ['Mutant 3 × (3+2) Fish', '3.75'],
           ],
         },
         {
@@ -80,10 +80,10 @@
             ['Ordinary AIC depth 4, including Inversion Wings/Rings', '4.25 + link modifiers'],
             ['Franken 4x4 Fish K0', '4.125'],
             ['Mutant 4x4 Fish K0', '4.25'],
-            ['Franken 4x4+K1 Fish', '4.375'],
-            ['Mutant 4x4+K1 Fish', '4.50'],
-            ['Franken 4x4+K2 Fish', '4.625'],
-            ['Mutant 4x4+K2 Fish', '4.75'],
+            ['Franken 4 × (4+1) Fish', '4.375'],
+            ['Mutant 4 × (4+1) Fish', '4.50'],
+            ['Franken 4 × (4+2) Fish', '4.625'],
+            ['Mutant 4 × (4+2) Fish', '4.75'],
           ],
         },
         {
@@ -212,6 +212,21 @@
           ],
         },
       ]);
+  const families = global.StormDokuAdvancedFamilies;
+  if (families) {
+    const rankNames = ['LULZ', 'EXTREMELY EASY', 'VERY EASY', 'MODESTLY EASY', 'EASY',
+      'MODERATE', 'TOUGH', 'CHALLENGING', 'IRRITATING', 'FRUSTRATING', 'HARD',
+      'DEMANDING', 'EXPERT', 'BRUTAL', 'FIENDISH', 'NIGHTMARE', 'ABYSSAL',
+      'ASCENDANT', 'TRANSCENDENT', 'SINGULARITY', 'UNFATHOMABLE'];
+    for (const [kind, modes] of [['uniqueness', families.uniqueModes], ['exocet', families.exocets]]) {
+      for (const mode of modes) {
+        const value = families.score(kind, mode);
+        const category = rankNames[families.rankForScore(value) / 10];
+        const group = DIFFICULTY_TABLE_GROUPS.find(item => item.category === category);
+        if (group) group.items.push([kind === 'exocet' ? `Exocet · ${mode}` : mode, String(value)]);
+      }
+    }
+  }
   app.difficultyInfoData = { groups: DIFFICULTY_TABLE_GROUPS };
 })(window);
 

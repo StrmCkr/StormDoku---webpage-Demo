@@ -13,8 +13,8 @@
       const categories = ['Basic', 'Franken', 'Mutant'];
       const groups = categories.map(category => report.filter(fish => fish.category === category));
       const summary = documentRef.createElement('p');
-      summary.textContent = `${report.length} N x (N + K) fish reports.`
-        + ` ${categories.map((category, index) => `${category} ${groups[index].length}`).join(', ')}.`;
+      const fishCount = groups.reduce((total, group) => total + group.length, 0);
+      summary.textContent = `${fishCount} n × (n+k) fish reports.`;
       container.appendChild(summary);
       const categoriesEl = documentRef.createElement('div');
       categoriesEl.className = 'chain-categories';
@@ -74,10 +74,18 @@
               const target = `r${Math.floor(item.cell / 9) + 1}c${item.cell % 9 + 1}`;
               return `Endo-fin sector ${core.sectorGroupName(item.sectors)}: (${fish.digit})${fins} -> ${target}<>${fish.digit}`;
             }).join('; ');
-            button.textContent = `${fish.name}: (${fish.digit}) `
-              + `${core.sectorGroupName(fish.baseSectors)} / `
-              + `${core.sectorGroupName(fish.coverSectors)}`
+            const hasCapacityProof = fish.boxConflicts || fish.capacityProof || fish.jointCoverProofs?.length;
+            const proof = hasCapacityProof ? core.formatPomOmissionFish(fish) : '';
+            button.textContent = hasCapacityProof
+              ? (getSelectedKey() === key ? proof : `${proof.split('\n')[0]} ⇒ ${core.formatRemovals(removals)}`)
+              : `${fish.name}: (${fish.digit}) `
+              + `${core.sectorGroupName(fish.baseSectorMultiset || fish.baseSectors)} / `
+              + `${core.sectorGroupName(fish.coverSectorMultiset || fish.coverSectors)}`
               + (endo ? `; ${endo}` : '') + ` => ${core.formatRemovals(removals)}`;
+            if (hasCapacityProof) button.style.whiteSpace = 'pre-wrap';
+            if (getSelectedKey() === key && (fish.outerFish || fish.jointCoverProofs?.length)) {
+              button.textContent += '\nGrid outlines — blue: bases · orange: covers · dashed purple: alternate partition';
+            }
             button.addEventListener('click', () => onSelect(category, index));
             item.appendChild(button);
             list.appendChild(item);

@@ -37,10 +37,26 @@
 
       actions.scheduleSearch(async () => {
         try {
-          const dlxResult = await actions.runCoreSearch('solveDlx', loadedGrid, 2);
+          // Use Sukaku solving only when the loaded input actually supplies
+          // candidate restrictions. The persistent toggle must not turn a
+          // later ordinary puzzle load into a pencilmark-restricted search.
+          const isSukakuInput = parsed729 !== null
+            && actions.getVariantSettings().sukaku === true;
+          const sukakuMarks = isSukakuInput
+            ? parsed729.candidates.map((values, cell) => loadedGrid[cell] ? [loadedGrid[cell]] : values)
+            : null;
+          const solutionCheck = isSukakuInput
+            ? await actions.runCoreSearch('solveSukaku', sukakuMarks, loadedGrid, 2, { timeoutMs: 30000 })
+            : await actions.runCoreSearch('solveDlx', loadedGrid, 2);
           if (loadToken !== state.generationToken) return;
-          if (dlxResult.count !== 1) {
-            const warning = dlxResult.count === 0
+          if (solutionCheck.timedOut) {
+            actions.setStatus(isSukakuInput
+              ? 'Sukaku uniqueness check timed out. The number of solutions is unknown.'
+              : 'Puzzle uniqueness check timed out. The number of solutions is unknown.', 'warn');
+            return;
+          }
+          if (solutionCheck.count !== 1) {
+            const warning = solutionCheck.count === 0
               ? 'This grid contains errors and has no solution under the active rules.'
               : 'This grid has multiple solutions under the active rules.';
             if (!fromLink) {
@@ -52,7 +68,7 @@
                 return;
               }
             }
-            installGrid(loadedGrid, null);
+            installGrid(loadedGrid, null, parsed729?.candidates || null);
             actions.hideSolution();
             actions.resetCandidates('Loaded grid for inspection.', parsed729?.candidates || null);
             actions.setStatus(`Loaded grid for inspection. ${warning}`, 'warn');
@@ -65,13 +81,13 @@
             const legal = core.allCandidates(grid);
             if (marks.length !== 81 || !marks.every((text, cell) => grid[cell] ? text === '0'
               : /^[1-9]+$/.test(text) && [...text].every(digit => legal[cell].includes(Number(digit)))
-                && text.includes(String(dlxResult.solution[cell])))) {
+                && text.includes(String(solutionCheck.solution[cell])))) {
               actions.setStatus('Saved example pencilmarks do not fit the givens.', 'warn');
               return;
             }
             savedCandidates = marks.map((text, cell) => grid[cell] ? [] : [...new Set([...text].map(Number))]);
           }
-          installGrid(loadedGrid, dlxResult.solution);
+          installGrid(loadedGrid, solutionCheck.solution, parsed729?.candidates || savedCandidates);
           actions.hideSolution();
           actions.resetCandidates(
             parsed729
@@ -89,11 +105,12 @@
       }, 20);
     }
 
-    function installGrid(grid, solution) {
+    function installGrid(grid, solution, candidates = null) {
       state.puzzle = grid;
       state.originalPuzzle = [...grid];
       elements.input.value = core.encode(state.originalPuzzle);
       state.solution = solution;
+      state.originalCandidates = candidates ? core.cloneCandidates(candidates) : null;
     }
 
     return { load };

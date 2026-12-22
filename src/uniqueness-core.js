@@ -245,6 +245,8 @@
             const recordIfType1 = () => {
               const cells = [...selected.keys()].sort((a, b) => a - b);
               if (!TARGET_SIZES.has(cells.length)) return;
+              // Route four-corner trades missing one base digit to AUR 1.1.
+              if (cells.length === 4 && !pair.every(digit => candidates[exception].includes(digit))) return;
               const signs = cells.map(cell => selected.get(cell));
               if (!variantAssignmentIsLegal(cells, signs, pair)) return;
               const key = `${first},${second}:${exception}:${cells.join(',')}`;
@@ -349,7 +351,9 @@
         type: 'avoidable-1', cells: cells.slice(), floor, ceiling, digits,
         exception, proof,
         eliminations: [{ cell: exception, digit: digits[0] }],
-        support: cells.map(cell => ({ cell, digit: grid[cell] || digits[0] })),
+        support: cells.flatMap(cell => grid[cell]
+          ? [{ cell, digit: grid[cell] }]
+          : digits.filter(digit => candidates[cell].includes(digit)).map(digit => ({ cell, digit }))),
       });
     };
     const validRectangle = (r1, r2, c1, c2) => {
@@ -360,7 +364,20 @@
     for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = validRectangle(r1, r2, c1, c2);
-        if (!cells) continue;
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        if (cells.every(cell => !grid[cell]) && !Object.values(core.getVariantSettings?.() || {}).some(Boolean)) {
+          for (const exception of cells) {
+            const anchors = cells.filter(cell => cell !== exception);
+            const pair = candidates[anchors[0]];
+            if (pair.length !== 2 || !anchors.every(cell =>
+              candidates[cell].length === 2 && pair.every(digit => candidates[cell].includes(digit)))) continue;
+            const values = candidates[exception];
+            const present = pair.filter(digit => values.includes(digit));
+            if (present.length !== 1 || !isType1Exception(values, pair)) continue;
+            const missingDigit = pair.find(digit => digit !== present[0]);
+            add(cells, [], [exception], [present[0], missingDigit], exception, { missingDigit });
+          }
+        }
         const orientations = [
           [[cells[0], cells[1]], [cells[2], cells[3]]],
           [[cells[2], cells[3]], [cells[0], cells[1]]],
@@ -373,7 +390,7 @@
           const [aCell, bCell] = floor, [cCell, dCell] = roof;
           const a = grid[aCell], b = grid[bCell];
           if (!a || !b || a === b) continue;
-          const checks = [[cCell, dCell, a, b], [dCell, cCell, a, b]];
+          const checks = [[cCell, dCell, a, b], [dCell, cCell, b, a]];
           for (const [solvedCell, exception, extra, solvedDigit] of checks) {
             if (grid[solvedCell] !== solvedDigit || grid[exception]) continue;
             const values = candidates[exception];
@@ -389,12 +406,49 @@
     return { mode: 'Avoidable UR Type 1.1', results };
   }
 
+  function* missingCandidateRoofs(cells, candidates, grid) {
+    if (cells.some(cell => grid[cell]) || Object.values(core.getVariantSettings?.() || {}).some(Boolean)) return;
+    const signs = [1, -1, -1, 1];
+    for (let left = 0; left < 3; left += 1) for (let right = left + 1; right < 4; right += 1) {
+      const roof = [cells[left], cells[right]];
+      const anchors = cells.filter(cell => !roof.includes(cell));
+      const pair = candidates[anchors[0]];
+      if (pair.length !== 2 || candidates[anchors[1]].join() !== pair.join()) continue;
+      const extras = roof.map(cell => candidates[cell].filter(digit => !pair.includes(digit)));
+      if (extras.some(values => !values.length)) continue;
+      const missing = roof.flatMap(cell => pair.filter(digit => !candidates[cell].includes(digit))
+        .map(digit => ({ cell, digit })));
+      if (!missing.length || ![1, -1].some(direction => cells.every((cell, index) =>
+        candidates[cell].includes(pair[signs[index] === direction ? 0 : 1])))) continue;
+      yield { roof, pair, extras, missing };
+    }
+  }
+
   function findAvoidableUniquenessType2And5(candidateGrid, grid = [], givens = [], options = {}) {
     const candidates = Array.from({ length: 81 }, (_, cell) =>
       [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
     const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
     const peerSets = Array.from({ length: 81 }, (_, cell) => new Set(core.peersOf(cell)));
     const results = [], seen = new Set();
+    const add = (cells, floor, roof, digits, extra, missingCandidates = []) => {
+      const [first, second] = roof;
+      const eliminations = [...peerSets[first]].filter(cell => peerSets[second].has(cell)
+        && !cells.includes(cell) && !grid[cell] && !original.has(cell)
+        && candidates[cell].includes(extra)).map(cell => ({ cell, digit: extra }));
+      if (!eliminations.length) return;
+      const type = peerSets[first].has(second) ? 2 : 5;
+      const key = JSON.stringify([cells, floor, roof, extra]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      results.push({
+        tech: 'uniqueness-avoidable-type-' + type,
+        classification: 'Avoidable Unique Rectangle Type ' + type + '.1',
+        type: 'avoidable-' + type, cells: cells.slice(), floor, ceiling: roof,
+        digits, extraDigit: extra, zCells: roof,
+        proof: { sharedDigit: extra, ceiling: roof, missingCandidates },
+        eliminations, support: cells.flatMap(cell => candidates[cell].map(digit => ({ cell, digit }))),
+      });
+    };
     const validRectangle = (r1, r2, c1, c2) => {
       const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
       const boxes = new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3)));
@@ -404,6 +458,11 @@
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = validRectangle(r1, r2, c1, c2);
         if (!cells || cells.some(cell => original.has(cell))) continue;
+        for (const { roof, pair, extras, missing } of missingCandidateRoofs(cells, candidates, grid)) {
+          if (extras.every(values => values.length === 1) && extras[0][0] === extras[1][0]) {
+            add(cells, [], roof, pair, extras[0][0], missing);
+          }
+        }
         const orientations = [
           [[cells[0], cells[1]], [cells[2], cells[3]]],
           [[cells[2], cells[3]], [cells[0], cells[1]]],
@@ -420,22 +479,7 @@
             if (cValues.length !== 2 || dValues.length !== 2 || shared.length !== 1) continue;
             const extra = shared[0];
             if (!cValues.includes(b) || !cValues.includes(extra) || !dValues.includes(a) || !dValues.includes(extra)) continue;
-            const eliminations = [...peerSets[cCell]].filter(cell => peerSets[dCell].has(cell)
-              && !cells.includes(cell) && candidates[cell].includes(extra)).map(cell => ({ cell, digit: extra }));
-            if (!eliminations.length) continue;
-            const type = peerSets[cCell].has(dCell) ? 2 : 5;
-            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), floor, cCell, dCell, extra, eliminations]);
-            if (seen.has(key)) continue;
-            seen.add(key);
-            results.push({
-              tech: 'uniqueness-avoidable-type-' + type,
-              classification: 'Avoidable Unique Rectangle Type ' + type + '.1',
-              type: 'avoidable-' + type, cells: cells.slice(), floor, ceiling: roof,
-              digits: [a, b], extraDigit: extra, zCells: [cCell, dCell],
-              proof: { statement: 'the shared ceiling digit must occur in the partial construct',
-                sharedDigit: extra, ceiling: [cCell, dCell] },
-              eliminations, support: [cCell, dCell].flatMap(cell => candidates[cell].map(digit => ({ cell, digit }))),
-            });
+            add(cells, floor, [cCell, dCell], [a, b], extra);
           }
         }
       }
@@ -453,6 +497,31 @@
         combinations(items, count, index + 1, [...chosen, items[index]], output);
       return output;
     };
+    const addSubsets = (cells, floor, roof, digits, extras, missingCandidates = []) => {
+      const [cCell, dCell] = roof;
+      for (const unit of core.UNITS.filter(house => house.includes(cCell) && house.includes(dCell))) {
+        const eligible = unit.filter(cell => !cells.includes(cell) && !grid[cell] && !original.has(cell) && candidates[cell].length
+          && candidates[cell].every(digit => extras.includes(digit)));
+        const subsetSize = extras.length - 1;
+        if (eligible.length < subsetSize) continue;
+        for (const subset of combinations(eligible, subsetSize)) {
+          const chosen = new Set(subset);
+          const eliminations = unit.filter(cell => !cells.includes(cell) && !chosen.has(cell) && !grid[cell] && !original.has(cell))
+            .flatMap(cell => candidates[cell].filter(digit => extras.includes(digit)).map(digit => ({ cell, digit })));
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([cells.slice().sort((u, v) => u - v), cCell, dCell, unit, digits, extras, eliminations]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          results.push({
+            tech: 'uniqueness-avoidable-type-3', classification: 'Avoidable Unique Rectangle Type 3.1', type: 'avoidable-3',
+            cells: cells.slice(), floor, ceiling: roof, digits, plusCells: [cCell, dCell], plusDigits: extras,
+            subsetCells: subset, subsetHouse: unit,
+            proof: { statement: 'the ceiling extras form a pseudo-cell and a naked subset', cCell, dCell, missingCandidates },
+            eliminations, support: [cCell, dCell, ...subset].flatMap(cell => candidates[cell].map(digit => ({ cell, digit }))),
+          });
+        }
+      }
+    };
     const validRectangle = (r1, r2, c1, c2) => {
       const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
       return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
@@ -461,6 +530,10 @@
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = validRectangle(r1, r2, c1, c2);
         if (!cells || cells.some(cell => original.has(cell))) continue;
+        for (const { roof, pair, extras, missing } of missingCandidateRoofs(cells, candidates, grid)) {
+          const plusDigits = [...new Set(extras.flat())].sort((a, b) => a - b);
+          if (plusDigits.length >= 2) addSubsets(cells, [], roof, pair, plusDigits, missing);
+        }
         const orientations = [
           [[cells[0], cells[1]], [cells[2], cells[3]]],
           [[cells[2], cells[3]], [cells[0], cells[1]]],
@@ -477,32 +550,32 @@
             const x = cValues.filter(digit => digit !== b), y = dValues.filter(digit => digit !== a);
             const extras = [...new Set([...x, ...y])].sort((left, right) => left - right);
             if (extras.length < 2 || !x.length || !y.length) continue;
-            for (const unit of core.UNITS.filter(house => house.includes(cCell) && house.includes(dCell))) {
-              const eligible = unit.filter(cell => !cells.includes(cell) && candidates[cell].length
-                && candidates[cell].every(digit => extras.includes(digit)));
-              const subsetSize = extras.length - 1;
-              if (eligible.length < subsetSize) continue;
-              for (const subset of combinations(eligible, subsetSize)) {
-                const chosen = new Set(subset);
-                const eliminations = unit.filter(cell => !cells.includes(cell) && !chosen.has(cell))
-                  .flatMap(cell => candidates[cell].filter(digit => extras.includes(digit)).map(digit => ({ cell, digit })));
-                if (!eliminations.length) continue;
-                const key = JSON.stringify([cells.slice().sort((u, v) => u - v), cCell, dCell, unit, extras, eliminations]);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                results.push({
-                  tech: 'uniqueness-avoidable-type-3', classification: 'Avoidable Unique Rectangle Type 3.1', type: 'avoidable-3',
-                  cells: cells.slice(), floor, ceiling: roof, digits: [a, b], plusCells: [cCell, dCell], plusDigits: extras,
-                  subsetCells: subset, subsetHouse: unit,
-                  proof: { statement: 'the ceiling extras form a pseudo-cell and a naked subset', cCell, dCell },
-                  eliminations, support: [cCell, dCell, ...subset].flatMap(cell => candidates[cell].map(digit => ({ cell, digit }))),
-                });
-              }
-            }
+            addSubsets(cells, floor, [cCell, dCell], [a, b], extras);
           }
         }
       }
     return { mode: 'Avoidable UR Type 3', results };
+  }
+
+  // Restored candidates are evidence for the trade. Apply deductions only
+  // to candidates that still exist on the actual board.
+  function liveAvoidableEliminations(record, candidateGrid, grid, givens) {
+    return (record.eliminations || []).filter(({ cell, digit }) =>
+      !grid[cell] && !givens[cell] && candidateGrid?.[cell]?.includes(digit));
+  }
+
+  function restoreAvoidableRoof(virtual, floor, roof, grid) {
+    for (let index = 0; index < roof.length; index += 1) {
+      const cell = roof[index];
+      const digit = grid[floor[index]];
+      // Restore only the alternate seat blocked by the solved floor itself.
+      if (!virtual[cell].includes(grid[floor[1 - index]])) return false;
+      if (!virtual[cell].includes(digit)) {
+        if (core.peersOf(cell).some(peer => !floor.includes(peer) && grid[peer] === digit)) return false;
+        virtual[cell] = [...virtual[cell], digit].sort((a, b) => a - b);
+      }
+    }
+    return true;
   }
 
   function findAvoidableUniquenessType3Als(candidateGrid, grid = [], givens = [], options = {}) {
@@ -515,16 +588,20 @@
       if (cells.some(cell => original.has(cell))) return;
       const virtual = baseCandidates.map(values => values.slice());
       virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+      if (['xy', 'chain'].includes(options.variant)
+        && !restoreAvoidableRoof(virtual, floor, roof, grid)) return;
       const alsList = core.alsConstructor(virtual, { maxSizeDOF: 8, maxSizeFox: 8, searchLimit: true });
       const suffix = options.variant === 'xz' ? 'Xz' : options.variant === 'xy' ? 'Xy' : options.variant === 'chain' ? 'AlsChain' : '';
       const finder = suffix ? core['findUniquenessType3' + suffix] : core.findUniquenessType3;
       const report = finder(virtual, { alsList, maxResults: options.maxResults || 400 });
       for (const record of report.results || []) {
         if (!matches(record.cells || [], cells)) continue;
-        const key = JSON.stringify([record.cells.slice().sort((x, y) => x - y), record.alsCells, record.rccDigits, record.eliminations]);
+        const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+        if (!eliminations.length) continue;
+        const key = JSON.stringify([record.cells.slice().sort((x, y) => x - y), record.alsCells, record.rccDigits, eliminations]);
         if (seen.has(key)) continue;
         seen.add(key);
-        results.push({ ...record,
+        results.push({ ...record, eliminations,
           tech: 'uniqueness-avoidable-type-3-' + (options.variant || 'als'),
           classification: 'Avoidable Unique Rectangle Type 3.1' + (options.variant ? ' ALS-' + options.variant.toUpperCase() : ' - ALS'),
           type: 'avoidable-3-' + (options.variant || 'als'), avoidable: true,
@@ -568,6 +645,30 @@
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = rectangle(r1, r2, c1, c2);
         if (!cells || cells.some(cell => original.has(cell))) continue;
+        for (const { roof, pair, missing } of missingCandidateRoofs(cells, baseCandidates, grid)) {
+          if (missing.length !== 1) continue;
+          const [{ cell: missingCell, digit: missingDigit }] = missing;
+          const lockedDigit = pair.find(digit => digit !== missingDigit);
+          const target = roof.find(cell => cell !== missingCell);
+          const targetUnits = core.UNITS.flatMap((house, index) =>
+            roof.every(cell => house.includes(cell)) && house.every(cell =>
+              !grid[cell] || grid[cell] !== lockedDigit) && house.every(cell =>
+              roof.includes(cell) || !baseCandidates[cell].includes(lockedDigit)) ? [index] : []);
+          if (!targetUnits.length || !baseCandidates[target].includes(missingDigit)) continue;
+          // If the target takes the missing digit, the sector lock seats
+          // the other digit at the opposite roof and completes the trade.
+          results.push({
+            tech: 'uniqueness-avoidable-type-4',
+            classification: 'Avoidable Unique Rectangle Type 4.1',
+            type: 'avoidable-4', avoidable: true, cells: cells.slice(),
+            floor: [], ceiling: roof, digits: pair, lockedDigit,
+            targetCells: roof, targetUnit: targetUnits[0], targetUnits,
+            proof: { missingCandidates: missing },
+            eliminations: [{ cell: target, digit: missingDigit }],
+            support: cells.flatMap(cell => pair.filter(digit => baseCandidates[cell].includes(digit))
+              .map(digit => ({ cell, digit }))),
+          });
+        }
         const orientations = [
           [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
           [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
@@ -581,10 +682,12 @@
           const report = core.findUniquenessType4(virtual, { maxResults: 400 });
           for (const record of report.results || []) {
             if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
-            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.lockedDigit, record.eliminations]);
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.lockedDigit, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record, tech: 'uniqueness-avoidable-type-4', classification: 'Avoidable Unique Rectangle Type 4.1',
+            results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-type-4', classification: 'Avoidable Unique Rectangle Type 4.1',
               type: 'avoidable-4', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
               proof: { statement: 'the partial construct preserves the sector lock', floor, roof } });
           }
@@ -605,6 +708,31 @@
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = rectangle(r1, r2, c1, c2);
         if (!cells || cells.some(cell => original.has(cell))) continue;
+        for (const { roof, pair, missing } of missingCandidateRoofs(cells, baseCandidates, grid)) {
+          const [first, second] = roof;
+          if (first === cells[0] ? second !== cells[3] : first !== cells[1] || second !== cells[2]) continue;
+          const lockedDigit = pair.find(digit => cells.every(cell => baseCandidates[cell].includes(digit)));
+          if (lockedDigit == null) continue;
+          const restricted = unit => core.UNITS[unit].every(cell =>
+            grid[cell] !== lockedDigit && (cells.includes(cell) || !baseCandidates[cell].includes(lockedDigit)));
+          const rows = [r1, r2], cols = [9 + c1, 9 + c2];
+          const fish = [];
+          if (rows.every(restricted)) fish.push({ bases: rows, covers: cols });
+          if (cols.every(restricted)) fish.push({ bases: cols, covers: rows });
+          if (!fish.length) continue;
+          // Either roof taking the fish digit forces the other roof to
+          // take it too, completing the one live orientation of the trade.
+          results.push({
+            tech: 'uniqueness-avoidable-type-6',
+            classification: 'Avoidable Unique Rectangle Type 6.1',
+            type: 'avoidable-6', avoidable: true, cells: cells.slice(),
+            floor: [], ceiling: roof, digits: pair, lockedDigit,
+            targetCells: roof, anchorCells: cells.filter(cell => !roof.includes(cell)),
+            proof: { missingCandidates: missing, fish },
+            eliminations: roof.map(cell => ({ cell, digit: lockedDigit })),
+            support: cells.map(cell => ({ cell, digit: lockedDigit })),
+          });
+        }
         const orientations = [
           [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
           [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
@@ -618,16 +746,64 @@
           const report = core.findUniquenessType6(virtual, { maxResults: 400 });
           for (const record of report.results || []) {
             if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
-            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.lockedDigit, record.eliminations]);
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.lockedDigit, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record, tech: 'uniqueness-avoidable-type-6', classification: 'Avoidable Unique Rectangle Type 6.1',
+            results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-type-6', classification: 'Avoidable Unique Rectangle Type 6.1',
               type: 'avoidable-6', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
               proof: { statement: 'the partial construct preserves the restricted-fish condition', floor, roof } });
           }
         }
       }
     return { mode: 'Avoidable UR Type 6', results };
+  }
+
+  function missingCandidateStrongLinkProof(cells, pair, candidates, grid) {
+    const links = core.UNITS.flatMap((house, unit) => pair.flatMap(digit => {
+      if (house.some(cell => grid[cell] === digit)) return [];
+      const seats = house.filter(cell => !grid[cell] && candidates[cell].includes(digit));
+      if (seats.length !== 2 || !seats.every(cell => cells.includes(cell))) return [];
+      return [{ digit, unit, seats }];
+    }));
+    const eliminations = [], internalLinks = new Set();
+    for (const cell of cells) for (const digit of pair) {
+      if (!candidates[cell].includes(digit)) continue;
+      const remaining = new Map(cells.map(corner => [corner, new Set(candidates[corner])]));
+      remaining.set(cell, new Set([digit]));
+      const used = new Set();
+      let changed;
+      do {
+        changed = false;
+        for (const [corner, values] of remaining) {
+          if (values.size !== 1) continue;
+          const [value] = values;
+          for (const peer of core.peersOf(corner)) {
+            if (remaining.get(peer)?.delete(value)) changed = true;
+          }
+        }
+        for (const link of links) {
+          const seats = link.seats.filter(seat => remaining.get(seat).has(link.digit));
+          if (seats.length === 1 && remaining.get(seats[0]).size > 1) {
+            remaining.set(seats[0], new Set([link.digit]));
+            used.add(link);
+            changed = true;
+          }
+        }
+      } while (changed && [...remaining.values()].every(values => values.size));
+      if (!used.size || ![1, -1].some(direction => cells.every((corner, index) => {
+        const values = remaining.get(corner);
+        const sign = index === 0 || index === 3 ? 1 : -1;
+        return values.size === 1 && values.has(pair[sign === direction ? 0 : 1]);
+      }))) continue;
+      eliminations.push({ cell, digit });
+      for (const link of used) internalLinks.add(link);
+    }
+    return { eliminations, internalLinks: [...internalLinks].map(({ digit, unit, seats }) => ({
+      startingDigits: [digit], linkDigits: [digit], activeCells: [seats[0]],
+      linkedCells: [seats[1]], originSector: [unit],
+    })) };
   }
 
   function findAvoidableUniquenessType7(candidateGrid, grid = [], givens = [], options = {}) {
@@ -642,6 +818,16 @@
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = rectangle(r1, r2, c1, c2);
         if (!cells || cells.some(cell => original.has(cell))) continue;
+        for (const { roof, pair, missing } of missingCandidateRoofs(cells, baseCandidates, grid)) {
+          const { eliminations, internalLinks } = missingCandidateStrongLinkProof(cells, pair, baseCandidates, grid);
+          if (!eliminations.length) continue;
+          results.push({
+            tech: 'uniqueness-avoidable-type-7', type: 'avoidable-7', avoidable: true,
+            classification: 'Avoidable Unique Rectangle Type 7.1',
+            cells: cells.slice(), floor: [], ceiling: roof, digits: pair, internalLinks,
+            proof: { missingCandidates: missing }, eliminations,
+          });
+        }
         const orientations = [
           [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
           [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
@@ -655,10 +841,12 @@
           const report = core.findUniquenessType7(virtual, { maxResults: 400 });
           for (const record of report.results || []) {
             if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
-            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.internalLinks, record.eliminations]);
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.internalLinks, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record, tech: 'uniqueness-avoidable-type-7', classification: 'Avoidable Unique Rectangle Type 7.1',
+            results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-type-7', classification: 'Avoidable Unique Rectangle Type 7.1',
               type: 'avoidable-7', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
               proof: { statement: 'the partial construct preserves the internal strong-link proof', floor, roof } });
           }
@@ -671,6 +859,11 @@
     const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
     const baseCandidates = Array.from({ length: 81 }, (_, cell) => [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
     const results = [], seen = new Set();
+    const digitLocations = Array.from({ length: 10 }, (_, digit) =>
+      core.UNITS.map(house => house.some(cell => grid[cell] === digit || givens[cell] === digit)
+        ? [] : house.filter(cell => !grid[cell] && !givens[cell] && baseCandidates[cell].includes(digit))));
+    const branches = new Map();
+    const depthLimit = Math.max(1, Math.min(8, Number(options.maxDepth) || 4));
     const rectangle = (r1, r2, c1, c2) => {
       const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
       return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
@@ -679,6 +872,32 @@
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = rectangle(r1, r2, c1, c2);
         if (!cells || cells.some(cell => original.has(cell))) continue;
+        for (const { roof, pair, extras, missing } of missingCandidateRoofs(cells, baseCandidates, grid)) {
+          const [digit] = extras[0];
+          if (!extras.every(values => values.length === 1 && values[0] === digit)) continue;
+          const guardians = roof.map(cell => ({ cell, digit }));
+          for (const [root, values] of baseCandidates.entries()) {
+            if (cells.includes(root) || grid[root] || original.has(root)
+              || values.length < 2 || !values.includes(digit)) continue;
+            const peers = core.peersOf(root);
+            if (roof.every(cell => peers.includes(cell))
+              || peers.some(cell => grid[cell] === digit || givens[cell] === digit)) continue;
+            const branchKey = root * 10 + digit;
+            if (!branches.has(branchKey)) branches.set(branchKey,
+              assumeGuardianOn(baseCandidates, digitLocations[digit], root, digit, depthLimit));
+            const branch = branches.get(branchKey);
+            if (!branch || !roof.every(cell => branch.off[cell])) continue;
+            const forcing = guardianForcingRecord(branch, root, digit, guardians);
+            if (!forcing.forcingPlacements.length) continue;
+            results.push({
+              ...forcing, tech: 'uniqueness-avoidable-type-8', type: 'avoidable-8', avoidable: true,
+              classification: 'Avoidable Unique Rectangle Type 8.1',
+              cells: cells.slice(), floor: [], ceiling: roof, digits: pair, guardianCells: roof,
+              proof: { missingCandidates: missing },
+              eliminations: [{ cell: root, digit }],
+            });
+          }
+        }
         const orientations = [
           [[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
           [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]],
@@ -692,10 +911,12 @@
           const report = core.findUniquenessType8(virtual, { maxResults: 400 });
           for (const record of report.results || []) {
             if (!record.cells || record.cells.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
-            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.guardDigits, record.guardianCells, record.eliminations]);
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.guardDigits, record.guardianCells, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record, tech: 'uniqueness-avoidable-type-8', classification: 'Avoidable Unique Rectangle Type 8.1',
+            results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-type-8', classification: 'Avoidable Unique Rectangle Type 8.1',
               type: 'avoidable-8', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
               proof: { statement: 'the partial construct preserves the external guardian proof', floor, roof } });
           }
@@ -723,11 +944,12 @@
         const report = findExtendedUniquenessType1(virtual, options);
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
           const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.digits, record.exception, cell]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record,
+          results.push({ ...record, eliminations,
             tech: 'uniqueness-avoidable-extended-type-1',
             classification: 'Avoidable Extended Unique Rectangle Type 1.1',
             type: 'avoidable-extended-1', avoidable: true,
@@ -746,11 +968,32 @@
     const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
       [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
     const results = [], seen = new Set();
+    const live = baseCandidates.map((values, cell) => grid[cell] || givens[cell] ? [] : values);
+    let guardianSearch;
     for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
         if (new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3))).size !== 2
           || cells.some(cell => original.has(cell))) continue;
+        for (const { roof, pair, extras, missing } of missingCandidateRoofs(cells, live, grid)) {
+          const digits = [...new Set(extras.flat())].sort((a, b) => a - b);
+          if (digits.length !== 2) continue;
+          const guardians = digits.map(digit => ({
+            digit, cells: roof.filter((_, index) => extras[index].includes(digit)),
+          }));
+          guardianSearch ??= createGuardianAic(live, options);
+          const proof = guardianSearch.analyze(cells, guardians);
+          if (!proof) continue;
+          const eliminations = liveAvoidableEliminations(proof, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          results.push({
+            ...proof, eliminations, guardians, cells: cells.slice(), digits: pair,
+            floor: [], ceiling: roof, avoidable: true,
+            tech: 'uniqueness-avoidable-type-9', type: 'avoidable-9',
+            classification: 'Avoidable Unique Rectangle Type 9.1',
+            proof: { missingCandidates: missing },
+          });
+        }
         for (const [floor, roof] of [[[cells[0], cells[1]], [cells[2], cells[3]]], [[cells[2], cells[3]], [cells[0], cells[1]]],
           [[cells[0], cells[2]], [cells[1], cells[3]]], [[cells[1], cells[3]], [cells[0], cells[2]]]]) {
           if (!floor.every(cell => grid[cell]) || roof.some(cell => grid[cell])) continue;
@@ -758,13 +1001,16 @@
           if (!a || !b || a === b) continue;
           const virtual = baseCandidates.map(values => values.slice());
           virtual[floor[0]] = [a, b]; virtual[floor[1]] = [a, b];
+          if (!restoreAvoidableRoof(virtual, floor, roof, grid)) continue;
           const report = core.findUniquenessType9(virtual, { ...options, maxResults: 400 });
           for (const record of report.results || []) {
             if (record.cells?.length !== 4 || !record.cells.every(cell => cells.includes(cell))) continue;
-            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.digits, record.eliminations]);
-            if (seen.has(key) || !record.eliminations?.length) continue;
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
+            const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.digits, eliminations]);
+            if (seen.has(key) || !eliminations?.length) continue;
             seen.add(key);
-            results.push({ ...record, tech: 'uniqueness-avoidable-type-9', classification: 'Avoidable Unique Rectangle Type 9.1',
+            results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-type-9', classification: 'Avoidable Unique Rectangle Type 9.1',
               type: 'avoidable-9', avoidable: true, floor, ceiling: roof, originalCells: cells.slice(),
               proof: { statement: 'the partial construct preserves the open-chain or guardian-ring proof', floor, roof } });
           }
@@ -788,11 +1034,12 @@
         const report = findExtendedUniquenessType2And5(virtual, options);
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
-          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.type, record.digits, record.extraDigit, record.eliminations]);
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.type, record.digits, record.extraDigit, eliminations]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record,
+          results.push({ ...record, eliminations,
             tech: 'uniqueness-avoidable-extended-type-' + record.type,
             classification: 'Avoidable Extended Unique Rectangle Type ' + record.type + '.1',
             type: 'avoidable-extended-' + record.type, avoidable: true,
@@ -825,11 +1072,12 @@
         const report = core[finderName](virtual, { ...options, alsList, extended: true, maxResults: options.maxResults || 300 });
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
-          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.alsCells, record.rccDigits, record.eliminations]);
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.alsCells, record.rccDigits, eliminations]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record,
+          results.push({ ...record, eliminations,
             tech: 'uniqueness-avoidable-extended-type-3-' + variant,
             classification: 'Avoidable Extended Unique Rectangle Type 3.1' + (variant === 'als' ? ' - ALS' : ' ALS-' + variant.toUpperCase()),
             type: 'avoidable-extended-3-' + variant, avoidable: true,
@@ -858,11 +1106,12 @@
         const report = findExtendedUniquenessType4(virtual, options);
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
-          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.lockedDigit, record.eliminations]);
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.lockedDigit, eliminations]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record,
+          results.push({ ...record, eliminations,
             tech: 'uniqueness-avoidable-extended-type-4',
             classification: 'Avoidable Extended Unique Rectangle Type 4.1',
             type: 'avoidable-extended-4', avoidable: true,
@@ -891,11 +1140,12 @@
         const report = findExtendedUniquenessType6(virtual, options);
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
-          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.lockedDigit, record.eliminations]);
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.lockedDigit, eliminations]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record,
+          results.push({ ...record, eliminations,
             tech: 'uniqueness-avoidable-extended-type-6',
             classification: 'Avoidable Extended Unique Rectangle Type 6.1',
             type: 'avoidable-extended-6', avoidable: true,
@@ -924,11 +1174,12 @@
         const report = findExtendedUniquenessType7(virtual, options);
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
-          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.eliminations]);
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), eliminations]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record, tech: 'uniqueness-avoidable-extended-type-7', classification: 'Avoidable Extended Unique Rectangle Type 7.1', type: 'avoidable-extended-7', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the internal strong-link proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
+          results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-extended-type-7', classification: 'Avoidable Extended Unique Rectangle Type 7.1', type: 'avoidable-extended-7', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the internal strong-link proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
         }
       }
     }
@@ -950,11 +1201,12 @@
         const report = findExtendedUniquenessType8(virtual, options);
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
-          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.eliminations]);
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), eliminations]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record, tech: 'uniqueness-avoidable-extended-type-8', classification: 'Avoidable Extended Unique Rectangle Type 8.1', type: 'avoidable-extended-8', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the external-guardian proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
+          results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-extended-type-8', classification: 'Avoidable Extended Unique Rectangle Type 8.1', type: 'avoidable-extended-8', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the external-guardian proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
         }
       }
     }
@@ -976,11 +1228,12 @@
         const report = findUniquenessType9(virtual, { ...options, extended: true });
         for (const record of report.results || []) {
           if (!record.cells?.includes(cell) || record.cells.some(candidateCell => original.has(candidateCell))) continue;
-          if (!record.eliminations?.length) continue;
-          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), record.eliminations]);
+          const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+          if (!eliminations.length) continue;
+          const key = JSON.stringify([record.cells.slice().sort((a, b) => a - b), eliminations]);
           if (seen.has(key)) continue;
           seen.add(key);
-          results.push({ ...record, tech: 'uniqueness-avoidable-extended-type-9', classification: 'Avoidable Extended Unique Rectangle Type 9.1', type: 'avoidable-extended-9', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the open-chain or guardian-ring proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
+          results.push({ ...record, eliminations, tech: 'uniqueness-avoidable-extended-type-9', classification: 'Avoidable Extended Unique Rectangle Type 9.1', type: 'avoidable-extended-9', avoidable: true, floor: [cell], originalCells: record.cells.slice(), proof: { statement: 'the partial extended construct preserves the open-chain or guardian-ring proof', restoredCell: cell, restoredValue: value, restoredPair: virtual[cell] } });
         }
       }
     }
@@ -4468,7 +4721,8 @@
         houseLocks.push(lock);
       }
       for (const other of cells) {
-        if (assigned.has(other) || candidates[other].size !== 2 || !peers[cell].has(other)) continue;
+        if (assigned.has(other) || candidates[other].size !== 2 || !peers[cell].has(other)
+          || !candidates[other].has(digit) || !candidates[other].has(locked)) continue;
         if (!place(other, value === digit ? locked : digit)) return null;
         bivalueCells.push(other);
       }
@@ -5085,11 +5339,13 @@
             const hiddenType = Number(String(record.type).replace('hidden-rectangle-', ''));
             if (!allowedTypes.has(hiddenType)
               || [...record.cells].sort((a, b) => a - b).join(',') !== [...cells].sort((a, b) => a - b).join(',')) continue;
-            const key = JSON.stringify([cells.slice().sort((a, b) => a - b), floor, record.eliminations]);
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
+            const key = JSON.stringify([cells.slice().sort((a, b) => a - b), floor, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
             results.push({
-              ...record,
+              ...record, eliminations,
               tech: 'uniqueness-avoidable-hidden-type-' + hiddenType,
               classification: 'Avoidable Hidden Rectangle Type ' + hiddenType + '.1',
               type: 'avoidable-hidden-' + hiddenType,
@@ -5109,42 +5365,57 @@
   }
 
   function findAvoidableHiddenRectangleType1(candidateGrid, grid = [], givens = [], options = {}) {
+    const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
+      .filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+
     const restored = findAvoidableHiddenRectangle(candidateGrid, grid, givens, options, {}, new Set([1]));
-    const candidates = Array.from({ length: 81 }, (_, cell) => new Set(candidateGrid?.[cell] || []));
-    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
-    const missingDigitResults = [], seen = new Set();
+    const units = classicUnits();
+    const candidates = Array.from({ length: 81 }, (_, cell) =>
+      new Set(grid[cell] || givens[cell] ? [] : candidateGrid?.[cell] || []));
+    const peers = candidates.map((_, cell) => new Set(core.peersOf(cell)));
+    const locksByDigit = Array.from({ length: 10 }, (_, digit) => units.flatMap((unit, house) => {
+      if (!digit || unit.some(cell => grid[cell] === digit || givens[cell] === digit)) return [];
+      const seats = unit.filter(cell => candidates[cell].has(digit));
+      return seats.length === 2 ? [{ house, seats, digit }] : [];
+    }));
+    const missingDigitResults = [];
     const boxOf = cell => Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3);
-    const rowOf = cell => Math.floor(cell / 9);
-    const colOf = cell => cell % 9;
+
     for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
       for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
         const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
-        if (new Set(cells.map(boxOf)).size !== 2 || cells.some(cell => original.has(cell))) continue;
-        for (let locked = 1; locked <= 9; locked += 1) {
+        if (new Set(cells.map(boxOf)).size !== 2 || cells.some(cell => !candidates[cell].size)) continue;
+        for (const locked of candidates[cells[0]]) {
           if (!cells.every(cell => candidates[cell].has(locked))) continue;
-          for (let missing = 1; missing <= 9; missing += 1) {
-            if (missing === locked || cells.filter(cell => candidates[cell].has(missing)).length !== 3) continue;
-            const absent = cells.find(cell => !candidates[cell].has(missing));
-            const exact = cells.some(cell => candidates[cell].size === 2
-              && candidates[cell].has(locked) && candidates[cell].has(missing));
-            if (!exact) continue;
+          const locks = locksByDigit[locked].filter(lock => lock.seats.every(cell => cells.includes(cell)));
+          if (!locks.length) continue;
+          for (let digit = 1; digit <= 9; digit += 1) {
+            if (digit === locked || cells.filter(cell => candidates[cell].has(digit)).length !== 3) continue;
+            const absent = cells.find(cell => !candidates[cell].has(digit));
+            // Both sides of the trade must preserve the puzzle's original clues.
+            if (cells.some(cell => [...peers[cell]].some(peer => givens[peer] === digit || givens[peer] === locked))) continue;
             for (const target of cells) {
-              if (target === absent || !candidates[target].has(missing) || candidates[target].size <= 2
-                || (rowOf(target) !== rowOf(absent) && colOf(target) !== colOf(absent))
-                || original.has(target)) continue;
-              const key = locked + ',' + missing + '/' + cells.slice().sort((a, b) => a - b).join(',') + '/' + target;
-              if (seen.has(key)) continue;
-              seen.add(key);
+              if (!candidates[target].has(digit) || candidates[target].size <= 2
+                || !peers[target].has(absent) || cells[3 - cells.indexOf(target)] === absent) continue;
+              const signs = cells.map((cell, index) => cell === target || cells[3 - index] === target ? 1 : -1);
+              const internal = certifyHiddenRectangleInternal(cells, signs, locks,
+                target, digit, locked, candidates, peers, true);
+              if (!internal) continue;
+              const assignment = signs.map(sign => sign > 0 ? digit : locked);
+              const digits = [locked, digit].sort((a, b) => a - b);
+              const { houseLocks, bivalueCells, placements } = internal;
               missingDigitResults.push({
                 tech: 'uniqueness-avoidable-hidden-type-1',
                 classification: 'Avoidable Hidden Rectangle Type 1.1',
-                type: 'avoidable-hidden-1', size: 4,
-                digits: [locked, missing].sort((a, b) => a - b),
-                cells: cells.slice().sort((a, b) => a - b), floor: [], ceiling: [absent], avoidable: true,
-                eliminations: [{ cell: target, digit: missing }],
+                type: 'avoidable-hidden-1', size: 4, digits, cells,
+                floor: [], ceiling: [absent], avoidable: true,
+                lockedDigit: locked, houseLocks, internalProof: { bivalueCells, placements },
+                assignments: [assignment, assignment.map(value => value === digit ? locked : digit)],
+                eliminations: [{ cell: target, digit }],
                 proof: {
-                  statement: 'the missing rectangle digit is excluded from one UR corner by the givens; avoiding the remaining swap removes it from the opposite non-bivalue corner',
-                  missingCell: absent, missingDigit: missing, lockedDigit: locked,
+                  statement: 'assuming the target digit forces a swappable trade through live sector locks',
+                  missingCell: absent, missingDigit: digit, lockedDigit: locked,
                 },
               });
             }
@@ -5155,7 +5426,90 @@
   }
 
   function findAvoidableHiddenRectangleType2And5(candidateGrid, grid = [], givens = [], options = {}) {
-    return findAvoidableHiddenRectangle(candidateGrid, grid, givens, options, { external: true }, new Set([2, 5]));
+    const unsupportedVariants = ['diagonal', 'antiDiagonal', 'windoku', 'antiKing', 'antiKnight', 'nonConsecutive']
+      .filter(name => core.getVariantSettings?.()[name]);
+    if (unsupportedVariants.length) return { results: [], unsupportedVariants };
+
+    const restored = findAvoidableHiddenRectangle(candidateGrid, grid, givens, options, { external: true }, new Set([2, 5]));
+    const units = classicUnits();
+    const live = Array.from({ length: 81 }, (_, cell) =>
+      new Set(grid[cell] || givens[cell] ? [] : candidateGrid?.[cell] || []));
+    const peers = live.map((_, cell) => new Set(core.peersOf(cell)));
+    const locations = Array.from({ length: 10 }, (_, digit) => units.map(unit =>
+      unit.some(cell => grid[cell] === digit || givens[cell] === digit)
+        ? [] : unit.filter(cell => live[cell].has(digit))));
+    const boxOf = cell => Math.floor(cell / 27) * 3 + Math.floor((cell % 9) / 3);
+    const results = new Map();
+    let states = 0;
+
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+        if (new Set(cells.map(boxOf)).size !== 2 || cells.some(cell => live[cell].size < 2)) continue;
+        const openDigits = Array.from({ length: 10 }, (_, digit) =>
+          cells.filter(cell => live[cell].has(digit)));
+        const full = openDigits.flatMap((seats, digit) => seats.length === 4 ? [digit] : []);
+        const partial = openDigits.flatMap((seats, digit) => seats.length === 3 ? [digit] : []);
+        if (!full.length || !partial.length) continue;
+        const sectors = units.flatMap((unit, house) => {
+          const seats = cells.filter(cell => unit.includes(cell));
+          return seats.length === 2 ? [{ house, seats }] : [];
+        });
+
+        for (const absentDigit of partial) for (const fullDigit of full) {
+          const missingCell = cells.find(cell => !live[cell].has(absentDigit));
+          const assignment = cells.map((cell, index) =>
+            (index === 0 || index === 3) === (missingCell === cells[0] || missingCell === cells[3])
+              ? fullDigit : absentDigit);
+          const swap = assignment.map(digit => digit === fullDigit ? absentDigit : fullDigit);
+          const digits = [fullDigit, absentDigit].sort((a, b) => a - b);
+          const assignmentSigns = assignment.map(value => value === fullDigit ? 1 : -1);
+          if (!variantAssignmentIsLegal(cells, assignmentSigns, [fullDigit, absentDigit])) continue;
+          for (const guardianDigit of digits) {
+            const lockedDigit = digits.find(digit => digit !== guardianDigit);
+            const locks = sectors.flatMap(({ house, seats }) => {
+              const lockedSeats = locations[lockedDigit][house];
+              const guardianSeats = locations[guardianDigit][house];
+              if (!lockedSeats.length || !guardianSeats.some(cell => seats.includes(cell))
+                || lockedSeats.some(cell => !seats.includes(cell))) return [];
+              return [{ house, seats, lockedSeats,
+                guardians: guardianSeats.filter(cell => !seats.includes(cell)) }];
+            });
+            for (const houseLocks of hiddenRectangleHouseCovers(cells, locks)) {
+              const groups = [...new Map(houseLocks.filter(lock => lock.guardians.length)
+                .map(lock => [lock.guardians.join(','), lock.guardians])).values()];
+              const guardianGroups = groups.filter(group => !groups.some(other =>
+                group.length < other.length && group.every(cell => other.includes(cell))));
+              const guardianCells = [...new Set(guardianGroups.flat())].sort((a, b) => a - b);
+              if (!guardianCells.length) continue;
+              const type = guardianGroups.length === 1 ? 2 : 5;
+              for (const target of peers[guardianCells[0]]) {
+                if (!live[target].has(guardianDigit) || !guardianCells.every(cell => peers[target].has(cell))) continue;
+                // Only report a guardian proof when the trial leaves the live side of the trade possible.
+                if (cells.some((cell, index) => cell === target ? assignment[index] !== guardianDigit
+                  : assignment[index] === guardianDigit && peers[target].has(cell))) continue;
+                const key = [digits.join(''), cells.join(','), target, guardianDigit,
+                  houseLocks.map(lock => lock.seats.join(',')).sort().join('|'),
+                  guardianGroups.map(group => group.join(',')).sort().join('|')].join('/');
+                if (results.has(key)) continue;
+                results.set(key, {
+                  tech: 'uniqueness-avoidable-hidden-type-' + type,
+                  classification: 'Avoidable Hidden Rectangle Type ' + type + '.1',
+                  type: 'avoidable-hidden-' + type, size: 4, digits, cells,
+                  floor: [], ceiling: [missingCell], avoidable: true, lockedDigit, guardianDigit,
+                  guardianCells, guardianGroups, houseLocks, assignments: [assignment, swap],
+                  eliminations: [{ cell: target, digit: guardianDigit }],
+                  proof: { missingCell, missingDigit: absentDigit,
+                    statement: 'the trial switches off all external guardians and each selected sector must place both digits in its rectangle seats' },
+                });
+              }
+            }
+          }
+        }
+        states += 1;
+        if ((states & 255) === 0) options.onProgress?.({ states, results: results.size });
+      }
+    return { ...restored, results: [...restored.results, ...results.values()] };
   }
 
   // Avoidable Hidden Rectangle Type 3. Restore the two solved, non-given
@@ -5198,11 +5552,13 @@
                 !== cells.slice().sort((x, y) => x - y).join(',')
               || record.cells.some(cell => original.has(cell))
               || !record.eliminations?.length) continue;
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
             const key = JSON.stringify([cells.slice().sort((x, y) => x - y), variant,
-              record.ahsLocks, record.eliminations]);
+              record.ahsLocks, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record,
+            results.push({ ...record, eliminations,
               tech: 'uniqueness-avoidable-hidden-type-3-' + variant,
               classification: 'Avoidable Hidden Rectangle Type 3.1 ' + variant.toUpperCase(),
               type: 'avoidable-hidden-3-' + variant, avoidable: true,
@@ -5217,8 +5573,61 @@
   }
 
   function findAvoidableHiddenRectangleType4(candidateGrid, grid = [], givens = [], options = {}) {
-    return findAvoidableHiddenRectangle(candidateGrid, grid, givens, options,
-      { type4: true }, new Set([4]));
+    const baseCandidates = Array.from({ length: 81 }, (_, cell) =>
+      [...new Set(candidateGrid?.[cell] || [])].sort((a, b) => a - b));
+    const original = new Set((givens || []).map((value, cell) => value ? cell : -1));
+    const results = [], seen = new Set();
+    const rectangle = (r1, r2, c1, c2) => {
+      const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+      return new Set(cells.map(cell => Math.floor(Math.floor(cell / 9) / 3)
+        * 3 + Math.floor((cell % 9) / 3))).size === 2 ? cells : null;
+    };
+
+    // An avoidable Type 4 may have one missing roof candidate.  Reinsert only
+    // that candidate for the Type 4 proof; all reported eliminations must still
+    // be present in the original live pencilmarks.
+    for (let r1 = 0; r1 < 8; r1 += 1) for (let r2 = r1 + 1; r2 < 9; r2 += 1)
+      for (let c1 = 0; c1 < 8; c1 += 1) for (let c2 = c1 + 1; c2 < 9; c2 += 1) {
+        const cells = rectangle(r1, r2, c1, c2);
+        if (!cells || cells.some(cell => original.has(cell))) continue;
+        const open = Array.from({ length: 10 }, () => []);
+        for (const digit of baseCandidates[cells[0]]) {
+          const count = cells.filter(cell => baseCandidates[cell].includes(digit)).length;
+          if (count === 3 || count === 4) open[digit] = cells.filter(cell => baseCandidates[cell].includes(digit));
+        }
+        const full = open.flatMap((seats, digit) => seats?.length === 4 ? [digit] : []);
+        const partial = open.flatMap((seats, digit) => seats?.length === 3 ? [digit] : []);
+        if (!full.length || !partial.length) continue;
+        for (const fullDigit of full) for (const missingDigit of partial) {
+          const missingCell = cells.find(cell => !baseCandidates[cell].includes(missingDigit));
+          if (missingCell === undefined) continue;
+          const virtual = baseCandidates.map(values => values.slice());
+          virtual[missingCell].push(missingDigit);
+          virtual[missingCell].sort((a, b) => a - b);
+          const report = findHiddenRectangles(virtual, { ...options, type4: true });
+          for (const record of report.results || []) {
+            if (!record.cells || record.cells.slice().sort((a, b) => a - b).join(',')
+              !== cells.slice().sort((a, b) => a - b).join(',')
+              || record.digits?.join(',') !== [fullDigit, missingDigit].sort((a, b) => a - b).join(',')) continue;
+            const eliminations = (record.eliminations || []).filter(({ cell, digit }) =>
+              !original.has(cell) && baseCandidates[cell].includes(digit));
+            if (!eliminations.length) continue;
+            const key = JSON.stringify([cells.slice().sort((a, b) => a - b),
+              fullDigit, missingDigit, missingCell, record.houseLocks, eliminations]);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...record, eliminations,
+              tech: 'uniqueness-avoidable-hidden-type-4',
+              classification: 'Avoidable Hidden Rectangle Type 4.1',
+              type: 'avoidable-hidden-4', avoidable: true,
+              originalCells: [...cells], floor: [], ceiling: [missingCell],
+              proof: { missingCell, missingDigit,
+                statement: 'the missing roof candidate is restored only for the Type 4 strong-link check; the live elimination remains valid on the original pencilmarks' },
+            });
+          }
+        }
+      }
+    return { mode: 'Avoidable Hidden Rectangle Type 4', results };
   }
 
   function findAvoidableHiddenRectangleType6(candidateGrid, grid = [], givens = [], options = {}) {
@@ -5253,11 +5662,13 @@
                 !== cells.slice().sort((x, y) => x - y).join(',')
               || record.cells.some(cell => original.has(cell))
               || !record.eliminations?.length) continue;
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
             const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.digits,
-              record.fishSeats, record.eliminations]);
+              record.fishSeats, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record,
+            results.push({ ...record, eliminations,
               tech: 'uniqueness-avoidable-hidden-type-6', classification: 'Avoidable Hidden Rectangle Type 6.1',
               type: 'avoidable-hidden-6', avoidable: true, floor: [...floor], ceiling: [...ceiling],
               originalCells: [...cells],
@@ -5307,11 +5718,13 @@
                 !== cells.slice().sort((x, y) => x - y).join(',')
               || record.cells.some(cell => original.has(cell))
               || !record.eliminations?.length) continue;
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
             const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.guardDigits,
-              record.guardianCells, record.eliminations]);
+              record.guardianCells, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record,
+            results.push({ ...record, eliminations,
               tech: 'uniqueness-avoidable-hidden-type-8', classification: 'Avoidable Hidden Rectangle Type 8.1',
               type: 'avoidable-hidden-8', avoidable: true, floor: [...floor], ceiling: [...ceiling],
               originalCells: [...cells],
@@ -5356,11 +5769,13 @@
                 !== cells.slice().sort((x, y) => x - y).join(',')
               || record.cells.some(cell => original.has(cell))
               || !record.eliminations?.length) continue;
+            const eliminations = liveAvoidableEliminations(record, candidateGrid, grid, givens);
+            if (!eliminations.length) continue;
             const key = JSON.stringify([cells.slice().sort((x, y) => x - y), record.guardDigits,
-              record.guardianCells, record.ahsRecords, record.eliminations]);
+              record.guardianCells, record.ahsRecords, eliminations]);
             if (seen.has(key)) continue;
             seen.add(key);
-            results.push({ ...record,
+            results.push({ ...record, eliminations,
               tech: 'uniqueness-avoidable-hidden-type-9', classification: 'Avoidable Hidden Rectangle Type 9.1',
               type: 'avoidable-hidden-9', avoidable: true, floor: [...floor], ceiling: [...ceiling],
               originalCells: [...cells],

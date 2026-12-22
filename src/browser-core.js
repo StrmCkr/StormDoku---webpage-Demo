@@ -122,6 +122,7 @@
     [-1, 0], [1, 0], [0, -1], [0, 1],
   ]);
   const variantState = {
+    sukaku: false,
     diagonal: false,
     antiDiagonal: false,
     windoku: false,
@@ -131,6 +132,7 @@
   };
 
   function configureVariants(options = {}) {
+    variantState.sukaku = options.sukaku === true;
     variantState.diagonal = options.diagonal === true;
     variantState.antiDiagonal = options.antiDiagonal === true;
     variantState.windoku = options.windoku === true;
@@ -255,24 +257,29 @@
     return found;
   }
 
-  function solveVariantBacktracking(grid, limit = 2) {
+  function solveVariantBacktracking(grid, limit = 2, options = {}) {
     if (!Array.isArray(grid) || grid.length !== 81 || hasConflicts(grid)) {
       return { count: 0, solution: null };
     }
 
     const work = [...grid];
     const maxSolutions = Math.max(1, Math.floor(limit));
+    const deadline = Number.isFinite(options.deadline) ? options.deadline
+      : Number.isFinite(options.timeoutMs) ? Date.now() + Math.max(0, options.timeoutMs) : Infinity;
+    let timedOut = false;
     let found = 0;
     let firstSolution = null;
 
     const search = () => {
+      if (Date.now() >= deadline) { timedOut = true; return; }
       if (found >= maxSolutions) return;
       let bestCell = -1;
       let bestCandidates = null;
 
       for (let cell = 0; cell < 81; cell += 1) {
         if (work[cell]) continue;
-        const candidates = candidatesFor(work, cell);
+        const candidates = candidatesFor(work, cell).filter(digit =>
+          !options.candidateGrid || options.candidateGrid[cell]?.includes(digit));
         if (!bestCandidates || candidates.length < bestCandidates.length) {
           bestCell = cell;
           bestCandidates = candidates;
@@ -296,7 +303,7 @@
     };
 
     search();
-    return { count: found, solution: firstSolution };
+    return { count: found, solution: firstSolution, timedOut };
   }
 
   function solveDlx(grid, limit = 2, options = {}) {
@@ -307,7 +314,7 @@
     // Anti-King/Anti-Knight edge to contain each digit, so use the same
     // peer-aware legality checks as the ordinary solver for these variants.
     if (variantState.antiKing || variantState.antiKnight || variantState.nonConsecutive) {
-      return solveVariantBacktracking(grid, limit);
+      return solveVariantBacktracking(grid, limit, options);
     }
 
     const maxSolutions = Math.max(1, Math.floor(limit));
@@ -383,6 +390,7 @@
 
       for (let digit = 1; digit <= 9; digit++) {
         if (grid[cell] && grid[cell] !== digit) continue;
+        if (options.candidateGrid && !options.candidateGrid[cell]?.includes(digit)) continue;
         const d0 = digit - 1;
         const constraints = [
           cell,
@@ -496,6 +504,16 @@
     return solveDlx(grid, limit, options).count;
   }
 
+  // Count completions using only the supplied pencilmarks. Stop at two
+  // because the second completion already proves non-uniqueness.
+  function solveSukaku(candidates, grid = Array(81).fill(0), limit = 2, options = {}) {
+    if (!Array.isArray(candidates) || candidates.length !== 81
+      || !Array.isArray(grid) || grid.length !== 81) return { count: 0, solution: null, timedOut: false };
+    const candidateGrid = candidates.map((values, cell) => grid[cell] ? [grid[cell]]
+      : Array.isArray(values) ? [...new Set(values)].filter(d => Number.isInteger(d) && d >= 1 && d <= 9) : []);
+    return solveDlx(grid, limit, { ...options, candidateGrid });
+  }
+
   function solveFully(grid) {
     if (hasConflicts(grid)) return null;
     const work = [...grid];
@@ -562,6 +580,26 @@
     }
 
     return { puzzle, solution };
+  }
+
+  // Remove pencilmarks while retaining a known completion. No givens are used.
+  function generateSukaku() {
+    const solution = generate(81).solution;
+    const candidates = Array.from({ length: 81 }, () => [...DIGITS]);
+    const empty = new Array(81).fill(0);
+    const removals = shuffle(candidates.flatMap((values, cell) => values
+      .filter(digit => digit !== solution[cell]).map(digit => ({ cell, digit }))));
+    for (let i = 0; i < removals.length; i += 1) {
+      const { cell, digit } = removals[i];
+      if (candidates[cell].length <= 2) continue;
+      candidates[cell] = candidates[cell].filter(value => value !== digit);
+      if ((i + 1) % 12 !== 0) continue;
+      const check = solveSukaku(candidates, empty, 2, { timeoutMs: 3000 });
+      if (!check.timedOut && check.count === 1) return { puzzle: empty, solution, candidates };
+    }
+    const check = solveSukaku(candidates, empty, 2, { timeoutMs: 30000 });
+    if (check.timedOut || check.count !== 1) throw new Error('Could not verify a unique Sukaku. Try again.');
+    return { puzzle: empty, solution, candidates };
   }
 
   function fixedSectorState(grid = []) {
@@ -2300,8 +2338,10 @@
     countSolutions,
     countSolutionsDlx,
     solveDlx,
+    solveSukaku,
     solveFully,
     generate,
+    generateSukaku,
     lastManStandingStep,
     boxLineStep,
     findBoxLineReports,

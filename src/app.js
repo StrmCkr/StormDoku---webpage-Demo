@@ -11,6 +11,12 @@
     const gridViewSelector = document.getElementById('gridViewSelector');
     const showFixedInVantageEl = document.getElementById('showFixedInVantage');
     const copy81EmptyAsZeroEl = document.getElementById('copy81EmptyAsZero');
+    const showLargeFishSizesEl = document.getElementById('showLargeFishSizes');
+    try {
+      showLargeFishSizesEl.checked = localStorage.getItem('stormdoku.showLargeFishSizes') === 'true';
+    } catch (_) {
+      showLargeFishSizesEl.checked = false;
+    }
     const givensEl = document.getElementById('givens');
     const generationDifficultyEl = document.getElementById('generationDifficulty');
     const inputEl = document.getElementById('input');
@@ -51,6 +57,7 @@
     const applyHighlightedMoveEl = document.getElementById('applyHighlightedMove');
     const clearHighlightEl = document.getElementById('clearHighlight');
     const variantDiagonalEl = document.getElementById('variantDiagonal');
+    const variantSukakuEl = document.getElementById('variantSukaku');
     const variantAntiDiagonalEl = document.getElementById('variantAntiDiagonal');
     const variantWindokuEl = document.getElementById('variantWindoku');
     const variantAntiKingEl = document.getElementById('variantAntiKing');
@@ -113,6 +120,7 @@
     const uniquenessResultsEl = document.getElementById('uniquenessResults');
     const bugResultsEl = document.getElementById('bugResults');
     let bugReports = null;
+    let bugLiteReports = null;
     let reverseBugReports = null;
     let qiuReports = null;
     let mugReports = null;
@@ -146,6 +154,9 @@
     const mslsMaxSizeEl = document.getElementById('mslsMaxSize');
     const mslsStateBudgetEl = document.getElementById('mslsStateBudget');
     const mslsResultLimitEl = document.getElementById('mslsResultLimit');
+    const mslsHsMinDigitsEl = document.getElementById('mslsHsMinDigits');
+    const mslsHsMaxDigitsEl = document.getElementById('mslsHsMaxDigits');
+    const mslsHsCoverOverlapEl = document.getElementById('mslsHsCoverOverlap');
     const chainResultsEl = document.getElementById('chainResults');
     const alsDofResultsEl = document.getElementById('alsDofResults');
     const alsDofChainResultsEl = document.getElementById('alsDofChainResults');
@@ -330,6 +341,8 @@
       ['alc-chain', document.getElementById('moveAlcChain')],
       ['alc-dof', document.getElementById('moveAlcDof')],
       ['msls', document.getElementById('moveMsls')],
+      ['exocet', document.getElementById('moveExocet')],
+      ['uniqueness', document.getElementById('moveUniqueness')],
     ]);
     const fishMinSizeEl = document.getElementById('fishMinSize');
     const fishMaxSizeEl = document.getElementById('fishMaxSize');
@@ -352,10 +365,12 @@
 
     let puzzle = new Array(81).fill(0);
     let originalPuzzle = new Array(81).fill(0);
+    let originalCandidates = null;
     let promotedValues = new Array(81).fill(0);
     let solution = null;
     let promotionSecurityDisabled = false;
     const variantSettings = {
+      sukaku: false,
       diagonal: false,
       antiDiagonal: false,
       windoku: false,
@@ -521,6 +536,7 @@
     const linkState = appNamespace.linkState.create({
       variantSettings,
       variantInputs: {
+        sukaku: variantSukakuEl,
         diagonal: variantDiagonalEl,
         antiDiagonal: variantAntiDiagonalEl,
         windoku: variantWindokuEl,
@@ -532,6 +548,7 @@
     const variantControls = appNamespace.variantControls.create({
       settings: variantSettings,
       inputs: {
+        sukaku: variantSukakuEl,
         diagonal: variantDiagonalEl,
         antiDiagonal: variantAntiDiagonalEl,
         windoku: variantWindokuEl,
@@ -567,6 +584,7 @@
         configureVariants: settings => core.configureVariants(settings),
         allCandidates: core.allCandidates,
         solveFully: core.solveFully,
+        applySukaku: () => checkCurrentSukaku(),
         resetAnalysisAfterPlayerEdit: resetAnalysisForNewBoard,
         render,
         setStatus,
@@ -574,6 +592,28 @@
     });
     const syncVariantSettingsFromControls = variantSettingsController.sync;
     const applyVariantSettings = variantSettingsController.apply;
+    async function checkCurrentSukaku() {
+      const grid = puzzle.map((digit, cell) => digit || promotedValues[cell] || 0);
+      const marks = cand.map((values, cell) => grid[cell] ? [grid[cell]] : [...values]);
+      const token = setBusy(true);
+      setStatus('Checking Sukaku pencilmarks for uniqueness...');
+      try {
+        const result = await runCoreSearch('solveSukaku', marks, grid, 2, { timeoutMs: 30000 });
+        if (result.timedOut) {
+          setStatus('Sukaku check timed out. Uniqueness is unknown.', 'warn');
+          return;
+        }
+        solution = result.count === 1 ? result.solution : null;
+        render();
+        setStatus(result.count === 1 ? 'Sukaku verified. Exactly one solution.'
+          : result.count === 0 ? 'Sukaku has no solution with these pencilmarks.'
+            : 'Sukaku has multiple solutions with these pencilmarks.', result.count === 1 ? 'ok' : 'warn');
+      } catch (error) {
+        if (!isSearchCancelled(error)) setStatus('Could not check Sukaku uniqueness.', 'warn');
+      } finally {
+        setBusy(false, token);
+      }
+    }
     const searchControl = appNamespace.searchControl.create({
       state: {
         get epoch() { return searchEpoch; },
@@ -665,6 +705,8 @@
         afMinK: afMinKEl,
         afMaxK: afMaxKEl,
         fishFast: fishFastEl,
+        fishOverConfined: document.getElementById('fishOverConfined'),
+        showLargeFishSizes: showLargeFishSizesEl,
         fishBasic: fishBasicEl,
         fishFranken: fishFrankenEl,
         fishMutant: fishMutantEl,
@@ -682,6 +724,11 @@
       fillNumberSelect: formControls.fillNumberSelect,
       selectedNumbers: formControls.selectedNumbers,
       onChanged: fishSettingsChanged,
+      onLargeSizeRangeChanged: enabled => {
+        try {
+          localStorage.setItem('stormdoku.showLargeFishSizes', enabled ? 'true' : 'false');
+        } catch (_) { /* The selector still works when storage is unavailable. */ }
+      },
     });
     const historyState = appNamespace.historyState.create({
       snapshot: snapshotState,
@@ -735,7 +782,7 @@
     const searchWorkerLifecycle = workerRuntime.createSearchWorkerLifecycle({
       state: appNamespace.workerState,
       diagnostics: appNamespace.searchDiagnostics,
-      workerPath: './src/search-worker.js?v=20261210-15',
+      workerPath: './src/search-worker.js?v=20261221-14',
       onProgressActivity: () => interactiveSearchProgress?.(),
     });
 
@@ -940,6 +987,7 @@
         get chromaticAlsGraphReport() { return chromaticAlsGraphReport; }, set chromaticAlsGraphReport(value) { chromaticAlsGraphReport = value; },
         get uniquenessReport() { return uniquenessReport; }, set uniquenessReport(value) { uniquenessReport = value; },
         get bugReports() { return bugReports; }, set bugReports(value) { bugReports = value; },
+        get bugLiteReports() { return bugLiteReports; }, set bugLiteReports(value) { bugLiteReports = value; },
         get reverseBugReports() { return reverseBugReports; }, set reverseBugReports(value) { reverseBugReports = value; },
         get qiuReports() { return qiuReports; }, set qiuReports(value) { qiuReports = value; },
         get mugReports() { return mugReports; }, set mugReports(value) { mugReports = value; },
@@ -1914,6 +1962,126 @@
     function renderChromaticGraphReport() { return chromaticReportController.renderGraph(); }
     function renderChromaticAlsGraphReport() { return chromaticReportController.renderAlsGraph(); }
 
+    const uniquenessSearchGroups = [
+      ['ur', 'Unique Rectangle'], ['aur', 'Avoidable Unique Rectangle'],
+      ['exur', 'Extended Unique Rectangle'], ['aexur', 'Avoidable Extended Rectangle'],
+      ['hur', 'Hidden Unique Rectangle'], ['ahur', 'Avoidable Hidden Rectangle'],
+      ['bug', 'B.U.G.'], ['bugLite', 'B.U.G-Lite'],
+      ['avoidableBug', 'Avoidable B.U.G.'], ['avoidableBugLite', 'Avoidable B.U.G-Lite'],
+      ['reverseBug', 'Reverse B.U.G.'], ['mug', 'M.U.G.'], ['pug', 'P.U.G.'],
+      ['qiu', 'Qiu’s Deadly Pattern'], ['sdg', 'S.D.G. and guardian trades'],
+      ['symmetry', 'Symmetrical Placement'], ['ucc', 'U.C.C.'],
+    ];
+    const uniquenessSettingsStorageKey = 'stormdoku-uniqueness-search-settings-v2';
+    const previousUniquenessSettingsKey = 'stormdoku-uniqueness-search-settings-v1';
+    function uniquenessGroupForMode(mode) {
+      const [family] = String(mode || '').split(':');
+      return ({ UR: 'ur', AUR: 'aur', ExUR: 'exur', AExUR: 'aexur', HUR: 'hur', AHUR: 'ahur',
+        BUG: 'bug', 'BUG-Lite': 'bugLite', 'Avoidable-BUG': 'avoidableBug',
+        'Avoidable-BUG-Lite': 'avoidableBugLite', 'Reverse-BUG': 'reverseBug',
+        'Reverse-BUG-Lite': 'reverseBug', MUG: 'mug', PUG: 'pug', Qiu: 'qiu',
+        'S.D.G.': 'sdg', 'Double Double': 'sdg', 'Pincer–Tuple Guardians': 'sdg',
+        'Entangled Guardians': 'sdg', 'Layered Entangled Guardians': 'sdg',
+        'Uniqueness Clue Cover': 'ucc', 'Symmetrical Placement': 'symmetry' })[family] || null;
+    }
+    const uniquenessModes = [...new Set([
+      ...(globalThis.StormDokuAdvancedFamilies?.uniqueModes || []),
+      'BUG-Lite:1', 'Reverse-BUG:1', 'Reverse-BUG:n', 'MUG:1', 'PUG:1',
+    ])].filter(mode => uniquenessGroupForMode(mode));
+    let uniquenessSearchSettings = {};
+    try {
+      uniquenessSearchSettings = JSON.parse(localStorage.getItem(uniquenessSettingsStorageKey) || '{}') || {};
+    } catch { uniquenessSearchSettings = {}; }
+    let oldUniquenessSettings = {};
+    try {
+      oldUniquenessSettings = JSON.parse(localStorage.getItem(previousUniquenessSettingsKey) || '{}') || {};
+    } catch { oldUniquenessSettings = {}; }
+    for (const mode of uniquenessModes) {
+      const oldFamilyValue = oldUniquenessSettings[uniquenessGroupForMode(mode)];
+      if (typeof uniquenessSearchSettings[mode] !== 'boolean') {
+        uniquenessSearchSettings[mode] = typeof oldFamilyValue === 'boolean' ? oldFamilyValue : true;
+      }
+    }
+    const uniquenessSettingsHost = document.getElementById('uniquenessSearchSettings');
+    if (uniquenessSettingsHost) {
+      const saveUniquenessSettings = () => {
+        try { localStorage.setItem(uniquenessSettingsStorageKey, JSON.stringify(uniquenessSearchSettings)); } catch { /* Settings still apply for this session. */ }
+      };
+      const humanizeMode = mode => {
+        const [family, type] = mode.split(':');
+        if (!type) return family;
+        const typeName = ({ '1': 'Type 1', n: 'Type +n', '2,5': 'Type 2,5', '2-5': 'Type 2,5',
+          '3': 'Type 3', '3-xz': 'Type 3 · ALS-XZ', '3-xy': 'Type 3 · ALS-XY',
+          '3-chain': 'Type 3 · ALS-Chain', '4': 'Type 4', '6': 'Type 6', '7': 'Type 7',
+          '8': 'Type 8', '9': 'Type 9', lite: 'Lite',
+          'type-1-3-digit': 'Type 1 · 3 digits', 'type-1-4-digit': 'Type 1 · 4 digits',
+          'type-2-4-digit': 'Type 2 · 4 digits', 'type-3-4-digit': 'Type 3 · 4 digits',
+          'type-4-4-digit': 'Type 4 · 4 digits', 'type-4-variant': 'Type 4 · variant', dual: 'Dual' })[type] || type;
+        return typeName;
+      };
+      const familyByKey = new Map(uniquenessSearchGroups);
+      uniquenessSettingsHost.replaceChildren(...uniquenessSearchGroups.map(([key, label]) => {
+        const modes = uniquenessModes.filter(mode => uniquenessGroupForMode(mode) === key);
+        if (!modes.length) return null;
+        const family = document.createElement('details');
+        family.className = 'uniqueness-setting-family';
+        const summary = document.createElement('summary');
+        const masterLabel = document.createElement('label');
+        masterLabel.className = 'player-controls-toggle uniqueness-setting-master';
+        masterLabel.title = 'Turn every search type in this family on or off.';
+        masterLabel.addEventListener('click', event => event.stopPropagation());
+        const master = document.createElement('input');
+        master.type = 'checkbox';
+        master.dataset.uniquenessFamily = key;
+        const masterText = document.createElement('span');
+        masterText.textContent = label;
+        masterLabel.append(master, masterText);
+        summary.appendChild(masterLabel);
+        family.appendChild(summary);
+        const childList = document.createElement('div');
+        childList.className = 'uniqueness-setting-types';
+        const childInputs = [];
+        const updateMaster = () => {
+          const onCount = childInputs.filter(input => input.checked).length;
+          master.checked = onCount === childInputs.length;
+          master.indeterminate = onCount > 0 && onCount < childInputs.length;
+          master.setAttribute('aria-label', `${familyByKey.get(key)}: ${onCount} of ${childInputs.length} types enabled`);
+        };
+        master.addEventListener('click', event => event.stopPropagation());
+        master.addEventListener('change', () => {
+          for (const input of childInputs) {
+            input.checked = master.checked;
+            uniquenessSearchSettings[input.dataset.uniquenessMode] = input.checked;
+          }
+          master.indeterminate = false;
+          saveUniquenessSettings();
+        });
+        for (const mode of modes) {
+          const typeLabel = document.createElement('label');
+          typeLabel.className = 'player-controls-toggle uniqueness-setting-type';
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.checked = uniquenessSearchSettings[mode] !== false;
+          input.dataset.uniquenessMode = mode;
+          input.addEventListener('change', () => {
+            uniquenessSearchSettings[mode] = input.checked;
+            updateMaster();
+            saveUniquenessSettings();
+          });
+          const text = document.createElement('span');
+          text.textContent = humanizeMode(mode);
+          typeLabel.append(input, text);
+          childList.appendChild(typeLabel);
+          childInputs.push(input);
+        }
+        family.appendChild(childList);
+        updateMaster();
+        return family;
+      }).filter(Boolean));
+    }
+    const isUniquenessModeEnabled = mode => {
+      return uniquenessSearchSettings[mode] !== false;
+    };
     const uniquenessSearch = appNamespace.uniquenessSearch.create({
       elements: {
         button: uniquenessBuildEl,
@@ -1969,6 +2137,7 @@
         avoidableUrType1Button: document.getElementById('avoidableUrType1Build'),
         avoidableUrType2Button: document.getElementById('avoidableUrType2Build'),
         avoidableUrType3AlsButton: document.getElementById('avoidableUrType3AlsBuild'),
+        avoidableUrType3SubsetButton: document.getElementById('avoidableUrType3SubsetBuild'),
         avoidableUrType3XzButton: document.getElementById('avoidableUrType3XzBuild'),
         avoidableUrType3XyButton: document.getElementById('avoidableUrType3XyBuild'),
         avoidableUrType3ChainButton: document.getElementById('avoidableUrType3ChainBuild'),
@@ -2017,7 +2186,9 @@
         get candidates() { return cand; },
         get grid() { return puzzle.map((digit, cell) => digit || promotedValues[cell] || 0); },
         get bugReports() { return bugReports; },
+        get bugLiteReports() { return bugLiteReports; }, set bugLiteReports(value) { bugLiteReports = value; },
         get originalGivens() { return originalPuzzle; },
+        get variants() { return variantSettings; },
         get fixedGrid() { return puzzle; },
         get reverseBugReports() { return reverseBugReports; },
         set reverseBugReports(value) { reverseBugReports = value; },
@@ -2126,6 +2297,106 @@
       core,
     });
 
+    function uniquenessModeForButton(button) {
+      const id = button.id || '';
+      if (id.includes('MenuToggle') || button.classList.contains('uniqueness-type3-toggle')) return null;
+      if (button.hasAttribute('data-uniqueness-folder-open')) return null;
+      if (button.hasAttribute('data-qiu-type')) return `Qiu:${button.dataset.qiuType}`;
+      if (button.hasAttribute('data-avoidable-bug-type')) return `Avoidable-BUG:${button.dataset.avoidableBugType}`;
+      if (button.hasAttribute('data-bug-lite-type')) return `BUG-Lite:${button.dataset.bugLiteType}`;
+      if (button.hasAttribute('data-bug-type')) return `BUG:${button.dataset.bugType}`;
+      if (button.hasAttribute('data-reverse-bug-type')) return `Reverse-BUG:${button.dataset.reverseBugType}`;
+      if (button.hasAttribute('data-mug-type')) return `MUG:${button.dataset.mugType}`;
+      if (button.hasAttribute('data-pug-type')) return `PUG:${button.dataset.pugType}`;
+      const rectangleType = suffix => ({
+        Type1Build: '1', Type25Build: '2-5', Type2Build: '2-5', Type3Build: '3',
+        Type3AhsBuild: '3', Type3AlsBuild: '3', Type3SubsetBuild: '3',
+        Type3XzBuild: '3-xz', Type3XyBuild: '3-xy', Type3ChainBuild: '3-chain',
+        Type4Build: '4', Type6Build: '6', Type7Build: '7', Type8Build: '8', Type9Build: '9',
+      })[suffix] || null;
+      if (id === 'uniquenessBuild') return 'UR:1';
+      if (id.startsWith('uniquenessExtendedType')) {
+        const type = rectangleType(id.slice('uniquenessExtended'.length));
+        return type ? `ExUR:${type}` : null;
+      }
+      if (id.startsWith('uniquenessType')) {
+        const type = rectangleType(id.slice('uniqueness'.length));
+        return type ? `UR:${type}` : null;
+      }
+      if (id.startsWith('hiddenRectangleType')) {
+        const type = rectangleType(id.slice('hiddenRectangle'.length));
+        return type ? `HUR:${type}` : null;
+      }
+      if (id.startsWith('avoidableHiddenType')) {
+        const type = rectangleType(id.slice('avoidableHidden'.length));
+        return type ? `AHUR:${type}` : null;
+      }
+      if (id.startsWith('avoidableUrType')) {
+        const type = rectangleType(id.slice('avoidableUr'.length));
+        return type ? `AUR:${type}` : null;
+      }
+      if (id.startsWith('avoidableEurType')) {
+        const type = rectangleType(id.slice('avoidableEur'.length));
+        return type ? `AExUR:${type}` : null;
+      }
+      if (id === 'avoidableBugBuild') return 'Avoidable-BUG:1';
+      if (id === 'bugBuild') return 'BUG:1';
+      if (id === 'bugLiteBuild') return 'BUG-Lite:1';
+      if (id === 'reverseBugBuild') return 'Reverse-BUG:1';
+      if (id === 'mugBuild') return 'MUG:1';
+      if (id === 'pugBuild') return 'PUG:1';
+      if (id.startsWith('uniquenessDoubleGuardian')) return 'S.D.G.';
+      if (id === 'uniquenessDoubleDoubleBuild') return 'Double Double';
+      if (id === 'uniquenessPincerTupleBuild') return 'Pincer–Tuple Guardians';
+      if (id === 'uniquenessEntangledGuardiansBuild') return 'Entangled Guardians';
+      if (id === 'uniquenessLayeredEntangledBuild') return 'Layered Entangled Guardians';
+      if (id === 'uccBuild') return 'Uniqueness Clue Cover';
+      if (id === 'symmetricalPlacementSearch') return 'Symmetrical Placement';
+      return null;
+    }
+    const uniquenessSearchAllButton = document.getElementById('uniquenessSearchAll');
+    const uniquenessSearchStopButton = document.getElementById('stopSearch');
+    let uniquenessSearchAllRunning = false;
+    let uniquenessSearchAllCancelled = false;
+    uniquenessSearchStopButton?.addEventListener('click', () => {
+      if (uniquenessSearchAllRunning) uniquenessSearchAllCancelled = true;
+    });
+    uniquenessSearchAllButton?.addEventListener('click', async event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (busy) return;
+      const buttons = [...document.querySelectorAll('#uniquenessPanel .pom-body button.search-action')]
+        .filter(button => {
+          const mode = uniquenessModeForButton(button);
+          return mode && isUniquenessModeEnabled(mode);
+        });
+      if (!buttons.length) {
+        setStatus('Search All has no enabled uniqueness searches.', 'warn');
+        return;
+      }
+      uniquenessSearchAllButton.disabled = true;
+      uniquenessSearchAllRunning = true;
+      uniquenessSearchAllCancelled = false;
+      let completed = 0;
+      try {
+        for (const button of buttons) {
+          if (uniquenessSearchAllCancelled) break;
+          if (!button.isConnected) continue;
+          button.click();
+          await new Promise(resolve => setTimeout(resolve, 25));
+          while (busy && !uniquenessSearchAllCancelled) await new Promise(resolve => setTimeout(resolve, 50));
+          if (uniquenessSearchAllCancelled) break;
+          completed += 1;
+        }
+        setStatus(uniquenessSearchAllCancelled
+          ? `Search All stopped after ${completed} completed searches.`
+          : `Search All completed ${completed} enabled uniqueness searches.`, uniquenessSearchAllCancelled ? 'warn' : 'ok');
+      } finally {
+        uniquenessSearchAllRunning = false;
+        uniquenessSearchAllButton.disabled = false;
+      }
+    });
+
     function render() {
       return renderCycle.render();
     }
@@ -2143,7 +2414,7 @@
       depthScaledChainRating } = appNamespace.chainScoring;
     const { isTransportAlsXyRingShape, normalizedChainStructureName, openXWingSubclass } = appNamespace.chainClassification;
     const { chainLinkScoreModifier } = appNamespace.chainModifiers.create(
-      module => chainModuleSubsets(module));
+      module => chainModuleSubsets(module), fishScoreForSize);
     const chainDisplay = appNamespace.chainDisplay.create({
       normalizedChainStructureName,
       openXWingSubclass,
@@ -3164,7 +3435,8 @@
     const findSolverChainMove = (...args) => solverChainExecution.findSolverChainMove(...args);
     const findSolverChainMoveInWorker = (...args) => solverChainExecution.findSolverChainMoveInWorker(...args);
 
-    const solverPhasePlan = profile => appNamespace.solverHierarchy.build(profile);
+    const solverPhasePlan = profile => appNamespace.solverHierarchy.build(profile)
+      .filter(phase => phase.kind !== 'uniqueness' || isUniquenessModeEnabled(phase.mode));
 
     const solverPhaseAllowsType = (phase, enabledTypes, spec = null) =>
       appNamespace.solverPhase.allowsType(phase, enabledTypes, spec, solverFishMoveType);
@@ -3236,6 +3508,42 @@
     });
 
     const solverRunner = appNamespace.solverRunner.create({
+      findAdvancedMove: (phase, candidateGrid, fixedGrid, profile, inWorker, expectedSolution) => {
+        if (phase.kind === 'uniqueness' && (!expectedSolution || !solverMoveTypeEls.get('uniqueness')?.checked)) return null;
+        const options = { includeUniqueness: !!expectedSolution && solverMoveTypeEls.get('uniqueness')?.checked === true,
+          variantSettings: { ...variantSettings } };
+        const payload = { kind: phase.kind, mode: phase.mode, candidateGrid,
+          grid: [...fixedGrid], givens: [...(profile?.originalGivens || originalPuzzle)], options, variantSettings: options.variantSettings };
+        const finish = report => {
+        const record = report?.results?.find(item => (item.eliminations || []).some(atom =>
+          candidateGrid[atom.cell]?.includes(atom.digit)));
+        if (!record) return null;
+        const description = phase.kind === 'exocet'
+          ? appNamespace.exocetSearch.format(record, core)
+          : (record.name || record.classification || phase.mode) + ': ' + core.formatRemovals(record.eliminations);
+        const step = phase.kind === 'exocet'
+          ? appNamespace.exocetSearch.stepFromRecord(record, candidateGrid, fixedGrid, description)
+          : ['HUR', 'AHUR'].includes(phase.mode.split(':')[0])
+            ? appNamespace.uniquenessSearch.hiddenRectangleStep(record, candidateGrid, core)
+          : record.doubleGuardianProofs || record.doubleGuardian
+            ? appNamespace.uniquenessSearch.doubleGuardianStep(record, candidateGrid, core)
+          : phase.mode === 'Symmetrical Placement'
+            ? appNamespace.symmetricalPlacement.actionStep(record, candidateGrid, fixedGrid, description, true)
+          : { tech: phase.kind, name: record.name || record.classification || phase.mode,
+            desc: description,
+            elim: { items: core.eliminationItems({ items: record.eliminations }, candidateGrid) },
+            at: record.cells || [], vertices: record.cells || [],
+            uniquenessRecord: record, digits: record.digits || [] };
+        Object.assign(step, { advancedFamily: { kind: phase.kind, mode: phase.mode },
+          advancedRecord: record });
+        step.rating = ratingForStep(step);
+        if (profile?.maxRank != null && step.rating.rank > profile.maxRank) return null;
+          return { step, chain: null };
+        };
+        return inWorker ? runSearchWorker('advanced-family', payload).then(finish)
+          : finish(globalThis.StormDokuAdvancedFamilies.find(phase.kind, phase.mode, candidateGrid,
+            fixedGrid, payload.givens, options));
+      },
       getCandidates: () => cand,
       getPuzzle: () => puzzle,
       getSolution: () => solution,
@@ -3393,7 +3701,34 @@
       openReportPanel,
       focusMap,
     });
-    function renderChainReport(...args) { return searchResultsController.renderChainReport(...args); }
+    function renderChainReport(...args) {
+      const result = searchResultsController.renderChainReport(...args);
+      const container = document.getElementById('chainUniquenessResults');
+      if (!container) return result;
+      const records = chainReport?.uniquenessChains || [];
+      container.replaceChildren();
+      container.hidden = !records.length;
+      if (!records.length) return result;
+      const heading = document.createElement('h3');
+      heading.textContent = 'Uniqueness guardian chains';
+      container.appendChild(heading);
+      for (const record of records) {
+        const step = appNamespace.uniquenessSearch.type9Step(record, chainReport.candidateGrid || cand, core);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'chain-result';
+        button.textContent = step.desc;
+        button.addEventListener('click', () => {
+          selectedChainIndex = null;
+          activeStep = step;
+          lastRemoved = [];
+          renderBoard();
+          setStatus('Uniqueness guardian proof selected.', 'ok');
+        });
+        container.appendChild(button);
+      }
+      return result;
+    }
     function renderAlsSearchResults(...args) { return searchResultsController.renderAlsSearchResults(...args); }
     function renderAhsSearchResults(...args) { return searchResultsController.renderAhsSearchResults(...args); }
     function renderAlcXzResults(...args) { return searchResultsController.renderAlcXzResults(...args); }
@@ -3606,6 +3941,7 @@
     puzzleResetController = appNamespace.puzzleReset.create({
       core,
       state: {
+        get originalCandidates() { return originalCandidates; },
         get originalPuzzle() { return originalPuzzle; },
         get puzzle() { return puzzle; }, set puzzle(value) { puzzle = value; },
         set promotedValues(value) { promotedValues = value; },
@@ -3712,6 +4048,7 @@
     const eliminationVerifier = appNamespace.eliminationVerifier.create({
       core,
       state: {
+        get originalCandidates() { return originalCandidates; },
         get solution() { return solution; },
         get puzzle() { return puzzle; },
         get cand() { return cand; },
@@ -3763,6 +4100,7 @@
       state: {
       get uniquenessReport() { return uniquenessReport; },
       get bugReports() { return bugReports; }, set bugReports(value) { bugReports = value; },
+      get bugLiteReports() { return bugLiteReports; }, set bugLiteReports(value) { bugLiteReports = value; },
       get reverseBugReports() { return reverseBugReports; }, set reverseBugReports(value) { reverseBugReports = value; },
       get qiuReports() { return qiuReports; }, set qiuReports(value) { qiuReports = value; },
       get mugReports() { return mugReports; }, set mugReports(value) { mugReports = value; },
@@ -4659,7 +4997,9 @@
 
     const mslsSearch = appNamespace.mslsSearch.create({
       elements: { results: mslsResultsEl, minSize: mslsMinSizeEl, maxSize: mslsMaxSizeEl,
-        stateBudget: mslsStateBudgetEl, resultLimit: mslsResultLimitEl },
+        stateBudget: mslsStateBudgetEl, resultLimit: mslsResultLimitEl,
+        hsMinDigits: mslsHsMinDigitsEl, hsMaxDigits: mslsHsMaxDigitsEl,
+        hsCoverOverlap: mslsHsCoverOverlapEl },
       getCandidateGrid: () => cand,
       runSearchWorker,
       setReport: report => { mslsReport = report; },
@@ -4899,6 +5239,7 @@
       elements: {
         chainAlsRcc: chainAlsRccEl,
         chainAhs: chainAhsEl,
+        useUniqueness: document.getElementById('moveUniqueness'),
         chainStrongTypeEls,
         chainChromaticType3: chainChromaticType3El,
         chromaticUnitType: chromaticUnitTypeEl,
@@ -4913,6 +5254,7 @@
       state: {
         get cand() { return cand; },
         get puzzle() { return puzzle; },
+        get hasUniqueSolution() { return Boolean(solution); },
         get strongLinkReport() { return strongLinkReport; },
         set strongLinkReport(value) { strongLinkReport = value; },
         get alsReport() { return alsReport; },
@@ -4955,6 +5297,7 @@
     const puzzleGenerator = appNamespace.puzzleGenerator.create({
       core,
       state: {
+        set originalCandidates(value) { originalCandidates = value; },
         get generationToken() { return generationToken; },
         set generationToken(value) { generationToken = value; },
         get puzzle() { return puzzle; },
@@ -4970,6 +5313,7 @@
         input: inputEl,
       },
       actions: {
+        isSukaku: () => variantSettings.sukaku === true,
         cancelActiveSearches,
         leaveHistoryPreview,
         resetAnalysisAfterPlayerEdit,
@@ -5015,6 +5359,7 @@
     const puzzleLoader = appNamespace.puzzleLoader.create({
       core,
       state: {
+        set originalCandidates(value) { originalCandidates = value; },
         get generationToken() { return generationToken; },
         set generationToken(value) { generationToken = value; },
         get puzzle() { return puzzle; },
@@ -5032,6 +5377,10 @@
       actions: {
         syncVariantSettingsFromControls,
         getVariantSettings: () => variantSettings,
+        enableSukaku: () => {
+          variantSettings.sukaku = true;
+          variantSukakuEl.checked = true;
+        },
         cancelActiveSearches,
         setBusy,
         setStatus,
@@ -5126,6 +5475,7 @@
     appNamespace.multiColoringEvents.install(multiColoringBuildEl, runMultiColoringBuild);
     appNamespace.chainEvents.install(chainBuildEl, runChainBuild);
     appNamespace.fishEvents.install(fishBuildEl, runFishBuild);
+    appNamespace.fishEvents.install(document.getElementById('fishConfinedBuild'), () => runFishBuild('confined'));
     appNamespace.alsXzEvents.install(alsXzBuildEl, () => runAlsChainSearch('als-xz'));
     appNamespace.ahsXzEvents.install(ahsXzBuildEl, () => runAhsSearch('ahs-xz'));
     appNamespace.alcXzEvents.install(alcXzBuildEl, runAlcXzBuild);
@@ -5559,6 +5909,7 @@
     });
     appNamespace.variantEvents.install({
       inputs: {
+        sukaku: variantSukakuEl,
         diagonal: variantDiagonalEl,
         antiDiagonal: variantAntiDiagonalEl,
         windoku: variantWindokuEl,
@@ -5568,6 +5919,11 @@
       },
       settings: variantSettings,
       apply: applyVariantSettings,
+      applySukaku: () => {
+        core.configureVariants(variantSettings);
+        if (variantSettings.sukaku) checkCurrentSukaku();
+        else setStatus('Sukaku check disabled. Pencilmarks preserved.', 'ok');
+      },
     });
     appNamespace.exampleEvents.install({
         buttons: document.querySelectorAll('[data-example-puzzle], [data-example-key]'),
