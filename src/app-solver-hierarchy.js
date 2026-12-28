@@ -2,6 +2,14 @@
 (function installSolverHierarchy(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
+    // Fireworks follows its underlying construction. A.I.C is manual only.
+    const fireworksModes = Object.freeze([
+      { mode: 'single', score: 1.25, rank: 10, before: 'very-easy-subsets', label: 'Firework Single' },
+      { mode: 'locked', score: 7.125, rank: 100, before: 'hard-ahs-xz-shortcut', label: 'Fireworks' },
+      { mode: 'xy', score: 8.125, rank: 110, before: 'demanding-ahs-xy-shortcut', label: 'Fireworks XY' },
+      { mode: 'xz', score: 10.125, rank: 130, before: 'brutal-ahs-chain-shortcut', label: 'Fireworks XZ' },
+      { mode: 'links', score: 10.25, rank: 130, before: 'brutal-ahs-chain-shortcut', label: 'Fireworks Chain' },
+    ]);
     function build(profile = null) {
       // An unrestricted plan includes every tier, including guarded tiers.
       profile = profile || { maxRank: Infinity, maxDepth: 8 };
@@ -52,9 +60,10 @@
         kind: 'chromatic',
         alsBacked,
       });
-      const addAlsHydra = name => phases.push({
+      const addAlsHydra = (name, family = 'ALS') => phases.push({
         name,
         kind: 'als-hydra',
+        family,
       });
       const addAlc = (name, alcType, options = {}) => phases.push({
         name,
@@ -947,7 +956,10 @@
           requiredTypes: ['chains'],
         });
       }
-      if (profile?.maxRank == null || profile.maxRank >= 170) addMsls('ascendant-msls-family');
+      if (profile?.maxRank == null || profile.maxRank >= 170) {
+        phases.push({ name: 'ascendant-multi-fish', kind: 'multi-fish' });
+        addMsls('ascendant-msls-family');
+      }
       if (profile?.maxRank == null || profile.maxRank >= 170) {
         for (const mode of ['Plain', 'Plain-Almost', 'Inverse', 'Inverse-Almost', 'Complex',
           'JR', 'JE', 'SR', 'Weak', 'Complex-David', 'Almost']) {
@@ -960,11 +972,16 @@
         addAhsDofChain('transcendent-ahs-dof-chain-family');
       }
       if (profile?.maxRank == null || profile.maxRank >= 190) {
+        for (const mode of ['size2', 'size3', 'large']) {
+          phases.push({ name: 'singularity-parity-' + mode, kind: 'parity', mode });
+        }
         addChromatic('singularity-chromatic-graphs', false);
         addChromatic('singularity-chromatic-graphs-als', true);
       }
       if (profile?.maxRank == null || profile.maxRank >= 200) {
         addAlsHydra('unfathomable-als-hydra-chains');
+        addAlsHydra('unfathomable-ahs-hydra-chains', 'AHS');
+        addAlsHydra('unfathomable-alc-hydra-chains', 'ALC');
       }
 
       // Place each uniqueness search after the comparable existing tier.
@@ -991,6 +1008,21 @@
         })));
       }
 
+      if (profile?.maxRank == null || profile.maxRank >= 210) {
+        for (const [mode] of globalThis.StormDokuMemory.modes) {
+          phases.push({ name: mode, kind: 'memory', mode });
+        }
+        for (const [mode] of globalThis.StormDokuForcing.modes) {
+          phases.push({ name: mode, kind: 'forcing', mode });
+        }
+      }
+      for (const entry of fireworksModes) {
+        if (profile?.maxRank != null && profile.maxRank < entry.rank) continue;
+        const index = phases.findIndex(phase => phase.name === entry.before);
+        if (index >= 0) phases.splice(index, 0, {
+          name: 'fireworks-' + entry.mode, kind: 'fireworks', mode: entry.mode,
+        });
+      }
       return phases.filter(phase => {
         if (profile?.maxRank == null) return true;
         return !['chain', 'als-xz', 'alc'].includes(phase.kind)
@@ -998,5 +1030,5 @@
       });
     }
 
-  app.solverHierarchy = { build };
+  app.solverHierarchy = { build, fireworksModes };
 })(window);

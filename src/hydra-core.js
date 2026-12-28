@@ -72,12 +72,39 @@
   // this prevents a partial/grouped link or a stale terminal projection from
   // being promoted into a Hydra branch.
   function verifyHydraAicChain(cand, chain, options = {}) {
+    // Open walks can supply additional set constraints without having an
+    // elimination of their own. Their deductions are checked separately
+    // against the complete set construction in findHydraSetDof.
+    if (options.openSetWalk && chain?.steps?.length && !chain.isRing && options.linkSets) {
+      const sources = options.linkSets;
+      const flatten = values => (values || []).flat(Infinity);
+      const ids = new Set([
+        ...flatten(sources.strongSet).map(link => 'SL:' + link.id),
+        ...flatten(sources.alsSet).map(link => 'ALS:' + link.id),
+        ...flatten(sources.alsStandalone).map(link => 'ALS:' + link.id),
+        ...flatten(sources.ahsSet).map(link => 'AHS:' + link.id),
+        ...flatten(sources.chromaticSet).map(link => 'CHROMATIC:' + link.id),
+      ]);
+      if (chain.steps.every(step => ids.has(step.family + ':' + step.linkId)))
+        return { ok: true, errors: [] };
+      return { ok: false, errors: ['Hydra walk contains an unknown link'] };
+    }
     if (!chain?.steps?.length || !Array.isArray(chain.eliminations)
       || !chain.eliminations.length || typeof core.verifyMixedChainByPlacement !== 'function') {
       return { ok: false, errors: ['Hydra AIC branch has no complete candidate-placement witness'] };
     }
 
-    const linkSets = { strongSet: [], alsSet: [], ahsSet: [] };
+    const linkSets = options.linkSets || { strongSet: [], alsSet: [], ahsSet: [] };
+    if (options.linkSets) {
+      const report = core.verifyMixedChainByPlacement(cand, { chains: [chain], linkSets }, {
+        maxStates: options.maxStates || 20000, maxTotalStates: options.maxTotalStates || 50000,
+        requireAhsCellOccupancy: true,
+      });
+      const accepted = report.chains?.[0];
+      return accepted && chain.eliminations.every(item => accepted.eliminations.some(other =>
+        eliminationKey(item) === eliminationKey(other)))
+        ? { ok: true, errors: [] } : { ok: false, errors: ['Hydra AIC placement proof failed'] };
+    }
     const seen = new Set();
     for (const step of chain.steps) {
       const raw = step?.view?.node?.raw;
@@ -390,6 +417,148 @@
     };
   }
 
+  // AHS DOF counts surplus cells, whereas ALS DOF counts surplus digits.
+  // Keep the two representations as different constraints on the same cells.
+  function hydraSetConstraints(node) {
+    if (node.family === 'CLAUSE') return [node.atoms || []];
+    const cells = nodeCells(node);
+    const digits = nodeDigits(node);
+    if (node.family === 'AHS') return digits.map(digit =>
+      cells.map(cell => ({ cell, digit })));
+    return cells.map(cell => digits.map(digit => ({ cell, digit })));
+  }
+
+  function hydraWalkProof(base, participants, lookup) {
+    const all = new Map(base.map(n => [n.family + ':' + n.id, n]));
+    for (const participant of participants) for (const step of participant.chain.steps || []) {
+      const ids = step.family === 'AHS' ? step.ahsNodeIds : step.family === 'ALS' ? step.alsNodeIds : [];
+      for (const id of ids || []) {
+        const node = lookup.get(step.family + ':' + id);
+        if (node) all.set(step.family + ':' + id, node);
+      }
+      // A strong link requires at least one of its two sides. Preserve
+      // the actual candidate atoms, including grouped sides.
+      if ((step.family === 'SL' && [0, 1, 2, 3, 4, 7, 9].includes(step.linkType)) || step.family === 'CHROMATIC') {
+        const atoms = [step.entry, step.exit].flatMap(side => (side?.cells || [])
+          .flatMap(cell => (side.digitsByCell?.[cell] || side.digits || []).map(digit => ({ cell, digit }))));
+        if (atoms.length) all.set('SL:' + step.linkId, {
+          family: 'CLAUSE', id: 'SL:' + step.linkId, atoms,
+          cells: sortedUnique(atoms.map(a => a.cell)), digits: sortedUnique(atoms.map(a => a.digit)),
+        });
+      }
+    }
+    return [...all.values()];
+  }
+
+  // Necessary local set constraints only. A budget exhaustion is unknown.
+  function hydraSetPlacement(cand, nodes, forced = null, maxStates = 20000) {
+    const clauses = nodes.flatMap(hydraSetConstraints).map(clause =>
+      clause.filter(({ cell, digit }) => (cand[cell] || []).includes(digit)));
+    const assigned = new Map();
+    let states = 0;
+    const compatible = ({ cell, digit }) => {
+      for (const [other, value] of assigned) {
+        if (cell === other ? value !== digit : value === digit && core.peersOf(cell).includes(other)) return false;
+      }
+      return true;
+    };
+    if (forced) {
+      if (!(cand[forced.cell] || []).includes(forced.digit)) return false;
+      assigned.set(forced.cell, forced.digit);
+    }
+    function visit() {
+      if (++states > maxStates) return null;
+      let best = null;
+      for (const clause of clauses) {
+        if (clause.some(item => assigned.get(item.cell) === item.digit)) continue;
+        const choices = clause.filter(compatible);
+        if (!choices.length) return false;
+        if (!best || choices.length < best.length) best = choices;
+      }
+      if (!best) return true;
+      for (const item of best) {
+        const previous = assigned.get(item.cell);
+        assigned.set(item.cell, item.digit);
+        const possible = visit();
+        if (previous === undefined) assigned.delete(item.cell); else assigned.set(item.cell, previous);
+        if (possible !== false) return possible;
+      }
+      return false;
+    }
+    return visit();
+  }
+
+  // Extend a proved DOF hub with an AIC at one of its set boundaries.
+  // This also covers hubs whose terminal is a single set, rather than a
+  // second equal-sized set. Only additional consequences are reported.
+  function findHydraRootDof(cand, options = {}) {
+    const opts = normaliseOptions(options), family = options.family || 'AHS';
+    const nodes = (options.sourceNodes || []).map(n => normaliseNode(n))
+      .filter(n => n.digits.length >= 2 && n.digits.length <= opts.maxDigits
+        && (n.family !== 'AHS' || n.cells.length <= (options.maxAhsCells || 9)));
+    const key = n => n.family + ':' + n.id;
+    const lookup = new Map(nodes.map(n => [key(n), n]));
+    const participants = (options.participants || []).map((p,i) => hydraParticipant(cand,p,i))
+      .filter(p => p.verified && branchBoundary(p.node, p.chain)
+        && p.chainCells.some(c => !p.node.cells.includes(c))
+        && (family !== 'ALC' || ['ALS','AHS'].every(f => p.chain.steps.some(s => s.family === f))));
+    const ahsList = nodes.filter(n => n.family === 'AHS').map(n => n.source || {
+      uniqueID:n.id, ahsSector:n.sector, ahsAllCells:n.cells, ahsDigits:n.digits, ahsDOF:n.dof,
+    });
+    const alsList = nodes.filter(n => n.family === 'ALS').map(n => n.source || {
+      uniqueID:n.id, alsSector:n.sector, alsAllCells:n.cells, alsDigits:n.digits, alsDOF:n.dof,
+    });
+    const rootLimit = Math.min(100, Math.max(1, Number(options.maxRoots) || 30));
+    const ahsRoots = ahsList.length ? core.findAhsDofNets(cand, { ahsList, maxAuxiliary:opts.maxAuxiliary,
+        maxDof: options.maxDof || 3, maxCells: options.maxAhsCells || 9,
+        maxResults:rootLimit }) : null;
+    const alsRoots = family === 'ALC' && alsList.length ? core.findAlsDofHubNets(cand, { alsList,
+        maxDigits:opts.maxDigits, maxAuxiliary:opts.maxAuxiliary, maxResults:rootLimit }) : null;
+    const roots = [
+      ...(ahsRoots?.results || []).map(root => ({root, family:'AHS'})),
+      ...(alsRoots?.results || []).map(root => ({root, family:'ALS'})),
+    ];
+    const rootTruncated = !!ahsRoots?.stats?.truncated || !!alsRoots?.stats?.truncated
+      || (ahsRoots?.results?.length || 0) >= rootLimit || (alsRoots?.results?.length || 0) >= rootLimit;
+    const results = [], seen = new Set();
+    let checked = 0;
+    for (const { root, family:rootFamily } of roots) {
+      const raw = [root.primaryA || root.hub, root.primaryC, ...(root.auxiliary || [])].filter(Boolean);
+      const base = raw.map(n => lookup.get(rootFamily + ':' + (n.id ?? n.uniqueID)))
+        .filter(Boolean);
+      if (base.length !== raw.length || base.length < 2) continue;
+      for (const p of participants) {
+        if (!base.some(n => key(n) === key(p.node))) continue;
+        if (++checked > (Number(options.maxCollections) || opts.maxResults * 20) || results.length >= opts.maxResults)
+          return { results, stats:{ roots:roots.length, collectionsChecked:checked, truncated:true } };
+        const proof = hydraWalkProof(base, [p], lookup);
+        if (family === 'ALC' && !['ALS','AHS'].every(f => proof.some(n => n.family === f))) continue;
+        if (proof.length === base.length || hydraSetPlacement(cand, proof, null, options.maxProofStates) !== true) continue;
+        const targets = new Map();
+        for (const n of proof) for (const cell of n.cells || []) for (const t of [cell, ...core.peersOf(cell)])
+          for (const digit of cand[t] || []) targets.set(t + ':' + digit, {cell:t,digit});
+        const eliminations = [...targets.values()].filter(t =>
+          hydraSetPlacement(cand, proof, t, options.maxProofStates) === false
+          && hydraSetPlacement(cand, base, t, options.maxProofStates) === true)
+          .map(t => ({...t, reasons:['Hydra set constraints']}));
+        if (!eliminations.length) continue;
+        const signature = eliminations.map(e => e.cell + ':' + e.digit).sort().join('|');
+        if (seen.has(signature)) continue;
+        seen.add(signature);
+        const hub = base[0], aux = p.node;
+        const boundary = branchBoundary(aux, p.chain);
+        results.push({ tech:'hydra', name:'Hydra ' + family + ' DOF', type:'HYDRA_' + family + '_DOF',
+          family, mode:'hydra', primaryA:hub, primaryC:null, hasHydra:true,
+          root, baseNodes:base,
+          auxiliary:[{...aux, hydraParticipantId:p.id}], participants:[p], proofNodes:proof,
+          hydraBranches:[{participantId:p.id, lsId:aux.id, ls:aux,
+            rcc:{kind:'boundary',leftCells:boundary.cells,rightCells:boundary.cells},
+            chain:p.chain,chainCells:p.chainCells}], eliminations, cells:eliminations.map(e=>e.cell) });
+      }
+    }
+    return { results, stats:{ roots:roots.length, collectionsChecked:checked, truncated:rootTruncated } };
+  }
+
   function participantCandidates(cand, primaryA, primaryC, participants, z, opts) {
     return participants.filter(participant => {
       if (opts.families.length && !opts.families.includes(participant.family)) return false;
@@ -578,7 +747,9 @@
     const bestByNodeAndElimination = new Map();
     for (const chain of chains || []) {
       if (!chain?.steps?.length || (!options.forChaining && !(chain.eliminations || []).length)) continue;
-      const chainVerification = verifyHydraAicChain(cand, chain, options);
+      const chainVerification = verifyHydraAicChain(cand, chain, {
+        ...options, openSetWalk: options.forChaining === true,
+      });
       if (!chainVerification.ok) continue;
       const nodeIds = new Set(chain.steps.filter(step => step.family === family).flatMap(step => {
         const link = linksById.get(String(step.linkId));
@@ -968,6 +1139,8 @@
   core.hydraBoundaryEliminations = hydraBoundaryEliminations;
   core.findHydraAlsDof = findHydraAlsDof;
   core.findHydraDof = findHydraAlsDof;
+  core.findHydraRootDof = findHydraRootDof;
+  core.hydraSetPlacement = hydraSetPlacement;
   core.findHydraAlsDofChains = findHydraAlsDofChains;
   core.verifyHydraAlsDofChain = verifyHydraAlsDofChain;
   core.hydraParticipantsFromAicChains = hydraParticipantsFromAicChains;

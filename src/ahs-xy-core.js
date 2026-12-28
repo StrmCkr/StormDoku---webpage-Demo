@@ -9,6 +9,14 @@
 
   function bridgeBetween(cand, left, right) {
     if (left.ahsSector === right.ahsSector) return null;
+    const commonDigits = left.ahsDigits.filter(d => right.ahsDigits.includes(d));
+    const sharedCells = left.ahsAllCells.filter(c => right.ahsAllCells.includes(c));
+    if (commonDigits.length > 1 && sharedCells.length) {
+      // The XY walk verifies the complete sets together before reporting.
+      return {kind:'Paired AHS',digits:commonDigits,cells:sharedCells};
+    }
+    const fireworks = core.ahsFireworkBetween?.(cand, left, right) || [];
+    if (fireworks.length) return { kind: 'Firework', proofs: fireworks, cells: [...new Set(fireworks.flatMap(p => p.intersectionCells))] };
     const commonCells = left.ahsAllCells.filter(cell => right.ahsAllCells.includes(cell));
     if (commonCells.length) return { kind: 'Shared cell', cells: commonCells };
 
@@ -68,6 +76,7 @@
       maxSize: options.maxSize ?? 4,
       maxSizeFox: options.maxSizeFox ?? 4,
       searchLimit: true,
+      includeComposite: true,
       maxResults: options.maxNodes ?? 800,
       onProgress,
     })).filter(ahs => ahs.ahsDOF === 1 && ahs.ahsDigits.length >= 2);
@@ -213,6 +222,7 @@
       maxSize: isChain ? 8 : 4,
       maxSizeFox: isChain ? 7 : 4,
       searchLimit: !isChain,
+      includeComposite: true,
       ...(isChain ? {} : { maxResults: 800 }),
       onProgress,
     });

@@ -2033,6 +2033,8 @@
     };
   }
 
+  // Shared, variant-aware catalogue. Treat its entries as read-only.
+  core.pomTemplates = allTemplates;
   core.pomCheck = pomCheck;
   core.omissionFishStep = omissionFishStep;
   core.findOmissionFishReports = findOmissionFishReports;

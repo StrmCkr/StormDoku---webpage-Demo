@@ -18,6 +18,12 @@
         return { ...ratingDefinition(ratingCategoryForValue(value), value, step.name || mode),
           hardestMove: step.desc || '' };
       }
+      if (tech === 'fireworks') {
+        const entry = app.solverHierarchy.fireworksModes.find(item => item.mode === step.fireworksRecord?.mode);
+        if (!entry) return unknownRating(step.desc || '');
+        return { ...ratingDefinition(ratingCategoryForValue(entry.score), entry.score, entry.label),
+          hardestMove: step.desc || '' };
+      }
       if (tech === 'chain') return ratingForChain(step.chain || step, step);
       if (tech === 'als-dof') {
         const score = alsDofScore(step);
@@ -35,7 +41,7 @@
       if (tech === 'als-hydra') {
         const score = 19 + Math.max(0, (step?.hydraRecord?.participants || []).length - 1) * 0.25;
         return {
-          ...ratingDefinition(ratingCategoryForValue(score), score, 'ALS - Hydra'),
+          ...ratingDefinition(ratingCategoryForValue(score), score, `${step?.hydraRecord?.family || 'ALS'} - Hydra`),
           hardestMove: step.desc || '',
         };
       }
@@ -85,6 +91,7 @@
           hardestMove: step.desc || '',
         };
       }
+      if (tech === 'multi-fish') return { ...ratingDefinition('Ascendant', 14, 'Multi-Fish'), hardestMove: step.desc || '' };
       if (tech === 'msls' || tech === 'msls-hs') {
         return {
           ...ratingDefinition('Ascendant', 14, 'MSLS'),

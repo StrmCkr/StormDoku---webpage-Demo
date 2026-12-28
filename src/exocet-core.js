@@ -78,6 +78,7 @@
       return true;
     }
     return { domains, peers, feasible, distinct, options, rejectedHouses,
+      pomCatalogue: null,
       digitTemplateCache: new Map(), coverSupportCache: new Map() };
   }
   function popcount(mask) { let count = 0; while (mask) { mask &= mask - 1; count++; } return count; }
@@ -87,27 +88,26 @@
   function digitTemplates(ctx, digit) {
     if (ctx.digitTemplateCache.has(digit)) return ctx.digitTemplateCache.get(digit);
     const fixed = ctx.domains.flatMap((values, cell) => values.length === 1 && values[0] === digit ? [cell] : []);
-    const choices = Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => r * 9 + c)
-      .filter(cell => ctx.domains[cell].includes(digit)
-        && fixed.every(source => source === cell || !ctx.peers[cell].has(source))));
-    const templates = [], selected = [];
-    let complete = true, nodes = 0;
-    function visit(r, columns, boxes) {
-      if (++nodes > (ctx.options.maxTemplateNodes || 500000)) { complete = false; return; }
-      if (r === 9) {
-        if (!core.UNITS.every(house => selected.some(cell => house.includes(cell)))) return;
-        templates.push([...selected]);
-        if (templates.length > (ctx.options.maxDigitTemplates || 50000)) complete = false;
-        return;
+    // POM owns the variant-aware catalogue. Filter it against this search's
+    // pencilmarks once per digit, retaining the existing incomplete sentinel.
+    if (typeof core.pomTemplates !== 'function') {
+      throw new Error('POM template catalogue must load before Exocet.');
+    }
+    if (!ctx.pomCatalogue) ctx.pomCatalogue = core.pomTemplates();
+    const allowed = ctx.domains.map(values => values.includes(digit));
+    const templates = [];
+    let complete = true, inspected = 0;
+    for (const template of ctx.pomCatalogue) {
+      if (ctx.options.maxTemplateNodes && ++inspected > ctx.options.maxTemplateNodes) {
+        complete = false; break;
       }
-      for (const cell of choices[r]) {
-        if (!complete) return;
-        const cb = 1 << col(cell), bb = 1 << box(cell);
-        if ((columns & cb) || (boxes & bb) || selected.some(source => ctx.peers[cell].has(source))) continue;
-        selected.push(cell); visit(r + 1, columns | cb, boxes | bb); selected.pop();
+      const cells = template.cells;
+      if (!cells.every(cell => allowed[cell]) || !fixed.every(cell => cells.includes(cell))) continue;
+      templates.push(cells);
+      if (templates.length > (ctx.options.maxDigitTemplates || 50000)) {
+        complete = false; break;
       }
     }
-    visit(0, 0, 0);
     const result = complete ? templates : null;
     ctx.digitTemplateCache.set(digit, result);
     return result;
@@ -2035,6 +2035,165 @@
     return { candidates, verify };
   }
 
+  // Reuse the candidate-grid AHS inventory. Each digit in an AHS must occupy
+  // one of its seats in its house. These clauses can refine an existing cover
+  // proof without treating an AHS elimination as a new assumption.
+  function findAhsRelationExtensions(ctx, grid, seeds, inventory, options = {}) {
+    if (options.includeAhsRelations === false || !inventory?.length) return [];
+    const selected = seeds.filter(r => r.coverProof?.covers?.length && !r.coverProof.alcCollection
+      && r.eliminations?.length && r.base?.length && r.digits?.length)
+      .slice(0, Math.max(0, Math.min(12, options.maxAhsRelationSeeds ?? 4)));
+    if (!selected.length) return [];
+    const verifier = ctx.mixedCoverVerifier ||= createMixedCoverVerifier(ctx, grid);
+    const results = [], seen = new Set();
+    const nodeOf = ahs => ({ sector: ahs.ahsSector, digits: [...ahs.ahsDigits], dof: ahs.ahsDOF,
+      cells: [...ahs.ahsAllCells], atoms: ahs.ahsAllCells.flatMap(cell => ctx.domains[cell]
+        .filter(digit => ahs.ahsDigits.includes(digit)).map(digit => ({ cell, digit }))) });
+    const valid = inventory.filter(ahs => ahs.ahsDOF > 0 && ahs.ahsDigits.length >= 2
+      && ahs.ahsDigits.length <= 7 && ahs.ahsAllCells.every(cell => !grid[cell]));
+    // Firework links guarantee at least one seat for their digit. The two
+    // outer arms need not be mutually exclusive, so keep the entire OR group.
+    const fireworks = options.includeAhsFireworks !== false && core.findFireworkXors
+      ? core.findFireworkXors(grid.map((v, c) => v ? [] : ctx.domains[c]), {
+        ahsList: valid.filter(a => selected.some(s => a.ahsDigits.some(d => s.digits.includes(d))
+          && a.ahsAllCells.some(c => s.base.includes(c) || s.targets?.includes(c))))
+          .slice(0, 160),
+      }) : [];
+    for (const seed of selected) {
+      const covers = seed.coverProof.covers;
+      if (covers.some(node => !Array.isArray(node.atoms))) continue;
+      const extras = (seed.coverProof.extraAhs || []).map(n => Array.isArray(n.atoms) ? n : ({ ...n,
+        atoms: (n.cells || []).flatMap(cell => ctx.domains[cell].filter(d => n.digits.includes(d))
+          .map(digit => ({ cell, digit }))) }));
+      const baseline = verifier.verify(seed.base, seed.digits, covers, extras, 24000);
+      if (!baseline || !baseline.support.size) continue;
+      const focus = new Set([...seed.base, ...(seed.targets || []), ...covers.flatMap(n =>
+        [...(n.atoms || []), ...(n.fixed || [])].map(a => a.cell))]);
+      const existing = new Set(seed.eliminations.map(coverAtomKey));
+      const nodes = valid.map(ahs => ({ ahs, hits: ahs.ahsAllCells.filter(c => focus.has(c)).length,
+        shared: ahs.ahsDigits.filter(d => seed.digits.includes(d)).length }))
+        .filter(n => n.hits && n.shared)
+        .sort((a, b) => b.hits - a.hits || b.shared - a.shared || a.ahs.ahsDOF - b.ahs.ahsDOF)
+        .slice(0, Math.max(2, Math.min(32, options.maxAhsRelationNodes ?? 12)))
+        .map(n => n.ahs);
+      // A shared cell or a peer contact on a common digit connects two AHSs.
+      const linked = (a, b) => a.ahsSector !== b.ahsSector && (a.ahsAllCells.some(c => b.ahsAllCells.includes(c))
+        || a.ahsDigits.some(d => b.ahsDigits.includes(d) && a.ahsAllCells.some(c => ctx.domains[c].includes(d)
+          && b.ahsAllCells.some(v => ctx.domains[v].includes(d) && ctx.peers[c].has(v)))));
+      const groups = nodes.map(a => [a]);
+      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+        if (linked(nodes[i], nodes[j])) groups.push([nodes[i], nodes[j]]);
+      }
+      // A connected third set can contribute even when neither pair adds a removal.
+      const pairGroups = groups.filter(g => g.length === 2);
+      for (const pair of pairGroups) for (const third of nodes) {
+        if (String(third.uniqueID) <= String(pair[1].uniqueID) || pair.includes(third)
+          || pair.some(a => a.ahsSector === third.ahsSector) || !pair.some(a => linked(a, third))) continue;
+        groups.push([...pair, third]);
+      }
+      const groupKeys = new Set();
+      let checks = 0;
+      const tryGroup = (addedNodes, relation, bridges = []) => {
+        const checked = verifier.verify(seed.base, seed.digits, covers, [...extras, ...addedNodes], 24000);
+        if (!checked || seed.eliminations.some(a => checked.support.has(coverAtomKey(a)))) return;
+        const additional = verifier.candidates.filter(a => baseline.support.has(coverAtomKey(a))
+          && !checked.support.has(coverAtomKey(a)) && !existing.has(coverAtomKey(a)));
+        if (!additional.length) return;
+        const eliminations = atoms([...seed.eliminations, ...additional]);
+        const signature = [...seed.base].sort((a,b) => a-b).join(',') + '|' + eliminations.map(coverAtomKey).sort().join(',');
+        if (seen.has(signature)) return;
+        seen.add(signature);
+        results.push({ ...seed, name: seed.name + ' · ' + relation, proofKind: 'ahs-linked-extension',
+          ahsRelationProof: { relation, nodes: addedNodes, bridges, additional },
+          coverProof: { ...seed.coverProof, extraAhs: [...extras, ...addedNodes], removals: eliminations },
+          eliminations, placements: placementsFromRemovals(ctx.domains, grid, eliminations), legalAssignments: checked.count });
+      };
+      if (core.findPairedAhsFireworks && nodes.length >= 2) {
+        const paired = core.findPairedAhsFireworks(
+          grid.map((v,c) => v ? [] : ctx.domains[c]), nodes, {maxAssignmentStates:50000,includeStructuralPairs:true});
+        for (const pair of paired.records) {
+          const members = pair.ahsRecords.map(s => nodes.find(a => a.ahsSector === s.ahsSector
+            && a.ahsDigits.join('') === s.ahsDigits.join('')
+            && a.ahsAllCells.join(',') === s.ahsAllCells.join(',')));
+          if (members.every(Boolean)) tryGroup(members.map(nodeOf), 'Paired AHS',
+            [{digits:pair.digits, sets:pair.ahsRecords}]);
+          if (results.length >= (options.maxAhsRelationResults ?? 12)) return results;
+        }
+      }
+      if (core.buildAhsLinks && nodes.length >= 2) {
+        const links = core.buildAhsLinks(grid.map((v, c) => v ? [] : ctx.domains[c]), {
+          ahsList: nodes, strongLinkSet: [], maxLinks: 64, mode: 'all',
+        });
+        const byId = new Map(nodes.map(n => [n.uniqueID, n]));
+        const adjacency = new Map(nodes.map(n => [n.uniqueID, []]));
+        for (const link of links.flat()) {
+          const pair = [byId.get(link.HS_L?.uniqueID), byId.get(link.HS_R?.uniqueID)];
+          if (!pair.every(Boolean) || pair[0] === pair[1]) continue;
+          adjacency.get(pair[0].uniqueID).push({ next: pair[1], bridge: link.C });
+          adjacency.get(pair[1].uniqueID).push({ next: pair[0], bridge: link.C });
+          if (['AHS_XZ', 'AHS_XZ_RING'].includes(link.moduleKind)) {
+            tryGroup(pair.map(nodeOf), link.moduleKind === 'AHS_XZ_RING' ? 'AHS - XZ Ring' : 'AHS - XZ', [link.C]);
+          }
+          if (results.length >= (options.maxAhsRelationResults ?? 12)) return results;
+        }
+        let paths = 0;
+        const walk = (path, bridges) => {
+          if (paths >= 16 || results.length >= (options.maxAhsRelationResults ?? 12)) return;
+          if (path.length === 4) {
+            paths++;
+            tryGroup(path.map(nodeOf), 'AHS linked chain', bridges);
+            return;
+          }
+          for (const edge of adjacency.get(path[path.length - 1].uniqueID) || []) {
+            if (path.some(n => n.ahsSector === edge.next.ahsSector)) continue;
+            walk([...path, edge.next], [...bridges, edge.bridge]);
+            if (paths >= 16) break;
+          }
+        };
+        for (const node of nodes) { walk([node], []); if (paths >= 16) break; }
+      }
+      // Reuse the AHS-XY finder on the local inventory and check its actual
+      // source sets against the Exocet cover constraints.
+      const xy = core.findAhsXyChains?.(grid.map((v, c) => v ? [] : ctx.domains[c]), {
+        ahsList: nodes, maxTriples: 128, maxChains: 12,
+      });
+      for (const chain of xy?.chains || []) {
+        const members = (chain.steps || []).map(step => step.module?.ahs).filter(Boolean);
+        if (members.length && members.every(a => nodes.includes(a))) {
+          tryGroup(members.map(nodeOf), chain.structureName || 'AHS - XY', chain.ahsXy?.bridges || []);
+        }
+        if (results.length >= (options.maxAhsRelationResults ?? 12)) return results;
+      }
+      for (const group of groups) {
+        if (++checks > Math.min(48, options.maxAhsRelationChecks ?? 24)) break;
+        const groupKey = group.map(a => a.uniqueID).sort().join(',');
+        if (groupKeys.has(groupKey)) continue;
+        groupKeys.add(groupKey);
+        const bridges = [];
+        for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) {
+          if (linked(group[i], group[j])) bridges.push([group[i].uniqueID, group[j].uniqueID]);
+        }
+        const relation = group.length === 1 ? 'AHS' : group.length === 2 ? 'AHS linked pair' : 'AHS linked triple';
+        tryGroup(group.map(nodeOf), relation, bridges);
+        if (results.length >= (options.maxAhsRelationResults ?? 12)) return results;
+      }
+      for (const proof of fireworks.filter(p => seed.digits.includes(p.digit)
+        && (p.sources?.sets || p.sources?.sectors?.every(sector =>
+          !core.UNITS[sector].some(cell => grid[cell] === p.digit)))
+        && [...p.left.cells, ...p.right.cells].some(c => focus.has(c))).slice(0, 12)) {
+        const cells = [...new Set([...proof.left.cells, ...proof.right.cells])];
+        // The cover verifier uses a compact bit mask for each requirement.
+        if (!cells.length || cells.length > 9) continue;
+        const clause = { digits: [proof.digit], cells,
+          atoms: cells.map(cell => ({ cell, digit: proof.digit })), firework: true };
+        tryGroup([clause], 'Firework', [{ digit: proof.digit, left: proof.left.cells, right: proof.right.cells,
+          sets: proof.sources?.sets || [], sectors: proof.sources?.sectors || [] }]);
+        if (results.length >= (options.maxAhsRelationResults ?? 12)) return results;
+      }
+    }
+    return results;
+  }
+
   function findMixedBaseCovers(ctx, grid, record, jointPool) {
     const { base, digits, coverProof } = record;
     if (!coverProof || digits.length < 3 || digits.length > 6) return [];
@@ -2640,6 +2799,8 @@
       runAlmostExtensions
         ? { ...options, ahsInventory: sharedAhsInventory }
         : { ...options, minLinkedAhs: 3, maxLinkedAhs: 3, ahsInventory: sharedAhsInventory });
+    const ahsRelations = inverseSeedsOnly ? []
+      : findAhsRelationExtensions(ctx, grid, [...ordinary, ...doubles, ...linkedNetworks], sharedAhsInventory, options);
     // Strmckr's verified ALS/AHS/ALC proof is the primary explanation. Keep
     // Champagne's reciprocal/template proof as a fallback, but order it
     // after any theory-backed record for the same construction so the first
@@ -2649,6 +2810,7 @@
         'alc-dof-cover', 'linked-network'].includes(record.proofKind);
     const primaryRecords = [...ordinary, ...doubles];
     const theoryRecords = [
+      ...ahsRelations,
       ...primaryRecords.filter(isTheoryProof),
       ...reciprocalCovers,
       ...directTriples,
@@ -2675,6 +2837,29 @@
       ...fallbackRecords,
     ].slice(0, resultLimit).map(record => {
       if (!record.eliminations?.length || !record.coverProof) return record;
+      // A cover house can also exclude digits outside the base alphabet.
+      // Check its live seats against the complete local ALS/AHS requirements.
+      // A truncated or inconsistent check contributes nothing.
+      const covers = record.coverProof.covers || [];
+      const extras = record.coverProof.extraAhs || [];
+      if (covers.length && record.base?.length && record.digits?.length
+        && [...covers, ...extras].every(node => Array.isArray(node.atoms))) {
+        const verifier = ctx.mixedCoverVerifier ||= createMixedCoverVerifier(ctx, grid);
+        const checked = verifier.verify(record.base, record.digits, covers, extras,
+          options.maxCoverSeatChecks ?? 24000);
+        if (checked) {
+          const removed = new Set(record.eliminations.map(coverAtomKey));
+          const seats = new Set([...covers, ...extras].flatMap(node => core.UNITS[node.sector] || []));
+          const additional = verifier.candidates.filter(item => seats.has(item.cell)
+            && !removed.has(coverAtomKey(item)) && !checked.support.has(coverAtomKey(item)));
+          if (additional.length) {
+            const eliminations = atoms([...record.eliminations, ...additional]);
+            record = { ...record, eliminations,
+              placements: placementsFromRemovals(ctx.domains, grid, eliminations),
+              coverSeatProof: { eliminations: additional, rule: 'Joint ALS/AHS cover seats' } };
+          }
+        }
+      }
       const blr = exocetBoxLineReductions(ctx, grid, record);
       if (!blr.eliminations.length) return record;
       const eliminations = atoms([...record.eliminations, ...blr.eliminations]);
@@ -2684,8 +2869,8 @@
       };
     }).map(namePlainExocet);
     const filtered = splitVariant === 'regular'
-      ? output.filter(record => !(record.coverProof?.extraAhs?.length)
-        && !record.name?.startsWith('Almost '))
+      ? output.filter(record => record.proofKind === 'ahs-linked-extension'
+        || (!record.coverProof?.extraAhs?.length && !record.name?.startsWith('Almost ')))
       : splitVariant === 'almost'
         ? output.filter(record => record.coverProof?.extraAhs?.length || record.name?.startsWith('Almost '))
         : output;
@@ -3773,5 +3958,6 @@
   }
   function rowsOther(targetRow, baseRow, band) { return band * 9 + 3 - targetRow - baseRow; }
   core.exocet = { find, findAlsAhsExocet, findInverseExocet, plainExocetLayout, coverHouses, analyze, combine, createContext, classify, deadlyRectangle, xRegionProofs, lockedTargetPairs, digitTemplates, conditionalTemplates, baseTargetTemplatesCover,
-    directRules, crossHouseAssignments, verifyUnavoidableFootprints, verifyBivalveComplement, unavoidableWitness };
+    directRules, crossHouseAssignments, verifyUnavoidableFootprints, verifyBivalveComplement, unavoidableWitness,
+    findAhsRelationExtensions, createMixedCoverVerifier };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -219,6 +219,14 @@
     }
     if (record.mode === 'Plain') {
       if (record.coverProof) {
+        if (record.ahsRelationProof) {
+          const proof = record.ahsRelationProof;
+          const sets = proof.nodes.map(node => (node.firework ? 'Firework' : 'AHS DOF ' + node.dof)
+            + ' (' + node.digits.join('') + ') ' + core.cellGroupName(node.cells || [])).join(' + ');
+          return recordLabel(record) + ': ALS ' + core.cellGroupName(record.base) + ' {' + record.digits.join('') + '}'
+            + targetText(record, core) + '; ' + proof.relation + ': ' + sets
+            + '; additional ' + core.formatRemovals(proof.additional) + ' => ' + core.formatRemovals(reportRemovals(record));
+        }
         const digits = record.digits.join('');
         // A cover may contain a fixed member which is not present in its
         // unsolved atom list.  Keep that member in the displayed footprint

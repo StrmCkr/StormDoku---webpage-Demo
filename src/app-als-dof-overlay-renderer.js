@@ -94,8 +94,39 @@
         node.hydraParticipantId,
         { cells: node.cells || node.alsAllCells || [], digits: node.digits || node.alsDigits || [] },
       ]));
+      for (const node of record.baseNodes || []) {
+        if (node.id === record.primaryA.id) continue;
+        for (const cell of node.cells || []) {
+          if (!(record.primaryA.cells || []).includes(cell)) continue;
+          const mark = documentRef.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          mark.setAttribute('cx', ((cell % 9) + .5) * 100 / 9);
+          mark.setAttribute('cy', (Math.floor(cell / 9) + .5) * 100 / 9);
+          mark.setAttribute('r', '1.2'); mark.setAttribute('class', 'hydra-shared-cell');
+          svg.appendChild(mark);
+        }
+      }
       for (const branch of record.hydraBranches || []) {
         const side = branchesById.get(branch.participantId);
+        if (branch.rcc?.kind === 'shared-cell' || branch.rcc?.kind === 'restricted-digit') {
+          for (const bridge of [branch.rcc, branch.terminalBridge].filter(Boolean)) {
+            if (bridge.kind === 'shared-cell') {
+              for (const cell of bridge.leftCells || []) {
+                const p = { x: ((cell % 9) + 0.5) * 100 / 9,
+                  y: (Math.floor(cell / 9) + 0.5) * 100 / 9 };
+                const mark = documentRef.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                mark.setAttribute('cx', p.x); mark.setAttribute('cy', p.y);
+                mark.setAttribute('r', '1.2'); mark.setAttribute('class', 'hydra-shared-cell');
+                svg.appendChild(mark);
+              }
+            } else if (side && bridge.digit != null) {
+              const pair = (vantage ? vantageClosestAnchorPair : groupedAnchorPair)(
+                { cells: bridge.leftCells, digits: [bridge.digit] },
+                { cells: bridge.rightCells, digits: [bridge.digit] }, bridge.digit, bridge.digit);
+              if (pair) drawBridge(svg, pair, 0);
+            }
+          }
+          continue;
+        }
         const digit = branch.rcc?.digit;
         if (!side || digit == null) continue;
         const pair = (vantage ? vantageClosestAnchorPair : groupedAnchorPair)(hubSide, side, digit, digit);

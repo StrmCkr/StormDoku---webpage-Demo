@@ -7,6 +7,7 @@
       const context = getContext();
       if (context.busy) return;
       context.leaveHistoryPreview();
+      context.clearFoundMethodsForAutomaticSearch();
       if (context.boardIsComplete()) {
         context.ratingReport = context.ratingFromLog(context.logEntries, true);
         context.setStatus('Completed. The board is already solved.', 'ok');
@@ -20,6 +21,7 @@
       try {
         while (ran < 100) {
           if (searchToken !== context.searchEpoch) return;
+          if (ran > 0) context.clearFoundMethodsForAutomaticSearch();
           const before = context.snapshotState();
           const promoted = context.applyQueuedPromotions();
           if (context.boardIsComplete()) {

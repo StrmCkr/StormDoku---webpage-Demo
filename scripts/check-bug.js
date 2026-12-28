@@ -68,7 +68,10 @@ assert.ok(forcing);
 assert.equal(forcing.name, 'B.U.G -Lite +3');
 assert.ok(forcing.eliminations.some(item => item.cell === 73 && item.digit === 9));
 assert.ok(forcing.forcingEliminations.some(item => item.cell === 80 && item.digit === 9));
-assert.ok(!forcing.eliminations.some(item => item.cell === 72 && [5, 7].includes(item.digit)));
+assert.ok(!forcing.primaryEliminations.some(item => item.cell === 72 && [5, 7].includes(item.digit)));
+assert.ok(forcing.resolvedSingles.some(single => single.cell === 73 && single.digit === 5
+  && single.removed.some(item => item.cell === 72 && item.digit === 5)),
+  'A newly resolved single removes its value from peers with its own explanation');
 assert.ok(forcing.forcingBranches?.some(branch => branch.guardian.cell === 72
   && branch.guardian.digit === 9 && !branch.contradiction));
 assert.ok(forcing.forcingBranches?.some(branch => branch.guardian.cell === 55

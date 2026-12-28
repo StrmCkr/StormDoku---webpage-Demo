@@ -14,7 +14,7 @@
       let worker;
       try {
         worker = workerRuntime.createWorker(
-          './src/generator-worker.js?v=20261221-14',
+          './src/generator-worker.js?v=20261227-31',
           { type: 'classic' },
         );
       } catch (error) {

@@ -60,7 +60,8 @@
   }
 
   function isAlmostFishVisualStep(step) {
-    return step?.view?.node?.raw?.xorConstruction?.kind === 'almost-fish';
+    return ['almost-fish','almost-msls'].includes(
+      (step?.xorConstruction || step?.view?.node?.raw?.xorConstruction)?.kind);
   }
 
   function resolvedWeakDigits(fromSide, toSide, fromDigit, toDigit, walked = false) {

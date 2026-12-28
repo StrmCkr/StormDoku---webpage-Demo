@@ -2,8 +2,12 @@
 (function installSelectedChainController(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
-  function create({ state, reports, actions }) {
+  function create({ state, reports, actions, isReportCurrent = () => true }) {
     function select(index) {
+      if (!isReportCurrent()) {
+        actions.setStatus('This chain report belongs to earlier pencilmarks. Run the chain search again.', 'warn');
+        return false;
+      }
       state.selectedAlsId = null;
       state.selectedAhsId = null;
       state.selectedChainIndex = index;

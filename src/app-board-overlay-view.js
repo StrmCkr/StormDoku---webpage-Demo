@@ -3,9 +3,30 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
   function create({ renderSectorFrames, renderChainOverlay, renderHydraAlsDofOverlay,
-    renderAlsDofOverlay, renderStrongLinkOverlay, renderUniquenessRccLinks }) {
+    renderAlsDofOverlay, renderFireworksOverlay, renderStrongLinkOverlay, renderUniquenessRccLinks, renderForcingOverlay }) {
     function render({ highlights, activeStep }) {
+      if (activeStep?.forcingRecord) renderForcingOverlay(activeStep.forcingRecord, activeStep.forcingBranchIndex, activeStep.forcingSelectedAtom);
+      if (activeStep?.memoryRecord) renderForcingOverlay(activeStep.memoryRecord, null, null);
       if (highlights.isSubset) renderSectorFrames(activeStep?.base);
+      if (activeStep?.fireworksRecord) renderFireworksOverlay?.(activeStep.fireworksRecord);
+      if (activeStep?.fireworksRecord?.sources?.sectors) {
+        for (const sector of activeStep.fireworksRecord.sources.sectors) {
+          renderSectorFrames({ type: sector < 9 ? 'row' : sector < 18 ? 'col' : 'box', indices: [sector % 9] }, 'fish-primary-frame');
+        }
+      }
+      if (activeStep?.fireworksRecord?.ahsRecords) {
+        for (const sector of new Set(activeStep.fireworksRecord.ahsRecords.map(s => s.ahsSector))) {
+          if (Number.isInteger(sector) && sector >= 0 && sector < 27)
+            renderSectorFrames({type:sector < 9 ? 'row' : sector < 18 ? 'col' : 'box',
+              indices:[sector % 9]}, 'fish-primary-frame');
+        }
+      }
+      if (activeStep?.multiFishBases) {
+        for (const [sectors, role] of [[activeStep.multiFishBases, 'fish-primary-frame'],
+          [activeStep.multiFishCovers, 'fish-cover-frame']]) for (const sector of new Set(sectors)) {
+          renderSectorFrames({ type: sector < 9 ? 'row' : sector < 18 ? 'col' : 'box', indices: [sector % 9] }, role);
+        }
+      }
       if (highlights.isFish && activeStep?.fishAlternateSectors?.length) {
         const draw = (sectors, role) => {
           for (const sector of new Set(sectors)) {

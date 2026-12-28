@@ -3,7 +3,7 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
   function create({ core, getVariantSettings, getPuzzle, chainNodeLimitOptions,
-    chainAlsRccEl, chainAhsEl, chainStrongTypeEls, currentAlmostFishOptions }) {
+    chainAlsRccEl, chainAhsEl, chainStrongTypeEls, chainParityEl, chainFireworkEl, chainLargeParityEl, chainAlmostMultiFishEl, currentAlmostFishOptions }) {
     function build(
       candidateGrid,
       maxDepth,
@@ -111,6 +111,11 @@
       const alsSearchLimit = phase?.alsSearchLimit ?? profile?.alsSearchLimit ?? false;
       const strongSet = buildSets ? core.buildStrongLinks(candidateGrid, {
         includeAlmostFish: strongLinkTypes.includes(7),
+        includeAlmostMsls: profile?.includeAlmostMsls === true,
+        includeFirework: profile?.includeFirework ?? profile?.interactiveIncludeFirework ?? chainFireworkEl?.checked ?? false,
+      includeParity: profile?.includeParity ?? profile?.interactiveIncludeParity ?? chainParityEl?.checked ?? false,
+        includeAlmostMultiFish: profile?.includeAlmostMultiFish ?? profile?.interactiveIncludeAlmostMultiFish ?? chainAlmostMultiFishEl?.checked ?? false,
+        includeLargeParity: profile?.includeLargeParity ?? profile?.interactiveIncludeLargeParity ?? chainLargeParityEl?.checked ?? false,
         strongLinkTypes,
         almostFish: { grid: [...(puzzle || [])], ...currentAlmostFishOptions(), fishXorOnly: true },
       }) : null;
@@ -179,6 +184,7 @@
         ? Math.min(...ahsCellLimits)
         : null;
       const ahsList = buildSets && includeAhs ? core.ahsConstructor(candidateGrid, {
+        includeComposite: true,
         maxSize: Math.min(
           effectiveAhsMaxDigits == null ? (nodeLimits.ahsMaxSize ?? 8) : effectiveAhsMaxDigits - 1,
           effectiveAhsMaxCells == null ? (nodeLimits.ahsMaxSize ?? 8) : Math.max(1, effectiveAhsMaxCells - 1),
@@ -217,7 +223,11 @@
           ? nodeLimits.ahsMaxFox
           : Math.min(nodeLimits.ahsMaxFox ?? effectiveAhsMaxCells - 1, effectiveAhsMaxCells - 1),
         strongLinkTypes,
-        almostFish: { ...currentAlmostFishOptions(), fishXorOnly: true },
+        includeFirework: profile?.includeFirework ?? profile?.interactiveIncludeFirework ?? chainFireworkEl?.checked ?? false,
+      includeParity: profile?.includeParity ?? profile?.interactiveIncludeParity ?? chainParityEl?.checked ?? false,
+        includeAlmostMultiFish: profile?.includeAlmostMultiFish ?? profile?.interactiveIncludeAlmostMultiFish ?? chainAlmostMultiFishEl?.checked ?? false,
+        includeLargeParity: profile?.includeLargeParity ?? profile?.interactiveIncludeLargeParity ?? chainLargeParityEl?.checked ?? false,
+        almostFish: { grid: [...(puzzle || [])], ...currentAlmostFishOptions(), fishXorOnly: true },
         maxDepth: profile?.maxDepth == null ? maxDepth : Math.min(maxDepth, profile.maxDepth),
         alsMaxDigits,
         alsCellCounts: Array.isArray(phase?.alsCellCounts) ? [...phase.alsCellCounts] : null,

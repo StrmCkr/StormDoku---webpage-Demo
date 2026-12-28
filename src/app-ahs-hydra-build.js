@@ -10,7 +10,9 @@
       try {
         state.ahsHydraReport = await actions.runSearchWorker('hydra-ahs-dof', {
           candidateGrid: state.cand,
-          maxDigits: Math.max(2, Math.min(8, Number(elements.maxDof.value) + 2 || 5)),
+          maxDigits: 9,
+          maxAhsCells: Math.max(2, Math.min(9, Number(elements.maxCells.value) || 6)),
+          maxDof: Math.max(2, Math.min(3, Number(elements.maxDof.value) || 2)),
           maxAuxiliary: Math.max(1, Math.min(9, Number(elements.maxAuxiliary.value) || 2)),
           maxResults: Math.max(1, Math.min(5000, Number(elements.maxResults.value) || 500)),
           maxParticipants: 1000,

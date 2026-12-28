@@ -12,6 +12,95 @@
     let renderedGridKey;
     let renderedProof;
     const isType9 = record => /^(?:bug|reverse-bug|mug|pug)-type-9$/.test(record.tech);
+    const atomText = item => '(' + item.digit + ')' + core.cellName(item.cell);
+    function singleProof(record) {
+      if (!record.resolvedSingles?.length) return '';
+      const lines = ['Singles from the eliminations'];
+      for (const single of record.resolvedSingles) {
+        const peers = single.removed || [];
+        lines.push(core.cellName(single.cell) + '=' + single.digit + (peers.length
+          ? ' → ' + core.formatRemovals(peers) : ''));
+      }
+      return lines.join('\n');
+    }
+    function bugStructureProof(record) {
+      const pairs = record.basePairs || [];
+      const selected = new Map(pairs.map(item => [item.cell, item.digits]));
+      const units = [...core.ROWS, ...core.COLS, ...core.BOXES];
+      const lines = [record.name + ' proof', 'Uniqueness is required.',
+        'Bivalve pairs ' + pairs.map(item => core.cellName(item.cell) + ' {' + item.digits.join('') + '}').join(', ') + '.'];
+      for (const [index, unit] of units.entries()) {
+        const entries = unit.filter(cell => selected.has(cell));
+        if (!entries.length) continue;
+        const counts = new Map();
+        for (const cell of entries) for (const digit of selected.get(cell)) {
+          if (!counts.has(digit)) counts.set(digit, []);
+          counts.get(digit).push(cell);
+        }
+        const label = (index < 9 ? 'r' : index < 18 ? 'c' : 'b') + (index % 9 + 1);
+        lines.push(label + ' ' + [...counts].sort((a, b) => a[0] - b[0])
+          .map(([digit, cells]) => '(' + digit + ') ' + core.cellGroupName(cells)).join(' · '));
+      }
+      lines.push('Each listed digit occurs twice in each touched house.',
+        'At least one non-BUG candidate must be true to avoid the interchangeable trade.',
+        'Non-BUG candidates ' + (record.guardians || []).map(atomText).join(', ') + '.');
+      for (const item of record.primaryEliminations || record.eliminations || []) {
+        const target = { cell: item.cell, digit: item.digit };
+        const conflicts = (record.guardians || []).filter(guardian => guardian.cell === target.cell
+          ? guardian.digit !== target.digit : guardian.digit === target.digit
+            && core.peersOf(target.cell).includes(guardian.cell));
+        if (conflicts.length === record.guardians.length && conflicts.length) {
+          lines.push(atomText(target) + ' conflicts with every non-BUG candidate.');
+        }
+      }
+      lines.push('Result ' + core.formatRemovals(record.primaryEliminations || record.eliminations));
+      return lines.join('\n');
+    }
+    function reverseProof(record) {
+      const lines = [record.name + ' proof', 'Uniqueness is required.'];
+      if (record.givenCells?.length) lines.push('Original givens ' + core.cellGroupName(record.givenCells) + '.');
+      const primary = record.primaryEliminations || record.eliminations || [];
+      if (primary.length) lines.push('Candidate tested ' + primary.map(atomText).join(', ') + '.');
+      if (record.forcingAssignments?.length) {
+        lines.push('Recorded propagation ' + record.forcingAssignments.map(atomText).join(' → ') + '.');
+      }
+      for (const link of [...(record.forcingLinks || []), ...(record.internalLinks || [])]) {
+        lines.push('(' + link.digit + ') ' + core.cellGroupName(link.cells)
+          + ' leaves ' + core.cellName(link.forcedCell) + '.');
+      }
+      if (record.lockedDigit && record.targetCells?.length) {
+        lines.push('(' + record.lockedDigit + ') is restricted to ' + core.cellGroupName(record.targetCells) + '.');
+      }
+      if (record.fishCells?.length) lines.push('Restricted fish (' + record.fishDigit + ') '
+        + core.cellGroupName(record.fishCells) + '.');
+      if (record.guardCells?.length) lines.push('Guardians (' + record.guardDigit + ') '
+        + core.cellGroupName(record.guardCells) + '.');
+      if (record.forcingSectors?.length) lines.push('Restricted houses '
+        + record.forcingSectors.map(index => (index < 9 ? 'r' : index < 18 ? 'c' : 'b')
+          + (index % 9 + 1)).join(', ') + '.');
+      if (record.fishAssignments?.length) lines.push('Fish values ' + record.fishAssignments.map(atomText).join(', ') + '.');
+      if (record.alsRecords?.length) lines.push('ALS ' + record.alsRecords.map(als =>
+        core.cellGroupName(als.alsAllCells) + ' {' + als.alsDigits.join('') + '}').join(' + ') + '.');
+      if (record.rccDigits?.length) lines.push('RCC {' + record.rccDigits.join('') + '}.');
+      const assignments = record.assignments || [];
+      if (assignments.length) {
+        lines.push('Selected values ' + assignments.map(atomText).join(', ') + '.');
+        const selected = new Map(assignments.map(item => [item.cell, item.digit]));
+        const units = [...core.ROWS, ...core.COLS, ...core.BOXES];
+        const balance = units.flatMap((unit, index) => {
+          const entries = unit.filter(cell => selected.has(cell));
+          if (!entries.length) return [];
+          const label = (index < 9 ? 'r' : index < 18 ? 'c' : 'b') + (index % 9 + 1);
+          return [label + ' ' + entries.map(cell => core.cellName(cell) + '=' + selected.get(cell)).join(',')];
+        });
+        lines.push('Selected values by house', ...balance);
+        if (record.digits?.length === 2) lines.push(
+          'The selected digits occur equally in each touched house.',
+          'The reverse construction is anchored by the original givens.');
+      }
+      lines.push('Result ' + core.formatRemovals(primary));
+      return lines.join('\n');
+    }
     const qiuBranches = record => record.fourCellQiu ? record.branches || [] : [];
     function qiuBranchText(record, branch) {
       const assumption = core.cellName(branch.seat) + '=' + record.forkDigit;
@@ -51,7 +140,17 @@
       const displayName = qiu ? record.name : String(record.name || '').replace(/\bpattern\b/gi, 'construct');
       if (qiu) return qiuStep(record, proofIndex);
       if (isType9(record)) {
-        return app.uniquenessSearch.type9Step(record, state.candidates, core, proofIndex);
+        // The selected route may prove only one of the report's eliminations.
+        const proofRecord = { ...record, eliminations: record.primaryEliminations || record.eliminations };
+        const result = app.uniquenessSearch.type9Step(proofRecord, state.candidates, core, proofIndex);
+        const primaryEliminations = result.elim.items;
+        const consequences = core.bugSingleConsequences(state.candidates, primaryEliminations);
+        const selectedRecord = { ...proofRecord, primaryEliminations,
+          eliminations: consequences.eliminations, resolvedSingles: consequences.singles };
+        result.elim = { items: core.eliminationItems({ items: consequences.eliminations }, state.candidates) };
+        if (record.tech === 'reverse-bug-type-9') result.desc += '\n' + reverseProof(selectedRecord);
+        if (singleProof(selectedRecord)) result.desc += '\n' + singleProof(selectedRecord);
+        return result;
       }
       if (record.forcingPlacements && !record.guardianPair) {
         const proof = app.uniquenessSearch.type8ForcingProof(record, core);
@@ -63,7 +162,8 @@
           desc: displayName + ': (' + record.digits.join('') + ') ' + core.cellGroupName(record.cells)
             + givens + '; guardians ' + guardians.join(', ') + '; ' + proof.text
             + (trade.length ? '; trade ' + trade.map(item => '(' + item.digit + ')' + core.cellName(item.cell)).join(', ') : '')
-            + ' => ' + core.formatRemovals(record.eliminations),
+            + ' => ' + core.formatRemovals(record.primaryEliminations || record.eliminations)
+            + (singleProof(record) ? '\n' + singleProof(record) : ''),
           elim: { items: core.eliminationItems({ items: record.eliminations }, state.candidates) },
           at: [...new Set([...record.cells, ...proof.cells])], vertices: record.cells, digits: record.digits,
           uniquenessStrongLinks: proof.strong, uniquenessRccLinks: proof.weak,
@@ -74,23 +174,7 @@
       if (record.tech === 'reverse-bug' || record.tech === 'reverse-bug-lite'
         || record.tech?.startsWith('reverse-bug-type-')) return {
         tech: record.tech, name: displayName, structureName: displayName,
-        desc: displayName + ': (' + record.digits.join('') + ') ' + core.cellGroupName(record.cells)
-          + '; original givens ' + core.cellGroupName(record.givenCells)
-          + (record.lockedDigit ? '; (' + record.lockedDigit + ') locked in '
-            + (record.targetUnit < 9 ? 'r' : record.targetUnit < 18 ? 'c' : 'b')
-            + (record.targetUnit % 9 + 1) + ' at ' + core.cellGroupName(record.targetCells) : '')
-          + (record.fishCells?.length ? '; restricted fish (' + record.fishDigit + ') '
-            + core.cellGroupName(record.fishCells) : '')
-          + (record.internalLinks?.length ? '; internal links ' + record.internalLinks.map(link =>
-            '(' + link.digit + ')' + core.cellGroupName(link.cells) + ' forces ' + core.cellName(link.forcedCell)).join(', ') : '')
-          + (record.guardCells?.length ? '; guardians off (' + record.guardDigit + ') '
-            + core.cellGroupName(record.guardCells) : '')
-          + (record.alsRecords?.length ? '; ALS {' + record.alsRecords.map(als =>
-            core.cellGroupName(als.alsAllCells) + ' {' + als.alsDigits.join('') + '}').join(' + ') + '}' : '')
-          + (record.rccDigits?.length ? '; RCC {' + record.rccDigits.join('') + '}' : '')
-          + (record.forcingAssignments?.length ? '; assuming ' + record.forcingAssignments
-            .map(item => '(' + item.digit + ')' + core.cellName(item.cell)).join(' -> ') : '')
-          + ' => ' + core.formatRemovals(record.eliminations),
+        desc: reverseProof(record) + (singleProof(record) ? '\n' + singleProof(record) : ''),
         elim: { items: core.eliminationItems({ items: record.eliminations }, state.candidates) },
         at: [...new Set([...record.cells, ...(record.fishCells || []), ...(record.guardCells || []),
           ...(record.alsRecords || []).flatMap(als => als.alsAllCells)])],
@@ -113,9 +197,75 @@
           + (avoidablePairs.length ? '; restored Bivalves ' + avoidablePairs.map(item =>
             core.cellName(item.cell) + ' {' + item.pair.join('') + '}').join(', ') : '')
         : '';
+      const bugBranchProof = record.forcingBranches?.length ? (() => {
+        const formatAtom = item => '(' + item.digit + ')' + core.cellName(item.cell);
+        const pairs = (record.basePairs || []).map(item =>
+          core.cellName(item.cell) + ' {' + item.digits.join('') + '}').join(', ');
+        const branchLines = record.forcingBranches.map(branch => {
+          const forced = (branch.assignments || []).filter(item =>
+            item.cell !== branch.guardian.cell || item.digit !== branch.guardian.digit);
+          const tail = forced.slice(-4).map(formatAtom).join(' -> ');
+          const trail = forced.length
+            ? '; singles (' + forced.length + '): ' + (forced.length > 4 ? '… -> ' : '') + tail
+            : '';
+          if (!branch.contradiction) {
+            return '- Assume ' + formatAtom(branch.guardian) + ' true: no contradiction under singles propagation'
+              + trail + '.';
+          }
+          const failure = branch.failure || {};
+          let reason = 'the assumption becomes inconsistent';
+          if (failure.type === 'empty-cell') reason = core.cellName(failure.cell) + ' has no candidates';
+          else if (failure.type === 'no-place') {
+            const house = failure.unit < 9 ? 'r' + (failure.unit + 1)
+              : failure.unit < 18 ? 'c' + (failure.unit - 8) : 'b' + (failure.unit - 17);
+            reason = '(' + failure.digit + ') has no remaining position in ' + house;
+          } else if (failure.type === 'assignment-conflict') {
+            reason = core.cellName(failure.cell) + ' is forced to both '
+              + failure.existing + ' and ' + failure.requested;
+          } else if (failure.type === 'candidate-removed') {
+            reason = formatAtom({ cell: failure.cell, digit: failure.digit }) + ' was already excluded';
+          }
+          return '- Assume ' + formatAtom(branch.guardian) + ' true: ' + reason + trail + '.';
+        });
+        const contradicted = new Map();
+        for (const branch of record.forcingBranches.filter(item => item.contradiction)) {
+          const key = branch.guardian.cell + ':' + branch.guardian.digit;
+          const sources = contradicted.get(key) || [];
+          sources.push(branch.guardian);
+          contradicted.set(key, sources);
+        }
+        const commonBranchElims = new Set((record.forcingEliminations || []).map(item =>
+          item.cell + ':' + item.digit));
+        const eliminationLinks = (record.primaryEliminations || record.eliminations || []).map(item => {
+          const key = item.cell + ':' + item.digit;
+          const sources = contradicted.get(key) || [];
+          const target = core.cellName(item.cell) + '<>' + item.digit;
+          return sources.length
+            ? '- Contradiction under ' + sources.map(formatAtom).join(' / ')
+              + ' removes ' + target + '.'
+            : commonBranchElims.has(key)
+              ? '- Every viable guardian branch removes ' + target + '.'
+            : '- The structural guardian check removes ' + target + '.';
+        });
+        return [
+          displayName + ' uniqueness proof',
+          'Assumption: the puzzle has a unique solution.',
+          'Selected Bivalve pairs: ' + pairs + '.',
+          'Pattern check: in every row, column, and box, each digit occurs either 0 or 2 times among these pairs.',
+          'Guardians (candidates outside those pairs): ' + guardians + '.',
+          'If every guardian were false, the selected pairs would form a BUG trade and allow an alternate solution. Therefore at least one guardian must be true.',
+          'Check each guardian as true; propagate peer exclusions and resulting naked/hidden singles:',
+          ...branchLines,
+          'Contradictory guardian assumptions are eliminated; surviving assumptions are not eliminated by this check.',
+          'How the failed branches produce the reported eliminations:',
+          ...eliminationLinks,
+          'Result: ' + core.formatRemovals(record.primaryEliminations || record.eliminations),
+        ].join('\n');
+      })() : null;
       return {
         tech: record.tech, name: displayName, structureName: displayName,
-        desc: displayName + ': ' + (grave ? '(' + record.digits.join('') + ') ' : 'Bivalve construct ')
+        desc: (bugBranchProof || (record.tech === 'bug-lite' && record.basePairs?.length ? bugStructureProof(record)
+          : (displayName + ': ' + (grave ? '(' + record.digits.join('') + ') ' : 'Bivalve construct ')
           + core.cellGroupName(record.cells)
           + (grave || record.guardianPair ? '; guardians ' : '; non-BUG candidates ') + guardians
           + (record.sectorLocks?.length ? '; locked ' + record.sectorLocks.map(({ sector, digit }) =>
@@ -128,7 +278,8 @@
             core.cellGroupName(als.alsAllCells) + ' {' + als.alsDigits.join('') + '}').join(' + ') + '}' : '')
           + (record.rccDigits?.length ? '; RCC {' + record.rccDigits.join('') + '}' : '')
           + avoidableProof
-          + ' => ' + core.formatRemovals(record.eliminations),
+          + ' => ' + core.formatRemovals(record.eliminations))))
+          + (singleProof(record) ? '\n' + singleProof(record) : ''),
         elim: { items: core.eliminationItems({ items: record.eliminations }, state.candidates) },
         at: [...new Set([...record.cells, ...avoidableFloor, ...(record.guardianCells || []), ...(alsRecords || []).flatMap(als => als.alsAllCells)])], vertices: record.cells,
         alsRecords,
@@ -195,9 +346,15 @@
         if (qiu || isType9(record)) {
           group.set(signature, existing || record);
         } else if (existing) {
-          const eliminations = new Map([...existing.eliminations, ...record.eliminations]
+          const eliminations = new Map([...(existing.primaryEliminations || existing.eliminations),
+            ...(record.primaryEliminations || record.eliminations)]
             .map(item => [item.cell + ':' + item.digit, item]));
-          group.set(signature, { ...existing, eliminations: [...eliminations.values()] });
+          const primaryEliminations = [...eliminations.values()];
+          if (existing.primaryEliminations || record.primaryEliminations) {
+            const consequences = core.bugSingleConsequences(state.candidates, primaryEliminations);
+            group.set(signature, { ...existing, primaryEliminations,
+              eliminations: consequences.eliminations, resolvedSingles: consequences.singles });
+          } else group.set(signature, { ...existing, eliminations: primaryEliminations });
         } else group.set(signature, { ...record, name: displayName });
         groups.set(displayName, group);
       }
@@ -216,12 +373,37 @@
           const selected = qiu ? selectedProof?.qiuRecord === record : selectedProof?.uniquenessRecord === record;
           const overviewSelected = selected && (!qiu || selectedProof.qiuProofIndex === null);
           button.classList.toggle('selected', overviewSelected);
-          button.textContent = proofs.length > 1
+          const recordStep = step(record, qiu ? -1 : 0);
+          button.textContent = record.resolvedSingles?.length || record.tech === 'reverse-bug' || record.tech === 'reverse-bug-lite'
+            || record.tech?.startsWith('reverse-bug-type-')
+            ? name + ' · ' + core.cellGroupName(record.cells) + ' => '
+              + core.formatRemovals(record.primaryEliminations || record.eliminations)
+            : record.forcingBranches?.length
+            ? name + ': ' + core.cellGroupName(record.cells) + '; '
+              + record.forcingBranches.filter(branch => branch.contradiction).length + ' guardian contradictions, '
+              + record.forcingBranches.filter(branch => !branch.contradiction).length + ' surviving branches => '
+              + core.formatRemovals(record.eliminations)
+            : proofs.length > 1
             ? name + ' · ' + core.cellGroupName(record.cells) + ' => ' + core.formatRemovals(record.eliminations)
-            : step(record, qiu ? -1 : 0).desc;
+            : recordStep.desc;
+          button.title = recordStep.desc;
           if (qiu) button.setAttribute('aria-pressed', String(overviewSelected));
           button.addEventListener('click', () => select(record));
           folder.appendChild(button);
+          if (record.resolvedSingles?.length || record.forcingBranches?.length || record.tech === 'bug-lite' || record.tech === 'reverse-bug'
+            || record.tech === 'reverse-bug-lite' || record.tech?.startsWith('reverse-bug-type-')) {
+            const proofDetails = document.createElement('details');
+            proofDetails.className = 'bug-proof-details';
+            const proofSummary = document.createElement('summary');
+            proofSummary.textContent = record.forcingBranches?.length
+              ? 'Guardian proof (' + record.forcingBranches.length + ' assumptions)'
+              : record.tech === 'bug-lite' ? 'B.U.G.-Lite proof'
+                : record.tech?.startsWith('reverse-bug') ? 'Reverse B.U.G. proof' : 'B.U.G. proof';
+            const proofText = document.createElement('pre');
+            proofText.textContent = recordStep.desc;
+            proofDetails.append(proofSummary, proofText);
+            folder.appendChild(proofDetails);
+          }
           if (selected && qiu && qiuBranches(record).length) {
             const choices = document.createElement('ul');
             choices.className = 'chain-list';

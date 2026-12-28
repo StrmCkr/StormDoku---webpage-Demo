@@ -230,10 +230,37 @@
     const alcDofMaxAuxiliaryEl = document.getElementById('alcDofMaxAuxiliary');
     const alcDofMaxResultsEl = document.getElementById('alcDofMaxResults');
     const alcDofHydraEnabledEl = document.getElementById('alcDofHydraEnabled');
+    function installChainSetting(id, min, max, fallback) {
+      const input = document.getElementById(id);
+      const read = () => Math.max(min, Math.min(max, Math.round(Number(input.value) || fallback)));
+      try {
+        const saved = localStorage.getItem('stormdoku.' + id);
+        if (saved) { input.value = saved; input.value = read(); }
+      } catch { /* Local storage may be unavailable. */ }
+      input.addEventListener('change', () => {
+        input.value = read();
+        try { localStorage.setItem('stormdoku.' + id, input.value); } catch { /* Session setting remains active. */ }
+      });
+      return read;
+    }
+    const memoryDepth = installChainSetting('memoryMaxDepth', 2, 40, 16);
+    const memoryStates = installChainSetting('memoryMaxStates', 1000, 5000000, 1000000);
+    const memoryResults = installChainSetting('memoryMaxResults', 1, 200, 20);
+    const forcingMaxDepth = installChainSetting('forcingMaxDepth', 1, 200, 40);
+    const forcingSeeds = installChainSetting('forcingMaxSeeds', 1, 5000, 250);
+    const forcingResults = installChainSetting('forcingMaxResults', 1, 200, 30);
+    const memoryLimits = (maxResults = memoryResults()) => ({
+      maxDepth: memoryDepth(), maxStates: memoryStates(), maxResults,
+    });
     const chainDepthEl = document.getElementById('chainDepth');
     const chainAlsRccEl = document.getElementById('chainAlsRcc');
     const chainAhsEl = document.getElementById('chainAhs');
     const chainChromaticType3El = document.getElementById('chainChromaticType3');
+    const chainLargeParityEl = document.getElementById("chainLargeParity");
+    const chainParityEl = document.getElementById('chainParity');
+    const chainFireworkEl = document.getElementById('chainFirework');
+    const chainAlmostMultiFishEl = document.getElementById('chainAlmostMultiFish');
+    const chainAlmostMslsEl = document.getElementById('chainAlmostMsls');
     const chainUseAlsNodeLimitsEl = document.getElementById('chainUseAlsNodeLimits');
     const chainUseAhsNodeLimitsEl = document.getElementById('chainUseAhsNodeLimits');
     const chainUseAlcNodeLimitsEl = document.getElementById('chainUseAlcNodeLimits');
@@ -242,13 +269,7 @@
     const chainAlcMaxSizeEl = document.getElementById('chainAlcMaxSize');
     const chainStrongTypeEls = Array.from({ length: 8 }, (_, index) =>
       document.getElementById(`chainStrongType${index}`) || { checked: false });
-    // Keep unfinished graph extensions out of normal operations while their
-    // source remains available locally for continued development.
-    chainStrongTypeEls[7].checked = false;
-    chainChromaticType3El.checked = false;
     alsDofHydraEnabledEl.checked = true;
-    ahsDofHydraEnabledEl.checked = false;
-    alcDofHydraEnabledEl.checked = false;
     const solverMoveTypeEls = new Map([
       ['last-man-standing', document.getElementById('moveLastManStanding')],
       ['hidden-single', document.getElementById('moveHiddenSingle')],
@@ -340,6 +361,8 @@
       ['t-alc-xy', document.getElementById('moveTAlcXy')],
       ['alc-chain', document.getElementById('moveAlcChain')],
       ['alc-dof', document.getElementById('moveAlcDof')],
+      ['fireworks', document.getElementById('moveFireworks')],
+      ['multi-fish', document.getElementById('moveMultiFish')],
       ['msls', document.getElementById('moveMsls')],
       ['exocet', document.getElementById('moveExocet')],
       ['uniqueness', document.getElementById('moveUniqueness')],
@@ -559,12 +582,19 @@
     });
     const variantCellClasses = appNamespace.variantControls.cellClasses;
     let playerAnalysisReset;
+    function resetPermutationParityReports() {
+      appNamespace.permutationParityUi.reset();
+      appNamespace.size2ParityUi.reset();
+      appNamespace.largeParityUi.reset();
+    }
     function resetAnalysisAfterPlayerEdit() {
+      resetPermutationParityReports();
       const result = playerAnalysisReset?.reset();
       refreshSymmetricalPlacementReport();
       return result;
     }
     function resetAnalysisForNewBoard() {
+      resetAntiSym();
       uniquenessSearch.resetRectangleReports();
       return resetAnalysisAfterPlayerEdit();
     }
@@ -782,13 +812,37 @@
     const searchWorkerLifecycle = workerRuntime.createSearchWorkerLifecycle({
       state: appNamespace.workerState,
       diagnostics: appNamespace.searchDiagnostics,
-      workerPath: './src/search-worker.js?v=20261221-14',
+      workerPath: './src/search-worker.js?v=20261227-31',
       onProgressActivity: () => interactiveSearchProgress?.(),
     });
 
     async function runSearchWorker(type, payload, options = {}) {
       syncVariantSettingsFromControls();
       core.configureVariants(variantSettings);
+      const extendedLinks = type.startsWith('hydra-')
+        || ['als-dof', 'als-dof-chain', 'ahs-dof-chain', 'alc-dof', 'uniqueness-type-9', 'uniqueness-extended-type-9'].includes(type)
+        || (type === 'core-search' && payload?.method === 'findUniquenessType9');
+      if (extendedLinks) {
+        const strongLinkTypes = chainStrongTypeEls.map((el, index) => el.checked ? index : null).filter(i => i !== null);
+        const linkOptions = {
+          strongLinkTypes, includeAlmostFish: strongLinkTypes.includes(7),
+          includeAlmostMsls: chainAlmostMslsEl.checked,
+          includeParity: chainParityEl.checked,
+          includeFirework: chainFireworkEl.checked,
+          includeAlmostMultiFish: chainAlmostMultiFishEl.checked,
+          includeLargeParity: chainLargeParityEl.checked,
+          almostFish: { grid: [...puzzle], ...currentAlmostFishOptions(), fishXorOnly: true },
+          includeChromatic: chainChromaticType3El.checked,
+          chromaticOptions: { unitType: chromaticUnitTypeEl.value, minSectors: chromaticMinSectorsEl.value,
+            maxSectors: chromaticMaxSectorsEl.value, minDigits: chromaticMinDigitsEl.value,
+            maxDigits: chromaticMaxDigitsEl.value, maxCells: chromaticMaxCellsEl.value },
+        };
+        if (type === 'core-search') {
+          const args = [...(payload.args || [])];
+          args[1] = { ...args[1], ...linkOptions };
+          payload = { ...payload, args };
+        } else payload = { ...payload, ...linkOptions };
+      }
       const epoch = searchEpoch;
       const result = await searchWorkerLifecycle.run(type, payload, options, {
         getVariantSettings: () => variantSettings,
@@ -907,8 +961,8 @@
     const vantageView = appNamespace.vantageView;
     const { cellsForHouse, cellsForSectors, sectorFrameRects, renderSectorFrames } = sectorView;
 
-    const selectedChain = () => reportSelection.chain(
-      chainReport, selectedChainIndex, cand, chainStepFromResult);
+    const selectedChain = () => isChainReportCurrent() ? reportSelection.chain(
+      chainReport, selectedChainIndex, cand, chainStepFromResult) : null;
 
     const reportSelection = appNamespace.reportSelection;
     const selectedAlsRecord = () => activeStep?.alsRecord
@@ -955,6 +1009,88 @@
       setDisabled: value => { promotionSecurityDisabled = value; },
       setStatus,
     }).setManualMode;
+
+    const chainProofPanes = new Map();
+    function refreshChainProofPanes() {
+      for (const [pane, snapshot] of chainProofPanes) {
+        const current = chainProofSnapshotMatches(snapshot.grid, snapshot.candidates, snapshot.variants);
+        let warning = pane.querySelector('.chain-stale-warning');
+        if (!current && !warning) {
+          warning = document.createElement('p');
+          warning.className = 'chain-stale-warning';
+          warning.textContent = 'These proofs use earlier pencilmarks. Run this search again to update them.';
+          pane.prepend(warning);
+        } else if (current && warning) warning.remove();
+      }
+    }
+    function resetMemoryAndForceResults() {
+      chainProofPanes.clear();
+      for (const [selector, prefix, name] of [
+        ['[data-memory-mode]', 'memory-results-', 'Memory Chains'],
+        ['[data-force-mode]', 'force-results-', 'Force Logic'],
+      ]) {
+        for (const button of document.querySelectorAll(selector)) {
+          const mode = button.dataset.memoryMode || button.dataset.forceMode;
+          const pane = document.getElementById(prefix + mode);
+          if (pane) pane.textContent = 'No ' + button.textContent.trim() + ' search has been run.';
+        }
+      }
+    }
+
+    function chainProofSnapshotMatches(grid, candidates, variants) {
+      return JSON.stringify(cand) === JSON.stringify(candidates)
+        && JSON.stringify(puzzle.map((d, c) => d || promotedValues[c] || 0)) === JSON.stringify(grid)
+        && JSON.stringify(variantSettings) === JSON.stringify(variants);
+    }
+
+    function clearFoundResultPanes() {
+        resetMemoryAndForceResults();
+        for (const [element, message] of [
+          [pomResultsEl, 'No POM check has been run.'],
+          [alsResultsEl, 'No LS / ALS build has been run.'],
+          [alsLinkResultsEl, 'No ALS link build has been run.'],
+          [ahsResultsEl, 'No HS / AHS build has been run.'],
+          [ahsLinkResultsEl, 'No AHS link build has been run.'],
+          [strongLinkResultsEl, ''],
+          [hiddenSubsetResultsEl, 'No Hidden Subset search has been run.'], [nakedSubsetResultsEl, 'No Naked Subset search has been run.'],
+          [boxLineResultsEl, 'No Box - Line Reduction search has been run.'], [fishResultsEl, 'No Fish search has been run.'],
+          [alsSearchResultsEl, 'No ALS search has been run.'],
+          [alsDofResultsEl, 'No ALS-DOF net search has been run.'],
+          [alsDofChainResultsEl, 'No ALS-DOF chain search has been run.'],
+          [alsHydraResultsEl, 'No ALS-Hydra search has been run.'],
+          [ahsSearchResultsEl, 'No AHS search has been run.'],
+          [ahsDofResultsEl, 'No AHS-DOF search has been run.'],
+          [ahsDofChainResultsEl, 'No AHS-DOF chain search has been run.'],
+          [ahsHydraResultsEl, 'No AHS-Hydra search has been run.'],
+          [alcSearchResultsEl, 'No ALC search has been run.'],
+          [alcHydraResultsEl, 'No ALC-Hydra search has been run.'],
+          [mslsResultsEl, 'No MSLS search has been run.'],
+          [chainResultsEl, 'No chain search has been run.'],
+          [chromaticGraphResultsEl, 'No chromatic graph search has been run.'],
+          [chromaticAlsGraphResultsEl, 'No ALS chromatic graph search has been run.'],
+          [uniquenessResultsEl, 'No Unique Rectangle search has been run.'],
+          [bugResultsEl, 'No Bivalve Universal Grave search has been run.'],
+          [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
+          [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
+          [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
+          [document.getElementById('uniquenessDoubleGuardianResults'), 'No Double Guardian search has been run.'],
+          [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
+          [uniquenessExtendedResultsEl, 'No Extended Unique Rectangle search has been run.'],
+          [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
+          [multiColoringResultsEl, 'No Multi-colouring search has been run.'],
+          [threeDMedusaResultsEl, 'No 3D-Medusa search has been run.'],
+          [threeDMedusaMultiResultsEl, 'No 3D-Medusa {Multi-colouring} search has been run.'],
+        ]) {
+          if (element) element.textContent = message;
+        }
+        for (const panel of document.querySelectorAll('[data-result-panel]')) {
+          panel.hidden = true;
+          panel.classList.remove('result-panel-visible');
+        }
+        if (chainOutputEl) chainOutputEl.textContent = '';
+        if (illegalChainResultsEl) illegalChainResultsEl.replaceChildren();
+        if (illegalChainAreaEl) illegalChainAreaEl.hidden = true;
+    }
 
     playerAnalysisReset = appNamespace.playerAnalysisReset.create({
       state: {
@@ -1078,100 +1214,9 @@
         clearAlsSizeGroups: () => openAlsSizeGroups.clear(),
         clearAhsSizeGroups: () => openAhsSizeGroups.clear(),
       }),
-      clearResultPanes: () => {
-        for (const [element, message] of [
-          [pomResultsEl, 'No POM check has been run.'],
-          [alsResultsEl, 'No LS / ALS build has been run.'],
-          [alsLinkResultsEl, 'No ALS link build has been run.'],
-          [ahsResultsEl, 'No HS / AHS build has been run.'],
-          [ahsLinkResultsEl, 'No AHS link build has been run.'],
-          [strongLinkResultsEl, ''],
-          [hiddenSubsetResultsEl, 'No Hidden Subset search has been run.'], [nakedSubsetResultsEl, 'No Naked Subset search has been run.'],
-          [boxLineResultsEl, 'No Box - Line Reduction search has been run.'], [fishResultsEl, 'No Fish search has been run.'],
-          [alsSearchResultsEl, 'No ALS search has been run.'],
-          [alsDofResultsEl, 'No ALS-DOF net search has been run.'],
-          [alsDofChainResultsEl, 'No ALS-DOF chain search has been run.'],
-          [alsHydraResultsEl, 'No ALS-Hydra search has been run.'],
-          [ahsSearchResultsEl, 'No AHS search has been run.'],
-          [ahsDofResultsEl, 'No AHS-DOF search has been run.'],
-          [ahsDofChainResultsEl, 'No AHS-DOF chain search has been run.'],
-          [ahsHydraResultsEl, 'No AHS-Hydra search has been run.'],
-          [alcSearchResultsEl, 'No ALC search has been run.'],
-          [alcHydraResultsEl, 'No ALC-Hydra search has been run.'],
-          [mslsResultsEl, 'No MSLS search has been run.'],
-          [chainResultsEl, 'No chain search has been run.'],
-          [chromaticGraphResultsEl, 'No chromatic graph search has been run.'],
-          [chromaticAlsGraphResultsEl, 'No ALS chromatic graph search has been run.'],
-          [bugResultsEl, 'No Bivalve Universal Grave search has been run.'],
-          [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
-          [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
-          [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
-          [document.getElementById('uniquenessDoubleGuardianResults'), 'No Double Guardian search has been run.'],
-          [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
-          [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
-          [multiColoringResultsEl, 'No Multi-colouring search has been run.'],
-          [threeDMedusaResultsEl, 'No 3D-Medusa search has been run.'],
-          [threeDMedusaMultiResultsEl, 'No 3D-Medusa {Multi-colouring} search has been run.'],
-        ]) {
-          if (element) element.textContent = message;
-        }
-        for (const panel of document.querySelectorAll('[data-result-panel]')) {
-          panel.hidden = true;
-          panel.classList.remove('result-panel-visible');
-        }
-        if (chainOutputEl) chainOutputEl.textContent = '';
-        if (illegalChainResultsEl) illegalChainResultsEl.replaceChildren();
-        if (illegalChainAreaEl) illegalChainAreaEl.hidden = true;
-      },
+      clearResultPanes: clearFoundResultPanes,
       closeSolutionPanel: () => {
         if (solutionStepsPanelEl) solutionStepsPanelEl.open = false;
-      },
-      clearResultPanes: () => {
-        for (const [element, message] of [
-          [pomResultsEl, 'No POM check has been run.'],
-          [alsResultsEl, 'No LS / ALS build has been run.'],
-          [alsLinkResultsEl, 'No ALS link build has been run.'],
-          [ahsResultsEl, 'No HS / AHS build has been run.'],
-          [ahsLinkResultsEl, 'No AHS link build has been run.'],
-          [strongLinkResultsEl, ''],
-          [hiddenSubsetResultsEl, 'No Hidden Subset search has been run.'], [nakedSubsetResultsEl, 'No Naked Subset search has been run.'],
-          [boxLineResultsEl, 'No Box - Line Reduction search has been run.'], [fishResultsEl, 'No Fish search has been run.'],
-          [alsSearchResultsEl, 'No ALS search has been run.'],
-          [alsDofResultsEl, 'No ALS-DOF net search has been run.'],
-          [alsDofChainResultsEl, 'No ALS-DOF chain search has been run.'],
-          [alsHydraResultsEl, 'No ALS-Hydra search has been run.'],
-          [ahsSearchResultsEl, 'No AHS search has been run.'],
-          [ahsDofResultsEl, 'No AHS-DOF search has been run.'],
-          [ahsDofChainResultsEl, 'No AHS-DOF chain search has been run.'],
-          [ahsHydraResultsEl, 'No AHS-Hydra search has been run.'],
-          [alcSearchResultsEl, 'No ALC search has been run.'],
-          [alcHydraResultsEl, 'No ALC-Hydra search has been run.'],
-          [mslsResultsEl, 'No MSLS search has been run.'],
-          [chainResultsEl, 'No chain search has been run.'],
-          [chromaticGraphResultsEl, 'No chromatic graph search has been run.'],
-          [chromaticAlsGraphResultsEl, 'No ALS chromatic graph search has been run.'],
-          [uniquenessResultsEl, 'No Unique Rectangle search has been run.'],
-          [bugResultsEl, 'No Bivalve Universal Grave search has been run.'],
-          [mugResultsEl, 'No Multivalve Universal Grave search has been run.'],
-          [pugResultsEl, 'No Permeable Universal Grave search has been run.'],
-          [reverseBugResultsEl, 'No Reverse-BUG search has been run.'],
-          [document.getElementById('uniquenessDoubleGuardianResults'), 'No Double Guardian search has been run.'],
-          [document.getElementById('qiuResults'), "No Qiu's Deadly Pattern search has been run."],
-          [uniquenessExtendedResultsEl, 'No Extended Unique Rectangle search has been run.'],
-          [simpleColoringResultsEl, 'No Simple Colouring search has been run.'],
-          [multiColoringResultsEl, 'No Multi-colouring search has been run.'],
-          [threeDMedusaResultsEl, 'No 3D-Medusa search has been run.'],
-          [threeDMedusaMultiResultsEl, 'No 3D-Medusa {Multi-colouring} search has been run.'],
-        ]) {
-          if (element) element.textContent = message;
-        }
-        for (const panel of document.querySelectorAll('[data-result-panel]')) {
-          panel.hidden = true;
-          panel.classList.remove('result-panel-visible');
-        }
-        if (chainOutputEl) chainOutputEl.textContent = '';
-        if (illegalChainResultsEl) illegalChainResultsEl.replaceChildren();
-        if (illegalChainAreaEl) illegalChainAreaEl.hidden = true;
       },
     });
     const { cellPermutation: toyCellPermutation, mapValues: toyMapValues, mapCandidates: toyMapCandidates } = appNamespace.toyMath;
@@ -1607,11 +1652,55 @@
     function renderChainOverlay(chain) {
       return chainOverlayRenderer.render(chain);
     }
+    function renderForcingOverlay(record, branchIndex = null, selectedAtom = null) {
+      const links = record.memoryLinks || globalThis.StormDokuForcing.drawingLinks(record, branchIndex, selectedAtom);
+      if (!links.length) return;
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('class', 'chain-overlay');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      svg.setAttribute('aria-hidden', 'true');
+      const defs = document.createElementNS(ns, 'defs');
+      for (const [kind, color] of [['weak', '#2563eb'], ['strong', '#c4b5fd']]) {
+        const marker = document.createElementNS(ns, 'marker');
+        for (const [key, value] of Object.entries({ id: `forcing-arrow-${kind}`, viewBox: '0 0 6 6',
+          refX: '5', refY: '3', markerWidth: '3', markerHeight: '3', orient: 'auto', markerUnits: 'strokeWidth' })) {
+          marker.setAttribute(key, value);
+        }
+        const arrow = document.createElementNS(ns, 'path');
+        arrow.setAttribute('d', 'M 0 0 L 6 3 L 0 6 Z');
+        arrow.setAttribute('fill', color);
+        marker.append(arrow); defs.append(marker);
+      }
+      svg.append(defs);
+      for (const link of links) {
+        const from = digitAnchor(link.from.cell, link.from.digit);
+        const to = digitAnchor(link.to.cell, link.to.digit);
+        const path = drawArc(svg, from, to, link.kind === 'weak' ? 'chain-weak-line' : 'chain-strong-line',
+          link.kind === 'weak' ? -4.5 : 5, 0);
+        path?.setAttribute('marker-end', `url(#forcing-arrow-${link.kind})`);
+      }
+      boardEl.append(svg);
+    }
     function renderUniquenessRccLinks(links) {
       return chainOverlayRenderer?.renderWeakLinks(links);
     }
 
     let strongLinkOverlayRenderer;
+    function renderFireworksOverlay(record) {
+      // Fireworks are grouped AHS / intersection constraints. Their internal
+      // geometry is shown by candidate marks and sector frames, not pairwise arcs.
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'chain-overlay strong-link-overlay');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      svg.setAttribute('aria-hidden', 'true');
+      if (record.relation === 'placement' && Number.isInteger(record.intersection)) {
+        drawSideDigitBoxes(svg, { cells: [record.intersection], digits: [record.digit] },
+          'strong-link-side-box firework-pivot-box');
+      }
+      boardEl.appendChild(svg);
+    }
+
     function renderStrongLinkOverlay(strongLink) {
       return strongLinkOverlayRenderer.render(strongLink);
     }
@@ -1802,7 +1891,12 @@
 
     let boardRenderer;
     let renderCycle;
+    let lastChainReportCurrent = true;
     function renderBoard() {
+      refreshChainProofPanes();
+      const current = isChainReportCurrent();
+      if (chainReport && current !== lastChainReportCurrent) chainReportView.renderChainReport();
+      lastChainReportCurrent = current;
       refreshSymmetricalPlacementReport();
       exocetSearch?.refresh();
       syncSymmetricalPlacementSelection?.(activeStep?.symmetryRecord || null);
@@ -1829,7 +1923,7 @@
       getBoxLineReport: () => boxLineReport,
       getSelectedBoxLineIndex: () => selectedBoxLineIndex,
       getChainReport: () => chainReport,
-      getSelectedChainIndex: () => selectedChainIndex,
+      getSelectedChainIndex: () => isChainReportCurrent() ? selectedChainIndex : null,
       getChainStepFromResult: () => chainStepFromResult,
       getCandidates: () => cand,
     });
@@ -1911,6 +2005,7 @@
       getBoardComplete: () => boardIsComplete(),
       getPromotionQueue: () => promotionQueue,
       getCandidates: () => cand,
+      getVariantSettings: () => variantSettings,
       setStatus: (message, kind) => setStatus(message, kind),
       snapshotState: () => snapshotState(),
       applyCycleChoice: (...args) => applyCycleChoice(...args),
@@ -1982,11 +2077,11 @@
         'Reverse-BUG-Lite': 'reverseBug', MUG: 'mug', PUG: 'pug', Qiu: 'qiu',
         'S.D.G.': 'sdg', 'Double Double': 'sdg', 'Pincer–Tuple Guardians': 'sdg',
         'Entangled Guardians': 'sdg', 'Layered Entangled Guardians': 'sdg',
-        'Uniqueness Clue Cover': 'ucc', 'Symmetrical Placement': 'symmetry' })[family] || null;
+        'Uniqueness Clue Cover': 'ucc', 'Symmetrical Placement': 'symmetry', 'Anti Sym': 'symmetry' })[family] || null;
     }
     const uniquenessModes = [...new Set([
       ...(globalThis.StormDokuAdvancedFamilies?.uniqueModes || []),
-      'BUG-Lite:1', 'Reverse-BUG:1', 'Reverse-BUG:n', 'MUG:1', 'PUG:1',
+      'BUG-Lite:1', 'Reverse-BUG:1', 'Reverse-BUG:n', 'MUG:1', 'PUG:1', 'Anti Sym',
     ])].filter(mode => uniquenessGroupForMode(mode));
     let uniquenessSearchSettings = {};
     try {
@@ -2082,6 +2177,42 @@
     const isUniquenessModeEnabled = mode => {
       return uniquenessSearchSettings[mode] !== false;
     };
+    appNamespace.fireworksUi.install({core,state:{
+      grid:()=>puzzle.map((d,c)=>d||promotedValues[c]||0), candidates:()=>cand,
+      select:step=>{highlightedMoveSelection.clear({refresh:false});activeStep=step;},
+    },actions:{setBusy,scheduleSearch,runSearchWorker,renderBoard,focusMap,setStatus,
+      getChainOptions:()=>({
+        strongLinkTypes:chainStrongTypeEls.flatMap((el,i)=>el.checked?[i]:[]),
+        includeAls:chainAlsRccEl.checked,includeAhs:chainAhsEl.checked,
+        includeAlmostMsls:chainAlmostMslsEl.checked,includeParity:chainParityEl.checked,
+        includeLargeParity:chainLargeParityEl.checked,includeAlmostMultiFish:chainAlmostMultiFishEl.checked,
+        includeChromatic:chainChromaticType3El.checked,
+        chromaticOptions:{unitType:chromaticUnitTypeEl.value,minSectors:chromaticMinSectorsEl.value,
+          maxSectors:chromaticMaxSectorsEl.value,minDigits:chromaticMinDigitsEl.value,
+          maxDigits:chromaticMaxDigitsEl.value,maxCells:chromaticMaxCellsEl.value},
+        variantSettings:{...variantSettings},
+        almostFish:{grid:[...puzzle],...currentAlmostFishOptions(),fishXorOnly:true},
+        maxDepth:Math.min(8,Math.max(2,Number(chainDepthEl.value)||6)),
+      }),
+    }});
+    appNamespace.permutationParityUi.install({core, state: {
+      get grid() { return puzzle.map((d,c) => d || promotedValues[c] || 0); }, get candidates() { return cand; },
+      get activeStep() { return activeStep; },
+      set activeStep(value) { activeStep = value; }
+    }, actions: {setBusy, openReportPanel, scheduleSearch, runSearchWorker, isSearchCancelled,
+      renderBoard, focusMap, setStatus} });
+    appNamespace.size2ParityUi.install({core, state: {
+      get grid() { return puzzle.map((d,c) => d || promotedValues[c] || 0); }, get candidates() { return cand; },
+      get activeStep() { return activeStep; },
+      set activeStep(value) { activeStep = value; }
+    }, actions: {setBusy, openReportPanel, scheduleSearch, runSearchWorker, isSearchCancelled,
+      renderBoard, focusMap, setStatus} });
+    appNamespace.largeParityUi.install({core, state: {
+      get grid() { return puzzle.map((d,c) => d || promotedValues[c] || 0); }, get candidates() { return cand; },
+      get activeStep() { return activeStep; },
+      set activeStep(value) { activeStep = value; }
+    }, actions: {setBusy, openReportPanel, scheduleSearch, runSearchWorker, isSearchCancelled,
+      renderBoard, focusMap, setStatus} });
     const uniquenessSearch = appNamespace.uniquenessSearch.create({
       elements: {
         button: uniquenessBuildEl,
@@ -2208,8 +2339,8 @@
         get extendedType3XzReport() { return uniquenessExtendedType3XzReport; },
         set extendedType3XzReport(value) { uniquenessExtendedType3XzReport = value; },
         get extendedType3XyReport() { return uniquenessExtendedType3XyReport; },
-        get extendedType3ChainReport() { return uniquenessExtendedType3ChainReport; },
         set extendedType3XyReport(value) { uniquenessExtendedType3XyReport = value; },
+        get extendedType3ChainReport() { return uniquenessExtendedType3ChainReport; },
         set extendedType3ChainReport(value) { uniquenessExtendedType3ChainReport = value; },
         get type2Report() { return uniquenessType2Report; },
         set type2Report(value) { uniquenessType2Report = value; },
@@ -2351,6 +2482,7 @@
       if (id === 'uniquenessEntangledGuardiansBuild') return 'Entangled Guardians';
       if (id === 'uniquenessLayeredEntangledBuild') return 'Layered Entangled Guardians';
       if (id === 'uccBuild') return 'Uniqueness Clue Cover';
+      if (id === 'antiSymSearch') return 'Anti Sym';
       if (id === 'symmetricalPlacementSearch') return 'Symmetrical Placement';
       return null;
     }
@@ -2427,12 +2559,18 @@
       barnsChainInfo,
       barnsTransportChainInfo,
     });
-    const { fromResult: chainStepFromResult } = appNamespace.chainStep.create({
+    const chainStepAdapter = appNamespace.chainStep.create({
       core,
       displayChainForUi: chain => chainDisplay.displayChainForUi(chain),
       chainText,
       defaultCandidateGrid: cand,
     });
+    function chainStepFromResult(chain, report, index, candidates = cand) {
+      const step = chainStepAdapter.fromResult(chain, report, index, candidates);
+      step.proofCandidateGrid = report?.candidateGrid || core.cloneCandidates(candidates);
+      step.proofVariantSettings = report?.proofVariantSettings || { ...variantSettings };
+      return step;
+    }
     const chainReportView = appNamespace.chainReportView.create({
       documentRef: document,
       chainText,
@@ -2446,6 +2584,7 @@
       setStatus,
       core,
       getChainReport: () => chainReport,
+      isReportCurrent: () => isChainReportCurrent(),
       getChainSafetyFlags: chain => chainSafetyFlags(chain),
       showDebug: () => SHOW_AIC_DEBUG,
       chainOutputEl,
@@ -2627,8 +2766,10 @@
       renderChainOverlay,
       renderHydraAlsDofOverlay,
       renderAlsDofOverlay,
+      renderFireworksOverlay,
       renderStrongLinkOverlay,
       renderUniquenessRccLinks,
+      renderForcingOverlay,
     });
     ({
       drawChainSectorFrames,
@@ -2950,6 +3091,7 @@
     const runAhsHydraBuild = appNamespace.ahsHydraBuild.create({
       elements: {
         maxDof: ahsDofMaxDofEl,
+        maxCells: ahsDofMaxCellsEl,
         maxAuxiliary: ahsDofChainMaxAuxiliaryEl,
         maxResults: ahsDofMaxResultsEl,
         maxDepth: ahsDofChainMaxDepthEl,
@@ -3156,6 +3298,7 @@
       chainAlsRccEl,
       chainAhsEl,
       chainStrongTypeEls,
+      chainParityEl, chainFireworkEl, chainLargeParityEl, chainAlmostMultiFishEl,
       currentAlmostFishOptions,
     });
     function chainSearchOptions(...args) {
@@ -3461,6 +3604,16 @@
       isHigherPriorityMove,
       runSearchWorker,
       isHydraEnabled: () => alsDofHydraEnabledEl.checked,
+      isFamilyHydraEnabled: family => family === 'AHS' ? ahsDofHydraEnabledEl.checked : alcDofHydraEnabledEl.checked,
+      getFamilyHydraOptions: family => family === 'AHS' ? {
+        maxDigits: 9,
+        maxAhsCells: Math.max(2, Math.min(9, Number(ahsDofMaxCellsEl.value) || 6)),
+        maxDof: Math.max(2, Math.min(3, Number(ahsDofMaxDofEl.value) || 2)),
+      } : family === 'ALC' ? {
+        maxDigits: Math.max(2, Math.min(9, Number(alcDofMaxDigitsEl.value) || 5)),
+        maxAhsCells: 7,
+        maxDof: 3,
+      } : {},
       getHydraMaxDigits: () => alsDofChainMaxDigitsEl.value,
       getHydraMaxAuxiliary: () => alsDofChainMaxAuxiliaryEl.value,
       getHydraMaxResults: () => alsDofChainMaxResultsEl.value,
@@ -3479,6 +3632,16 @@
         alsHydraReport = report;
         selectedAlsHydraIndex = index;
         renderAlsHydraReport();
+      },
+      setFamilyHydraReport: (family, report, index) => {
+        if (family === 'AHS') ahsHydraReport = report;
+        else if (family === 'ALC') alcHydraReport = report;
+        else alsHydraReport = report;
+        selectedAlsHydraIndex = index;
+        selectedHydraFamily = family === 'ALS' ? null : family;
+        if (family === 'AHS') renderAhsHydraReport();
+        else if (family === 'ALC') renderAlcHydraReport();
+        else renderAlsHydraReport();
       },
     });
     const findSolverChromaticMove = (...args) => solverSpecialSearch.findSolverChromaticMove(...args);
@@ -3507,21 +3670,112 @@
       runSearchWorker,
     });
 
+    function findDenisMemoryMove(candidateGrid, fixedGrid, mode, inWorker) {
+        fixedGrid = fixedGrid.map((digit, cell) => digit
+          || (fixedGrid === puzzle && !candidateGrid[cell]?.length ? promotedValues[cell] : 0) || 0);
+        const finish = report => {
+          const record = report?.results?.[0];
+          if (!record) return null;
+          const description = globalThis.StormDokuMemory.describe(record);
+          const step = { tech: mode, name: description.title,
+            desc: description.title + '\n' + description.lines.join('\n') + '\n=> ' + description.result,
+            proofCandidateGrid: core.cloneCandidates(candidateGrid), proofVariantSettings: { ...variantSettings },
+            elim: { items: [{ cell: Math.floor(record.target / 10), digit: record.target % 10 }] },
+            at: record.cells, vertices: record.cells, memoryRecord: record };
+          step.rating = ratingForStep(step);
+          return { step, chain: null };
+        };
+        const limits = memoryLimits(1);
+        return inWorker ? runSearchWorker('memory-chains', { mode, candidateGrid, grid: fixedGrid, limits, variantSettings: { ...variantSettings } }).then(finish)
+          : finish(globalThis.StormDokuMemory.find(mode, candidateGrid, fixedGrid, core, limits));
+    }
+
     const solverRunner = appNamespace.solverRunner.create({
+      findMemoryMove: findDenisMemoryMove,
+      findForcingMove: (candidateGrid, fixedGrid, mode, inWorker) => {
+        fixedGrid = fixedGrid.map((digit, cell) => digit
+          || (fixedGrid === puzzle && !candidateGrid[cell]?.length ? promotedValues[cell] : 0) || 0);
+        const finish = record => {
+          if (!record?.eliminations?.length) return null;
+          const branches = record.branches.map(b => `${core.cellName(b.assumption.cell)}=${b.assumption.digit}${b.conflict ? ' (contradiction)' : ''}`).join(' / ');
+          const step = { tech: mode, name: record.name,
+            proofCandidateGrid: core.cloneCandidates(candidateGrid), proofVariantSettings: { ...variantSettings },
+            desc: `${record.name}: alternatives ${branches} => ${core.formatRemovals(record.eliminations)}`,
+            elim: { items: core.eliminationItems({ items: record.eliminations }, candidateGrid) },
+            at: record.cells, vertices: record.cells, forcingRecord: record };
+          step.rating = ratingForStep(step);
+          return { step, chain: null };
+        };
+        const limits = { maxDepth: forcingMaxDepth(), maxSeeds: forcingSeeds() };
+        return inWorker ? runSearchWorker('forcing', { mode, candidateGrid, grid: fixedGrid, limits, variantSettings: { ...variantSettings } }).then(finish)
+          : finish(globalThis.StormDokuForcing.find(mode, candidateGrid, core, fixedGrid, limits));
+      },
+      findFireworksMove: (candidateGrid, phase, profile, inWorker) => {
+        const finish = report => {
+          for (const record of report?.records || []) {
+            const items = (record.eliminations || []).filter(a => candidateGrid[a.cell]?.includes(a.digit));
+            if (!items.length || record.kind !== 'fireworks') continue;
+            const step = { tech: 'fireworks', name: appNamespace.solverHierarchy.fireworksModes.find(e => e.mode === phase.mode).label, fireworksRecord: record,
+              desc: core.describeFireworks(record), at: record.cells, vertices: [],
+              ahsRecords: record.ahsRecords, fireworksMarks: core.fireworkMarks(record, candidateGrid),
+              fireworkIntersectionAtoms: record.relation === 'placement'
+                ? [record.intersection + ':' + record.digit] : [],
+              digits: record.digits || [record.digit].filter(Number.isInteger),
+              elim: { items } };
+            step.rating = ratingForStep(step);
+            if (profile?.maxRank != null && step.rating.rank > profile.maxRank) continue;
+            step.hierarchyPhase = phase.name;
+            return { step, chain: null };
+          }
+          return null;
+        };
+        const grid = candidateGrid.map((_, c) => puzzle[c] || promotedValues[c] || 0);
+        if (inWorker) return runSearchWorker('fireworks', { mode: phase.mode, candidateGrid, grid }).then(finish);
+        const ahsList = phase.mode === 'single' ? [] : core.ahsConstructor(candidateGrid, { searchLimit: true });
+        return finish(core.findFireworks(candidateGrid, phase.mode, { ahsList }));
+      },
       findAdvancedMove: (phase, candidateGrid, fixedGrid, profile, inWorker, expectedSolution) => {
         if (phase.kind === 'uniqueness' && (!expectedSolution || !solverMoveTypeEls.get('uniqueness')?.checked)) return null;
         const options = { includeUniqueness: !!expectedSolution && solverMoveTypeEls.get('uniqueness')?.checked === true,
           variantSettings: { ...variantSettings } };
         const payload = { kind: phase.kind, mode: phase.mode, candidateGrid,
           grid: [...fixedGrid], givens: [...(profile?.originalGivens || originalPuzzle)], options, variantSettings: options.variantSettings };
+        if (phase.kind === 'multi-fish') {
+          const finishMulti = reports => {
+            const record = reports.find(r => r.eliminations.some(a => candidateGrid[a.cell]?.includes(a.digit)));
+            if (!record) return null;
+            const step = { tech: 'multi-fish', name: 'Multi-Fish', digits: record.digits,
+              desc: globalThis.StormDokuMultiFish.describe(record, core) + ' => ' + core.formatRemovals(record.eliminations),
+              multiFishBases: record.baseSectors, multiFishCovers: record.coverSectors,
+              multiFishTruthAtoms: globalThis.StormDokuMultiFish.truthAtoms(record, candidateGrid, core),
+              multiFishCoverAtoms: globalThis.StormDokuMultiFish.coverAtoms(record, candidateGrid, core),
+              fins: record.fins.map(f => f.cell), at: globalThis.StormDokuMultiFish.supportCells(record, candidateGrid, core),
+              elim: { items: core.eliminationItems({ items: record.eliminations }, candidateGrid) } };
+            step.rating = ratingForStep(step);
+            return { step, chain: null };
+          };
+          const options = { maxSize: 3, maxStates: 20000, maxResults: 30 };
+          return inWorker ? runSearchWorker('multi-fish', { candidateGrid, fixedGrid, options }).then(finishMulti)
+            : finishMulti(globalThis.StormDokuMultiFish.find(candidateGrid, fixedGrid, core, options));
+        }
         const finish = report => {
-        const record = report?.results?.find(item => (item.eliminations || []).some(atom =>
+        const record = report?.results?.find(item => [...(item.eliminations || []), ...(item.placements || [])].some(atom =>
           candidateGrid[atom.cell]?.includes(atom.digit)));
         if (!record) return null;
         const description = phase.kind === 'exocet'
           ? appNamespace.exocetSearch.format(record, core)
           : (record.name || record.classification || phase.mode) + ': ' + core.formatRemovals(record.eliminations);
-        const step = phase.kind === 'exocet'
+        const step = phase.kind === 'parity'
+          ? { tech: ({ size2: 'size2-parity', size3: 'permutation-parity', large: 'large-parity' })[phase.mode],
+            name: ({ size2: 'Size 2 Parity', size3: 'Size 3 Parity', large: 'Size ' + (record.digits?.length || 4) + ' Parity' })[phase.mode],
+            desc: ({ size2: 'Size 2 Parity', size3: 'Size 3 Parity', large: 'Size ' + (record.digits?.length || 4) + ' Parity' })[phase.mode]
+              + ': ' + core.formatRemovals(record.eliminations),
+            elim: { items: core.eliminationItems({ items: record.eliminations }, candidateGrid) },
+            at: record.cells || record.sides?.flat().map(a => a.cell) || [], parityRecord: record,
+            digits: record.digits || [] }
+          : phase.mode === 'Anti Symmetrical Placement'
+            ? appNamespace.antiSym.step(record, candidateGrid, fixedGrid)
+          : phase.kind === 'exocet'
           ? appNamespace.exocetSearch.stepFromRecord(record, candidateGrid, fixedGrid, description)
           : ['HUR', 'AHUR'].includes(phase.mode.split(':')[0])
             ? appNamespace.uniquenessSearch.hiddenRectangleStep(record, candidateGrid, core)
@@ -3630,7 +3884,14 @@
     });
     function clearHighlightedMove() { return highlightedMoveSelection.clear(); }
 
+    function isChainReportCurrent() {
+      return !chainReport?.candidateGrid || (
+        JSON.stringify(chainReport.candidateGrid) === JSON.stringify(cand)
+        && (!chainReport.proofVariantSettings || JSON.stringify(chainReport.proofVariantSettings) === JSON.stringify(variantSettings))
+      );
+    }
     const selectedChainController = appNamespace.selectedChainController.create({
+      isReportCurrent: isChainReportCurrent,
       state: {
         set selectedAlsId(value) { selectedAlsId = value; },
         set selectedAhsId(value) { selectedAhsId = value; },
@@ -4013,7 +4274,8 @@
         setManualMode,
         resetAnalysisAfterPlayerEdit,
         resetSymmetricalPlacementReport,
-        resetExocetReport: () => exocetSearch?.reset(),
+        resetFireworksReport: () => appNamespace.fireworksUi.reset(),
+        resetExocetReport: () => { exocetSearch?.reset(); },
         resetRectangleReports: () => uniquenessSearch.resetRectangleReports(),
         closeSolutionPanel: () => {
           if (solutionStepsPanelEl) solutionStepsPanelEl.open = false;
@@ -4309,11 +4571,33 @@
       clearSymmetricalPlacementPreview();
       symmetricalPlacementReportSource = null;
       syncSymmetricalPlacementSelection = null;
-      document.getElementById('symmetricalPlacementResults').textContent = 'No Symmetrical Placement search has been run.';
+      document.getElementById('symmetricalPlacementResults').textContent = 'No Sym search has been run.';
     }
     function clearSearchResultsAfterApply(method) {
       searchResultReset.clearAfterApply(method);
+      resetPermutationParityReports();
+      appNamespace.fireworksUi.reset();
+      resetMemoryAndForceResults();
       refreshSymmetricalPlacementReport();
+    }
+    function clearFoundMethodsForAutomaticSearch() {
+      activeStep = null;
+      lastRemoved = [];
+      searchResultReset.clearAfterApply();
+      qiuReports = null;
+      chromaticGraphReport = null;
+      chromaticAlsGraphReport = null;
+      selectedChromaticGraphIndex = null;
+      selectedChromaticAlsGraphIndex = null;
+      selectedBoxLineIndex = null;
+      selectedAlsDofSource = 'net';
+      uniquenessSearch.resetRectangleReports();
+      resetSymmetricalPlacementReport();
+      resetAntiSym();
+      exocetSearch?.reset();
+      appNamespace.fireworksUi.reset();
+      resetPermutationParityReports();
+      clearFoundResultPanes();
     }
     function refreshSymmetricalPlacementReport() {
       if (!symmetricalPlacementReportSource) {
@@ -4344,6 +4628,10 @@
         chainStrongTypes: chainStrongTypeEls,
         get chainAlsRccEnabled() { return chainAlsRccEl.checked; },
         get chainAhsEnabled() { return chainAhsEl.checked; },
+        get chainLargeParityEnabled() { return chainLargeParityEl.checked; },
+        get chainAlmostMultiFishEnabled() { return chainAlmostMultiFishEl.checked; },
+        get chainParityEnabled() { return chainParityEl.checked; },
+        get chainAlmostMslsEnabled() { return chainAlmostMslsEl.checked; },
       }),
     });
     const interactiveTechniqueProfile = () => interactiveProfile.build();
@@ -4379,6 +4667,7 @@
       getContext: () => ({
         get busy() { return busy; },
         leaveHistoryPreview,
+        clearFoundMethodsForAutomaticSearch,
         boardIsComplete,
         get ratingReport() { return ratingReport; },
         set ratingReport(value) { ratingReport = value; },
@@ -4422,6 +4711,7 @@
       getContext: () => ({
         get busy() { return busy; },
         leaveHistoryPreview,
+        clearFoundMethodsForAutomaticSearch,
         boardIsComplete,
         get ratingReport() { return ratingReport; },
         set ratingReport(value) { ratingReport = value; },
@@ -4444,6 +4734,84 @@
         get cand() { return cand; },
         get puzzle() { return puzzle; },
       }),
+    });
+
+
+    // Return the first available move in this dedicated sequence. Every applied
+    // move restarts the sequence at Basics.
+    async function solveDenisLogic() {
+      if (busy) return;
+      leaveHistoryPreview();
+      clearFoundMethodsForAutomaticSearch();
+      const token = setBusy(true);
+      let applied = 0;
+      let stoppedWithoutMove = false;
+      const yieldUi = () => new Promise(resolve => setTimeout(resolve, 0));
+      try {
+        while (token === searchEpoch && !boardIsComplete() && applied < 1000) {
+          const before = snapshotState();
+          const promoted = applyQueuedPromotions();
+          if (boardIsComplete()) {
+            if (applyCycleChoice(before, promoted, null)) applied++;
+            break;
+          }
+          setStatus('Denis: searching Basics...');
+          let step = await runSearchWorker('simple', {
+            candidateGrid: cand, fixedGrid: puzzle, subsetOnly: true,
+            moveTypes: ['last-man-standing', 'hidden-single', 'naked-single'],
+          });
+          if (!step) step = await runSearchWorker('simple', {
+            candidateGrid: cand, fixedGrid: puzzle, directType: 'box-line',
+          });
+          if (!step) step = await runSearchWorker('simple', {
+            candidateGrid: cand, fixedGrid: puzzle, subsetOnly: true,
+            moveTypes: ['hidden-pair', 'naked-pair', 'hidden-triple', 'naked-triple',
+              'hidden-quad', 'naked-quad'],
+          });
+          if (token !== searchEpoch) return;
+          if (!step) {
+            setStatus('Denis: searching Fish...');
+            const fish = await runSearchWorker('fish', {
+              candidateGrid: cand, fixedGrid: puzzle,
+              options: { ...currentPomFishOptions(), searchMode: 'standard', earlyTermination: true },
+            });
+            if (fish?.length) step = fishStepFromReport(fish[0]);
+          }
+          let choice = step ? { step, chain: null } : null;
+          if (!choice) {
+            for (const [mode, label] of globalThis.StormDokuMemory.modes) {
+              if (token !== searchEpoch) return;
+              setStatus('Denis: searching ' + label + '...');
+              choice = await findDenisMemoryMove(cand, puzzle, mode, true);
+              if (choice?.step) break;
+            }
+          }
+          if (token !== searchEpoch) return;
+          if (choice?.step && !choice.step.rating) choice.step.rating = ratingForStep(choice.step);
+          if (!applyCycleChoice(before, promoted, choice)) {
+            stoppedWithoutMove = !choice;
+            break;
+          }
+          applied++;
+          renderLog();
+          await yieldUi();
+        }
+        if (token !== searchEpoch) return;
+        if (logEntries.length) ratingReport = ratingFromLog(logEntries, candidateGridIsSolved(cand, puzzle));
+        if (boardIsComplete()) setStatus('Denis: completed. ' + applied + ' moves applied.', 'ok');
+        else if (applied >= 1000) setStatus('Denis: stopped at 1000 moves.', 'warn');
+        else if (stoppedWithoutMove) setStatus('Denis: no further move found. ' + applied + ' moves applied.', 'warn');
+      } catch (error) {
+        if (!isSearchCancelled(error)) setStatus('Denis search stopped: ' + (error.message || error), 'warn');
+      } finally {
+        setBusy(false, token);
+        render();
+      }
+    }
+    document.getElementById('solveDenisLogic')?.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      solveDenisLogic();
     });
 
     const pomSearch = appNamespace.pomSearch.create({
@@ -4499,6 +4867,247 @@
       exocetSearch.reset(); renderBoard(); renderSolutionActions();
     });
 
+    let antiSymReportSource = null;
+    function resetAntiSym() {
+      antiSymReportSource = null;
+      document.getElementById('antiSymResults').textContent = 'No Anti Sym search has been run.';
+      if (activeStep?.antiSymRecord) activeStep = null;
+    }
+    function runAntiSym() {
+      if (busy) return;
+      if (activeStep?.antiSymRecord) { activeStep = null; renderBoard(); renderSolutionActions(); }
+      const results = document.getElementById('antiSymResults');
+      const givens = [...originalPuzzle];
+      const grid = puzzle.map((d, c) => d || promotedValues[c] || 0);
+      const candidates = core.cloneCandidates(cand);
+      const variants = { ...variantSettings };
+      const useSolution = document.getElementById('antiSymUseSolution').checked;
+      const solvedGrid = useSolution && appNamespace.toyMath.isCompleteSolution(solution) ? [...solution] : null;
+      const source = appNamespace.symmetricalPlacement.captureReport(givens, grid, candidates, variants);
+      antiSymReportSource = source;
+      openReportPanel(results);
+      if (useSolution && !solvedGrid) {
+        results.textContent = 'No completed solution is available for symmetry discovery.';
+        return;
+      }
+      const token = setBusy(true);
+      results.textContent = 'Checking incompatible symmetries…';
+      scheduleSearch(async () => {
+        try {
+          const report = await runSearchWorker('anti-sym', { givens, grid, candidateGrid: candidates, variantSettings: variants, discoverySolution: solvedGrid });
+          if (source !== antiSymReportSource) return;
+          if (report.invalidMappingSource) {
+            results.textContent = 'The completed solution does not match this puzzle.';
+            return;
+          }
+          if (report.unsupported || report.requiresUnique || !report.results.length) {
+            results.textContent = report.unsupported ? 'Anti Sym currently supports classic Sudoku.' : report.requiresUnique
+              ? 'Anti Sym requires unique original givens.' : 'No Anti Sym eliminations found.';
+            return;
+          }
+          results.textContent = '';
+          for (const record of report.results) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'chain-result';
+            button.textContent = appNamespace.antiSym.describe(record);
+            button.addEventListener('click', () => {
+              if (busy) return;
+              const currentGrid = puzzle.map((d, c) => d || promotedValues[c] || 0);
+              const valid = appNamespace.symmetricalPlacement.reportCompatibility(source, originalPuzzle, currentGrid, cand, variantSettings).applicable;
+              if (!valid) { setStatus('Run Anti Sym again for the current grid.', 'warn'); return; }
+              highlightedMoveSelection.clear({ refresh: false });
+              activeStep = appNamespace.antiSym.step(record, cand, currentGrid);
+              for (const other of results.querySelectorAll('.selected')) other.classList.remove('selected');
+              button.classList.add('selected');
+              renderBoard(); renderSolutionActions(); focusMap();
+            });
+            results.appendChild(button);
+          }
+        } catch (error) {
+          if (!isSearchCancelled(error)) results.textContent = 'Could not complete Anti Sym: ' + (error.message || error);
+        } finally { setBusy(false, token); }
+      });
+    }
+    function runMemoryChains(mode) {
+      if (busy) return;
+      const results = document.getElementById('memory-results-' + mode);
+      const grid = puzzle.map((d, c) => d || promotedValues[c] || 0);
+      const candidates = core.cloneCandidates(cand);
+      const variants = { ...variantSettings };
+      const token = setBusy(true);
+      chainProofPanes.delete(results);
+      results.textContent = 'Searching Memory Chains…';
+      scheduleSearch(async () => {
+        try {
+          const report = await runSearchWorker('memory-chains', { mode, grid, candidateGrid: candidates, variantSettings: variants,
+            limits: memoryLimits() });
+          if (!chainProofSnapshotMatches(grid, candidates, variants)) {
+            results.textContent = 'Grid changed. Run this search again.';
+            return;
+          }
+          chainProofPanes.set(results, { grid, candidates, variants });
+          results.replaceChildren();
+          const status = document.createElement('p');
+          status.textContent = report.inconsistent ? 'Inconsistent candidate groups.'
+            : `${report.results.length} proofs found${report.incomplete ? ' · search limit reached' : ''}.`;
+          results.append(status);
+          const selectionStatus = document.createElement('p');
+          selectionStatus.className = 'chain-selection-status';
+          selectionStatus.setAttribute('aria-live', 'polite');
+          selectionStatus.textContent = 'Select a proof to highlight its support and eliminations on the grid.';
+          results.append(selectionStatus);
+          for (const record of report.results) {
+            const description = globalThis.StormDokuMemory.describe(record);
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'chain-result proof-select';
+            button.setAttribute('aria-pressed', 'false');
+            button.textContent = description.title + ' => ' + description.result;
+            const details = document.createElement('details');
+            details.className = 'tuple-branch-proof';
+            const summary = document.createElement('summary');
+            summary.textContent = 'Show proof steps';
+            details.append(summary);
+            function select() {
+              if (!chainProofSnapshotMatches(grid, candidates, variants)) {
+                setStatus('Search Memory Chains again for the current grid.', 'warn'); return;
+              }
+              highlightedMoveSelection.clear({ refresh: false });
+              activeStep = { tech: mode, name: description.title, desc: description.title + '\n' + description.lines.join('\n') + '\n=> ' + description.result,
+                memoryRecord: record, proofCandidateGrid: candidates, proofVariantSettings: variants, at: record.cells, vertices: record.cells,
+                elim: { items: [{ cell: Math.floor(record.target / 10), digit: record.target % 10 }] } };
+              activeStep.rating = ratingForStep(activeStep);
+              results.querySelectorAll('.proof-select').forEach(el => {
+                el.classList.remove('selected'); el.setAttribute('aria-pressed', 'false');
+              });
+              button.classList.add('selected'); button.setAttribute('aria-pressed', 'true');
+              selectionStatus.textContent = 'Showing proof: ' + button.textContent;
+              renderBoard(); renderSolutionActions(); focusMap();
+            }
+            button.addEventListener('click', select);
+            const list = document.createElement('ol');
+            for (const line of description.lines) {
+              const item = document.createElement('li'); item.textContent = line; list.append(item);
+            }
+            details.append(list); results.append(button, details);
+          }
+        } catch (error) {
+          if (!isSearchCancelled(error)) results.textContent = 'Memory Chains search failed: ' + error.message;
+        } finally { setBusy(false, token); }
+      }, 20);
+    }
+    function runForceLogic(mode) {
+      if (busy) return;
+      const results = document.getElementById('force-results-' + mode);
+      const grid = puzzle.map((d, c) => d || promotedValues[c] || 0);
+      const candidates = core.cloneCandidates(cand);
+      const variants = { ...variantSettings };
+      const token = setBusy(true);
+      chainProofPanes.delete(results);
+      results.textContent = 'Searching Force Logic…';
+      scheduleSearch(async () => {
+        try {
+          const records = await runSearchWorker('forcing-all', { mode, grid, candidateGrid: candidates, variantSettings: variants,
+            limits: { maxResults: forcingResults(), maxSeeds: forcingSeeds(), maxDepth: forcingMaxDepth() } });
+          if (!chainProofSnapshotMatches(grid, candidates, variants)) {
+            results.textContent = 'Grid changed. Run this search again.';
+            return;
+          }
+          chainProofPanes.set(results, { grid, candidates, variants });
+          results.replaceChildren();
+          if (!records?.length) { results.textContent = 'No eliminations found within the search limits.'; return; }
+          const heading = document.createElement('p');
+          heading.textContent = `${records.length} ${records[0].name} proofs.`;
+          results.append(heading);
+          const selectionStatus = document.createElement('p');
+          selectionStatus.className = 'chain-selection-status';
+          selectionStatus.setAttribute('aria-live', 'polite');
+          selectionStatus.textContent = 'Select a proof, branch or path to highlight it on the grid.';
+          results.append(selectionStatus);
+          for (const record of records) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'chain-result proof-select';
+            button.setAttribute('aria-pressed', 'false');
+            button.textContent = `${record.name}: ${core.formatRemovals(record.eliminations)}`;
+            const details = document.createElement('details');
+            details.className = 'tuple-branch-proof';
+            const summary = document.createElement('summary');
+            summary.textContent = 'Show proof branches';
+            details.append(summary);
+            const premise = document.createElement('p');
+            premise.textContent = globalThis.StormDokuForcing.describeCase(record);
+            details.append(premise);
+            function select(branchIndex = null, atom = null, selectedButton = button) {
+              if (!chainProofSnapshotMatches(grid, candidates, variants)) {
+                setStatus('Search Force Logic again for the current grid.', 'warn'); return;
+              }
+              highlightedMoveSelection.clear({ refresh: false });
+              activeStep = { tech: mode, name: record.name, desc: button.textContent, forcingRecord: record,
+                forcingBranchIndex: branchIndex, forcingSelectedAtom: atom, proofCandidateGrid: candidates, proofVariantSettings: variants,
+                at: record.cells, vertices: record.cells, elim: { items: record.eliminations } };
+              activeStep.rating = ratingForStep(activeStep);
+              results.querySelectorAll('.proof-select').forEach(el => {
+                el.classList.remove('selected'); el.setAttribute('aria-pressed', 'false');
+              });
+              selectedButton.classList.add('selected'); selectedButton.setAttribute('aria-pressed', 'true');
+              selectionStatus.textContent = 'Showing ' + (atom != null ? 'path' : branchIndex != null ? 'branch' : 'proof') + ': ' + selectedButton.textContent;
+              renderBoard(); renderSolutionActions();
+            }
+            button.addEventListener('click', () => {
+              select();
+              if (button.classList.contains('selected')) focusMap();
+            });
+            record.branches.forEach((branch, index) => {
+              const sub = document.createElement('details');
+              const title = document.createElement('summary');
+              title.textContent = `Branch ${index + 1} · ${core.cellName(branch.assumption.cell)}=${branch.assumption.digit}${branch.conflict ? ' · contradiction' : ''}`;
+              const branchButton = document.createElement('button');
+              branchButton.type = 'button'; branchButton.className = 'chain-result proof-select';
+              branchButton.setAttribute('aria-pressed', 'false');
+              branchButton.textContent = title.textContent;
+              branchButton.addEventListener('click', () => select(index, null, branchButton));
+              title.textContent = 'Show branch paths';
+              sub.append(title);
+              const targets = branch.conflict ? [null] : (branch.witnesses || []).map(w => w.target);
+              for (const atom of targets) {
+                const path = document.createElement('details');
+                const label = document.createElement('summary');
+                label.textContent = atom == null ? 'Contradiction path' : `Path to ${core.cellName(Math.floor(atom / 10))}<>${atom % 10}`;
+                const pathButton = document.createElement('button');
+                pathButton.type = 'button'; pathButton.className = 'chain-result proof-select';
+                pathButton.setAttribute('aria-pressed', 'false');
+                pathButton.textContent = label.textContent;
+                pathButton.addEventListener('click', () => select(index, atom, pathButton));
+                label.textContent = 'Show path events';
+                path.append(label);
+                const proof = globalThis.StormDokuForcing.describeBranch(record, index, atom);
+                if (proof.linear) {
+                  const chain = document.createElement('p');
+                  chain.className = 'forcing-linear-proof';
+                  chain.textContent = proof.chain + ' ⇒ ' + proof.end;
+                  path.append(chain);
+                } else {
+                  const list = document.createElement('ol');
+                  for (const line of proof.lines) {
+                    const li = document.createElement('li');
+                    li.textContent = line.text;
+                    list.append(li);
+                  }
+                  path.append(list);
+                  const end = document.createElement('p');
+                  end.textContent = proof.end;
+                  path.append(end);
+                }
+                sub.append(pathButton, path);
+              }
+              details.append(branchButton, sub);
+            });
+            results.append(button, details);
+          }
+        } catch (error) {
+          if (!isSearchCancelled(error)) results.textContent = 'Force Logic search failed: ' + error.message;
+        } finally { setBusy(false, token); }
+      }, 20);
+    }
     function runSymmetricalPlacement() {
       if (busy) return;
       if (clearSymmetricalPlacementPreview()) {
@@ -4558,7 +5167,7 @@
           const report = discovery?.requiresUnique ? discovery
             : symmetryTool.find(givens, grid, candidates, core, variants, { verifiedMappings: discovery?.symmetries });
           if (report.requiresUnique) {
-            results.textContent = 'Symmetrical Placement requires a unique solution to the original givens.';
+            results.textContent = 'Sym requires a unique solution to the original givens.';
           } else if (!report.symmetries.length) {
             results.textContent = grid.every(Boolean) ? 'The grid is complete.'
               : 'No applicable verified symmetry mapping.';
@@ -4566,7 +5175,7 @@
             showResults(report.results);
           }
         } catch (error) {
-          results.textContent = 'Could not complete the Symmetrical Placement search.';
+          results.textContent = 'Could not complete the Sym search.';
           console.error(error);
         } finally {
           setBusy(false, token);
@@ -4657,6 +5266,10 @@
     const runStrongLinkBuild = appNamespace.strongLinkBuild.create({
       elements: {
         strongTypes: chainStrongTypeEls,
+        almostMsls: chainAlmostMslsEl,
+        parity: chainParityEl,
+        largeParity: chainLargeParityEl,
+        almostMultiFish: chainAlmostMultiFishEl,
         results: strongLinkResultsEl,
       },
       state: {
@@ -5242,6 +5855,11 @@
         useUniqueness: document.getElementById('moveUniqueness'),
         chainStrongTypeEls,
         chainChromaticType3: chainChromaticType3El,
+        chainAlmostMsls: chainAlmostMslsEl,
+        chainParity: chainParityEl,
+      chainFirework: chainFireworkEl,
+        chainLargeParity: chainLargeParityEl,
+        chainAlmostMultiFish: chainAlmostMultiFishEl,
         chromaticUnitType: chromaticUnitTypeEl,
         chromaticMinSectors: chromaticMinSectorsEl,
         chromaticMaxSectors: chromaticMaxSectorsEl,
@@ -5277,6 +5895,7 @@
         set lastRemoved(value) { lastRemoved = value; },
       },
       actions: {
+        getVariantSettings: () => variantSettings,
         setBusy,
         setStatus,
         scheduleSearch,
@@ -5415,6 +6034,45 @@
       resetCandidates,
     });
     appNamespace.pomEvents.install(document.getElementById('pomCheck'), runPomCheck);
+    appNamespace.pomEvents.install(document.getElementById('antiSymSearch'), runAntiSym);
+    document.getElementById('antiSymUseSolution').addEventListener('change', () => {
+      const hadPreview = !!activeStep?.antiSymRecord;
+      resetAntiSym();
+      if (hadPreview) { renderBoard(); renderSolutionActions(); }
+    });
+    document.querySelectorAll('[data-force-mode]').forEach(button =>
+      button.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        document.getElementById('forceLogicPanel').open = true;
+        document.getElementById('forceLogicResults').hidden = true;
+        document.querySelectorAll('[data-force-folder]').forEach(folder => {
+          const selected = folder.dataset.forceFolder === button.dataset.forceMode;
+          folder.hidden = !selected;
+          folder.open = selected;
+        });
+        document.querySelectorAll('[data-force-mode]').forEach(other => {
+          other.classList.toggle('current', other === button);
+          other.setAttribute('aria-pressed', String(other === button));
+        });
+        runForceLogic(button.dataset.forceMode);
+      }));
+    document.querySelectorAll('[data-memory-mode]').forEach(button =>
+      button.addEventListener('click', event => {
+        event.preventDefault(); event.stopPropagation();
+        document.getElementById('memoryChainsPanel').open = true;
+        document.getElementById('memoryChainsResults').hidden = true;
+        document.querySelectorAll('[data-memory-folder]').forEach(folder => {
+          const selected = folder.dataset.memoryFolder === button.dataset.memoryMode;
+          folder.hidden = !selected;
+          folder.open = selected;
+        });
+        document.querySelectorAll('[data-memory-mode]').forEach(other => {
+          other.classList.toggle('current', other === button);
+          other.setAttribute('aria-pressed', String(other === button));
+        });
+        runMemoryChains(button.dataset.memoryMode);
+      }));
     appNamespace.pomEvents.install(document.getElementById('symmetricalPlacementSearch'), runSymmetricalPlacement);
     symmetricalPlacementUseSolutionEl.addEventListener('change', () => {
       const hadPreview = clearSymmetricalPlacementPreview();
@@ -5476,6 +6134,61 @@
     appNamespace.chainEvents.install(chainBuildEl, runChainBuild);
     appNamespace.fishEvents.install(fishBuildEl, runFishBuild);
     appNamespace.fishEvents.install(document.getElementById('fishConfinedBuild'), () => runFishBuild('confined'));
+    function runMultiFish() {
+      if (busy) return;
+      const output = document.getElementById('multiFishResults');
+      const name = 'Multi-Fish';
+      const grid = puzzle.map((d, c) => d || promotedValues[c] || 0);
+      const candidates = core.cloneCandidates(cand);
+      const token = setBusy(true);
+      output.textContent = `Searching ${name}…`;
+      scheduleSearch(async () => {
+        try {
+          const search = await runSearchWorker('multi-fish', {
+            candidateGrid: candidates, fixedGrid: grid,
+            options: { maxSize: 3, maxStates: 20000, maxResults: 30, maxTotalStates: 100000, withStats: true } });
+          const groups = search.reports;
+          output.replaceChildren();
+          if (!groups.length) output.textContent = `No additional ${name} eliminations found within the search limits.`;
+          if (search.stats.exhausted || search.stats.skipped || search.stats.mixedLimited || search.stats.compactMixedLimited
+            || search.stats.parallelLimited || search.stats.mixedTruthLimited) {
+            const note = document.createElement('p');
+            note.textContent = 'Search limits reached. Additional Multi-Fish proofs may exist.';
+            output.append(note);
+          }
+          for (const group of groups) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'chain-result';
+            const digits = group.digits;
+            const bases = group.baseSectorMultiset || group.baseSectors;
+            const covers = group.coverSectorMultiset || group.coverSectors;
+            const items = group.eliminations;
+            const fins = group.fins.length ? `; fins ${group.fins.map(f => `(${f.digit})${core.cellName(f.cell)}`).join(', ')}` : '';
+            button.textContent = `${globalThis.StormDokuMultiFish.describe(group, core)}${fins}${group.truths ? '' : `; ${group.solutions} compatible base assignments`} => ${core.formatRemovals(items)}`;
+            button.addEventListener('click', () => {
+              if (JSON.stringify(cand) !== JSON.stringify(candidates)
+                || JSON.stringify(puzzle.map((d,c) => d || promotedValues[c] || 0)) !== JSON.stringify(grid)) {
+                setStatus('Search Multi-Fish again for the current grid.', 'warn'); return;
+              }
+              highlightedMoveSelection.clear({ refresh: false });
+              activeStep = { tech: 'multi-fish', name, desc: button.textContent,
+                digits, at: globalThis.StormDokuMultiFish.supportCells(group, candidates, core), fins: group.fins.map(f => f.cell),
+                multiFishBases: bases, multiFishCovers: covers,
+                multiFishTruthAtoms: globalThis.StormDokuMultiFish.truthAtoms(group, candidates, core),
+                multiFishCoverAtoms: globalThis.StormDokuMultiFish.coverAtoms(group, candidates, core), elim: { items } };
+              activeStep.rating = ratingForStep(activeStep);
+              output.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));
+              button.classList.add('selected'); renderBoard(); renderSolutionActions(); focusMap();
+            });
+            output.append(button);
+          }
+          openReportPanel(output);
+        } catch (error) {
+          if (!isSearchCancelled(error)) output.textContent = 'Multi-Fish search failed: ' + error.message;
+        } finally { setBusy(false, token); }
+      }, 20);
+    }
+    appNamespace.fishEvents.install(document.getElementById('multiFishBuild'), runMultiFish);
     appNamespace.alsXzEvents.install(alsXzBuildEl, () => runAlsChainSearch('als-xz'));
     appNamespace.ahsXzEvents.install(ahsXzBuildEl, () => runAhsSearch('ahs-xz'));
     appNamespace.alcXzEvents.install(alcXzBuildEl, runAlcXzBuild);
@@ -5509,6 +6222,8 @@
     revealResultPanel(alsHydraBuildEl, document.querySelector('[data-result-panel="als-hydra"]'));
     revealResultPanel(ahsDofBuildEl, document.querySelector('[data-result-panel="ahs-dof"]'));
     revealResultPanel(ahsDofChainBuildEl, document.querySelector('[data-result-panel="ahs-dof-chain"]'));
+    revealResultPanel(ahsHydraBuildEl, document.querySelector('[data-result-panel="ahs-hydra"]'));
+    revealResultPanel(alcHydraBuildEl, document.querySelector('[data-result-panel="alc-hydra"]'));
     appNamespace.toyEvents.install({
       transformButtons: document.querySelectorAll('[data-toy-transform]'),
       transformMapper: toyTransformationMapper,

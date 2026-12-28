@@ -15,6 +15,7 @@
         chainLength: displayedChain.length,
         chain: displayedChain,
         chainReport: report,
+        proofCandidateGrid: report?.candidateGrid || null,
         chainIndex: index,
         desc: chainText(displayedChain),
         elim: { items },

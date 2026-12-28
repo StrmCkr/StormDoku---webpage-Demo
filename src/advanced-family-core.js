@@ -18,7 +18,7 @@
     ...['type-1-3-digit', 'type-1-4-digit', 'type-2-4-digit', 'type-3-4-digit',
       'type-4-4-digit', 'type-4-variant', 'dual'].map(type => `Qiu:${type}`),
     'S.D.G.', 'Double Double', 'Pincer–Tuple Guardians', 'Entangled Guardians', 'Layered Entangled Guardians',
-    'Uniqueness Clue Cover', 'Symmetrical Placement',
+    'Uniqueness Clue Cover', 'Symmetrical Placement', 'Anti Symmetrical Placement',
   ];
   // Provisional proof-complexity scores. Type 3 variants follow the subset
   // techniques they use. Avoidable forms add the solved-corner check.
@@ -28,11 +28,12 @@
     '3-xy': 9, '3-chain': 10, '4': 6.5, '6': 6.75, '7': 7.25, '8': 8.25, '9': 10.5 };
   const otherScores = { 'S.D.G.': 7.5, 'Double Double': 9, 'Pincer–Tuple Guardians': 9.5,
     'Entangled Guardians': 10.5, 'Layered Entangled Guardians': 11.5,
-    'Uniqueness Clue Cover': 12.5, 'Symmetrical Placement': 12.75 };
+    'Uniqueness Clue Cover': 12.5, 'Symmetrical Placement': 12.75, 'Anti Symmetrical Placement': 12.875 };
   const qiuScores = { 'type-1-3-digit': 6.25, 'type-1-4-digit': 6.5,
     'type-2-4-digit': 6.75, 'type-3-4-digit': 7.5, 'type-4-4-digit': 8.5,
     'type-4-variant': 9, dual: 10 };
   function score(kind, mode, record = null) {
+    if (kind === 'parity') return ({ size2: 17, size3: 17.125, large: 17.25 })[mode] ?? 17.25;
     if (kind === 'exocet') return 14.5 + Math.max(0, exocets.indexOf(mode)) * 0.0625;
     const [family, type] = mode.split(':');
     if (['UR', 'AUR', 'ExUR', 'AExUR', 'HUR', 'AHUR'].includes(family)) {
@@ -73,6 +74,9 @@
       return { kind: 'exocet', mode: exocets.includes(mode) ? mode : 'Plain' };
     }
     if (tech === 'symmetrical-placement') return { kind: 'uniqueness', mode: 'Symmetrical Placement' };
+    if (tech === 'anti-sym') return { kind: 'uniqueness', mode: 'Anti Symmetrical Placement' };
+    if (['size2-parity', 'permutation-parity', 'large-parity'].includes(tech))
+      return { kind: 'parity', mode: ({ 'size2-parity': 'size2', 'permutation-parity': 'size3', 'large-parity': 'large' })[tech] };
     if (tech.startsWith('qiu-deadly-pattern-'))
       return { kind: 'uniqueness', mode: 'Qiu:' + tech.slice('qiu-deadly-pattern-'.length) };
     if (tech.includes('uniqueness-clue-cover')) return { kind: 'uniqueness', mode: 'Uniqueness Clue Cover' };
@@ -104,6 +108,16 @@
   }
   uniqueModes.sort((a, b) => score('uniqueness', a) - score('uniqueness', b));
   function find(kind, mode, candidates, grid, givens, options = {}) {
+    if (kind === 'parity') {
+      const app = global.StormDokuApp;
+      const g = candidates.map((ds, c) => grid?.[c] ? [grid[c]] : ds);
+      if (mode === 'size2') return { results: app.size2Parity.find(g, core).records || [] };
+      if (mode === 'large') return { results: app.largeParity.find(g, core).records || [] };
+      const local = app.permutationParity.find(g, core);
+      const cross = app.parityCross.find(g, core);
+      const orientations = app.parityOrientations.find(g, core);
+      return { results: [...orientations.records, ...cross.records.map(r => ({ ...r, kind: 'cross' })), ...local.records] };
+    }
     if (kind === 'exocet') {
       const report = core.exocet.find(candidates, grid, {
       mode, includeUniqueness: options.includeUniqueness === true,
@@ -172,6 +186,8 @@
     }
     if (family === 'Symmetrical Placement' && global.StormDokuApp?.symmetricalPlacement)
       return global.StormDokuApp.symmetricalPlacement.find(givens, grid, candidates, core, options.variantSettings);
+    if (family === 'Anti Symmetrical Placement' && global.StormDokuApp?.antiSym)
+      return global.StormDokuApp.antiSym.find(givens, grid, candidates, core, options.variantSettings);
     return { results: [] };
   }
   global.StormDokuAdvancedFamilies = { exocets, uniqueModes, score, rankForScore, modeForStep, find };

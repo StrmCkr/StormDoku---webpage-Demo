@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+for(const f of ['browser-core','set-tools-core','als-core','ahs-core','parity-link-core','fireworks-core','fireworks-tuples-core','mini-sectors-core','strong-link-core','ahs-link-core','ahs-xy-core','chain-core','alc-core'])require('../src/'+f);
+const t=fs.readFileSync(__dirname+'/check-fireworks-paired-ahs.cjs','utf8');
+const rows=eval(t.match(/const rows=(\[[^;]+\]);/)[1]);
+const g=rows.join(' ').split(' ').map(s=>[...s].map(Number));
+const c=StormDoku, hs=c.ahsConstructor(g,{searchLimit:true}).filter(a=>[0,17].includes(a.ahsSector)&&a.ahsDigits.join('')==='123');
+const links=c.buildAhsLinks(g,{ahsList:hs,strongLinkSet:[],maxLinks:50});
+const report=c.findAicChains(g,{strongLinkSet:[],ahsLinkSet:links,ahsList:hs,includeStrong:false,includeAhs:true,includeAls:false,maxDepth:2,maxStates:20000,maxChains:100});
+assert(report.chains.some(ch=>ch.eliminations.some(e=>e.cell===80&&e.digit===4)),'AIC root paired elimination');
+console.log('Paired AHS proof reaches AIC root results.');

@@ -13,9 +13,14 @@
   const ERI = 3;
   const ALS = 4;
   const AF = 7;
+  const AMSL = 9;
+  const PARITY = 10;
+  const LARGE_PARITY = 11;
+  const AMF = 12;
+  const FIREWORK = 13;
   const TYPE_NAMES = [
     'BILOCAL', 'CELL_TO_GROUP', 'GROUP_TO_GROUP', 'ERI',
-    'ALS', 'ALS_RCC', 'AHS_RCC', 'AF',
+    'ALS', 'ALS_RCC', 'AHS_RCC', 'AF', 'CHROMATIC', 'AMSL', 'PARITY', 'LARGE_PARITY', 'ALMOST_MULTI_FISH', 'FIREWORK',
   ];
   const OFFSETS = [0, 9, 18, 18];
   let nextStrongLinkId = 0;
@@ -622,7 +627,8 @@
 
   function buildStrongLinks(cand, options = {}) {
     nextStrongLinkId = 0;
-    const buckets = [[], [], [], [], [], [], [], []];
+    const buckets = Array.from({length:options.includeAlmostMultiFish === true ? 13 : options.includeLargeParity === true ? 12 : options.includeParity === true ? 11 : options.includeAlmostMsls === true ? 10 : 8},()=>[]);
+    if (options.includeFirework === true) while (buckets.length <= FIREWORK) buckets.push([]);
     const seen = new Set();
     const mini = core.buildMiniSectors(cand);
     // Strong-link types 0-3 are the ordinary single-digit links, with ERI
@@ -648,7 +654,86 @@
     if (selectedTypes.has(AF) && options.includeAlmostFish === true) {
       buildAlmostFishXorLinks(cand, buckets, seen, options.almostFish || {});
     }
+    if (options.includeAlmostMultiFish === true && globalThis.StormDokuMultiFish && options.almostFish?.grid?.length === 81) {
+      const reports = globalThis.StormDokuMultiFish.find(cand, options.almostFish.grid, core, {
+        almost: true, includeLinks: true, maxSize: 2, maxDigits: 2, maxStates: 1000, maxResults: 5,
+      });
+      for (const report of reports) for (const link of report.xorLinks) {
+        const d = link.digit, left = [link.target], right = link.group;
+        addUnique(buckets, seen, { id: nextStrongLinkId++, linkType: AMF,
+          linkTypeName: 'ALMOST_MULTI_FISH', secondaryTypes: [],
+          originSector: commonSectors([...left, ...right]), startingDigits: [d], activeCells: left,
+          linkedCells: right, linkDigits: [d], startCellsSector: sectorMap(d - 1, left),
+          linkCellsSector: sectorMap(d - 1, right), startDigitSwapAvailable: [], endDigitSwapAvailable: [],
+          potentialElimStart: { [d]: peerPotentialEliminations(cand, d, left) },
+          potentialElimEnd: { [d]: peerPotentialEliminations(cand, d, right) },
+          rightWeakLinks: [], leftWeakLinks: [], conveyance: 'DIGITS',
+          xorConstruction: { kind: 'almost-multi-fish', ...report, link }, secondaryXorConstruction: null });
+      }
+    }
+    if (options.includeAlmostMsls === true && core.findAlmostMslsXors) {
+      for (const proof of core.findAlmostMslsXors(cand, options.almostMsls || {})) {
+        const left=proof.overlap.map(a=>a.cell), right=proof.escape.map(a=>a.cell);
+        const ld=proof.overlap[0].digit, rd=proof.escape[0].digit;
+        addUnique(buckets,seen,{
+          id:nextStrongLinkId++, linkType:AMSL, linkTypeName:'AMSL',
+          originSector:commonSectors([...left,...right]),
+          startingDigits:[ld],activeCells:left,linkedCells:right,linkDigits:[rd],
+          startCellsSector:{[ld]:commonSectors(left)},linkCellsSector:{[rd]:commonSectors(right)},
+          startDigitSwapAvailable:swapDigits(cand,ld,left),endDigitSwapAvailable:swapDigits(cand,rd,right),
+          potentialElimStart:{[ld]:peerPotentialEliminations(cand,ld,left)},
+          potentialElimEnd:{[rd]:peerPotentialEliminations(cand,rd,right)},
+          rightWeakLinks:[],leftWeakLinks:[],secondaryTypes:[],
+          xorConstruction:proof,secondaryXorConstruction:null,
+        });
+      }
+    }
 
+    if (options.includeParity === true && core.findParityXorProofs) {
+      for (const proof of core.findParityXorProofs(cand)) {
+        const {left,right}=proof, ld=left.digit, rd=right.digit;
+        addUnique(buckets,seen,{
+          id:nextStrongLinkId++,linkType:PARITY,linkTypeName:'PARITY',
+          originSector:commonSectors([...left.cells,...right.cells]),
+          startingDigits:[ld],activeCells:left.cells,linkedCells:right.cells,linkDigits:[rd],
+          startCellsSector:{[ld]:commonSectors(left.cells)},linkCellsSector:{[rd]:commonSectors(right.cells)},
+          startDigitSwapAvailable:swapDigits(cand,ld,left.cells),endDigitSwapAvailable:swapDigits(cand,rd,right.cells),
+          potentialElimStart:{[ld]:peerPotentialEliminations(cand,ld,left.cells)},
+          potentialElimEnd:{[rd]:peerPotentialEliminations(cand,rd,right.cells)},
+          rightWeakLinks:[],leftWeakLinks:[],secondaryTypes:[],conveyance:'DIGITS',
+          xorConstruction:proof,secondaryXorConstruction:null,
+        });
+      }
+    }
+    if(options.includeLargeParity === true && global.StormDokuApp?.largeParity) {
+      const proofs=global.StormDokuApp.largeParity.find(cand,core,{collectLinks:true,linksOnly:true,maxResults:200}).links || [];
+      for(const proof of proofs){
+        const {left,right}=proof, ld=left.digit,rd=right.digit;
+        addUnique(buckets,seen,{id:nextStrongLinkId++,linkType:LARGE_PARITY,linkTypeName:"LARGE_PARITY",
+          originSector:commonSectors([...left.cells,...right.cells]),startingDigits:[ld],activeCells:left.cells,
+          linkedCells:right.cells,linkDigits:[rd],startCellsSector:{[ld]:commonSectors(left.cells)},
+          linkCellsSector:{[rd]:commonSectors(right.cells)},startDigitSwapAvailable:swapDigits(cand,ld,left.cells),
+          endDigitSwapAvailable:swapDigits(cand,rd,right.cells),potentialElimStart:{[ld]:peerPotentialEliminations(cand,ld,left.cells)},
+          potentialElimEnd:{[rd]:peerPotentialEliminations(cand,rd,right.cells)},rightWeakLinks:[],leftWeakLinks:[],
+          secondaryTypes:[],conveyance:"DIGITS",xorConstruction:proof,secondaryXorConstruction:null});
+      }
+    }
+    if (options.includeFirework === true && core.findFireworkXors) {
+      for (const proof of core.findFireworkXors(cand, { ahsList: options.ahsList })) {
+        const { left, right, digit: d } = proof;
+        addUnique(buckets, seen, {
+          id: nextStrongLinkId++, linkType: FIREWORK, linkTypeName: 'FIREWORK',
+          originSector: commonSectors(left.cells), startingDigits: [d], activeCells: left.cells,
+          linkedCells: right.cells, linkDigits: [d],
+          startCellsSector: { [d]: commonSectors(left.cells) }, linkCellsSector: { [d]: commonSectors(right.cells) },
+          startDigitSwapAvailable: swapDigits(cand, d, left.cells), endDigitSwapAvailable: [],
+          potentialElimStart: { [d]: peerPotentialEliminations(cand,d,left.cells) },
+          potentialElimEnd: { [d]: peerPotentialEliminations(cand,d,right.cells) },
+          rightWeakLinks: [], leftWeakLinks: [], secondaryTypes: [], conveyance: 'DIGITS',
+          xorConstruction: proof, secondaryXorConstruction: null,
+        });
+      }
+    }
     return buckets;
   }
 
@@ -3201,6 +3286,9 @@
   core.ERI = ERI;
   core.ALS = ALS;
   core.AF = AF;
+  core.AMSL = AMSL;
+  core.PARITY = PARITY;
+  core.LARGE_PARITY = LARGE_PARITY;
   core.STRONG_LINK_TYPE_NAMES = TYPE_NAMES;
   core.buildStrongLinks = buildStrongLinks;
   core.strongLinkConstructor = buildStrongLinks;

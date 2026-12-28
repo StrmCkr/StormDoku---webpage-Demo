@@ -17,6 +17,10 @@
         'ERI',
         'BIVALVE (Size-1 ALS)',
       ];
+      if (groups.length > 9) typeNames[9] = 'Almost MSLS (AMSL)';
+      if (groups.length > 10) typeNames[10] = 'Size 3 Parity';
+      if (groups.length > 11) typeNames[11] = '>3 Parity';
+      if (groups.length > 12) typeNames[12] = 'Almost Multi-Fish';
       const summary = documentRef.createElement('p');
       summary.textContent = `${links.length} unique strong links.`;
       container.appendChild(summary);
@@ -28,7 +32,7 @@
         button.type = 'button';
         button.className = 'dof-button';
         if (getSelectedType() === index) button.classList.add('current');
-        button.textContent = `${name} (${counts[index]})`;
+        button.textContent = `${name} (${counts[index] || 0})`;
         button.addEventListener('click', () => onTypeSelect(index));
         buttonRow.appendChild(button);
       });
@@ -56,7 +60,10 @@
         const secondaryTypes = [...new Set(link.secondaryTypes || [])];
         const secondary = secondaryTypes.length ? ` [${secondaryTypes.join(' / ')}]` : '';
         const originalTypeName = typeNames[link.linkType] || link.linkTypeName;
-        button.textContent = `${originalTypeName}${secondary}: (${link.startingDigits.join('')}) `
+        const amsl=link.xorConstruction?.kind==='almost-msls' ? link.xorConstruction : null;
+        button.textContent = amsl
+          ? `AMSL: [${core.cellGroupName(amsl.baseCells)} / ${amsl.covers.map(c=>`(${c.digit})${core.sectorGroupName([c.house])}`).join(', ')}] = (${amsl.escape[0].digit}) ${core.cellGroupName(amsl.escape.map(a=>a.cell))}`
+          : `${originalTypeName}${secondary}: (${link.startingDigits.join('')}) `
           + `${core.cellGroupName(link.activeCells)} = (${link.linkDigits.join('')}) `
           + `${core.cellGroupName(link.linkedCells)} `
           + `in ${core.sectorGroupName(link.originSector)}`;

@@ -440,6 +440,8 @@
                   ...zeroNodes.flatMap(node => node.cells),
                   ...oneNodes.flatMap(node => node.cells.filter(cell => !guardians.includes(cell))),
                 ])];
+                const selectedNodes = [...zeroNodes, ...oneNodes];
+                const usedSectors = selectedNodes.map(node => node.sector);
                 if (!cellsFitGraphDigits(coreCells, baseDigits, cand)) continue;
                 if (!closedAlsCore(usedSectors, coreCells, baseDigits, cand)) continue;
                 const graphCells = [...new Set([...coreCells, ...guardians])];
@@ -452,8 +454,6 @@
                   .filter(cell => (cand[cell] || []).includes(extraDigit))
                   .map(cell => ({ cell, digit: extraDigit }));
                 if (!eliminations.length) continue;
-                const selectedNodes = [...zeroNodes, ...oneNodes];
-                const usedSectors = selectedNodes.map(node => node.sector);
                 if (addResult(results, seen, {
                   tech: 'non-colourable-chromatic-graph-als',
                   name: 'Non-Colourable Chromatic Graph',
@@ -505,6 +505,8 @@
                   ...zeroNodes.flatMap(node => node.cells),
                   ...oneNodes.flatMap(node => node.cells.filter(cell => !guardians.includes(cell))),
                 ])];
+                const selectedNodes = [...zeroNodes, ...oneNodes];
+                const usedSectors = selectedNodes.map(node => node.sector);
                 if (!cellsFitGraphDigits(coreCells, baseDigits, cand)) continue;
                 if (!closedAlsCore(usedSectors, coreCells, baseDigits, cand)) continue;
                 const graphCells = [...new Set([...coreCells, ...guardians])];
@@ -517,8 +519,6 @@
                   .filter(cell => (cand[cell] || []).includes(extraDigit))
                   .map(cell => ({ cell, digit: extraDigit }));
                 if (!eliminations.length) continue;
-                const selectedNodes = [...zeroNodes, ...oneNodes];
-                const usedSectors = selectedNodes.map(node => node.sector);
                 if (addResult(results, seen, {
                   tech: 'non-colourable-chromatic-graph-als',
                   name: 'Non-Colourable Chromatic Graph',
@@ -580,5 +580,24 @@
     };
   }
 
-  global.StormChromaticAlsCore = { find, graphIsKColorable };
+  // Certify a supplied graph against the same ALS inventory used by this
+  // search. An ALS label alone is not a proof of non-colourability.
+  function certifyOr(cand, cells, digits, options = {}) {
+    syncVariantUnits();
+    if (typeof core.alsConstructor !== 'function') return null;
+    const certificate = global.StormChromaticCore?.certifyOr(cand, cells, digits);
+    if (!certificate || graphIsKColorable(certificate.cells, certificate.digits, cand)) return null;
+    const records = core.alsConstructor(cand, {
+      maxSizeDOF: Math.min(8, Math.max(1, Number(options.maxAlsSizeDOF) || 4)),
+      maxSizeFox: Math.min(9, Math.max(2, Number(options.maxAlsSizeFox) || 5)),
+    }).map(normaliseAls);
+    const sectors = [...new Set(records.filter(node => node.cells.every(c => certificate.cells.includes(c)))
+      .map(node => node.sector))];
+    const alsNodes = distributedAlsSupport({ cells: certificate.cells, sectors,
+      digits: certificate.digits }, records);
+    if (!alsNodes.length) return null;
+    return { ...certificate, name: 'ALS DOF chromatic graph ' + certificate.digits.join(''),
+      kind: 'chromatic-als', alsNodes };
+  }
+  global.StormChromaticAlsCore = { find, graphIsKColorable, certifyOr };
 }(typeof window !== 'undefined' ? window : globalThis));

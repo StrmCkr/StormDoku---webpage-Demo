@@ -37,7 +37,7 @@
         for (const type of types) moveTypes.add(type);
       };
       addAt(0, 'last-man-standing');
-      addAt(10, 'hidden-single', 'naked-single', 'box-line');
+      addAt(10, 'hidden-single', 'naked-single', 'box-line', 'fireworks');
       addAt(20, 'hidden-pair', 'naked-pair', 'x-wing', 'aic-x-wing', 'chains', 'x-chain', 'chain-x-wing');
       addAt(30, '2x2+k-fish', 'empty-rectangle', '2-string-kite', 'skyscraper', 'finned-x-wing', 'sashimi-x-wing');
       addAt(40, 'hidden-triple', 'naked-triple', 'swordfish');
@@ -54,13 +54,15 @@
       addAt(130, 'als-chain', 'ahs-chain', 'alc-chain');
       addAt(140, 'aic-als');
       addAt(160, 'als-dof', 'ahs-dof', 'alc-dof', 'dds', 'adds');
-      addAt(170, 'msls');
+      addAt(170, 'multi-fish', 'msls');
       addAt(170, 'exocet');
       addAt(40, 'uniqueness');
       addAt(180, 'ahs-dof-chain');
       addAt(180, 'als-dof-chain');
-      addAt(190, 'chromatic', 'chromatic-als');
-      addAt(200, 'als-hydra');
+      addAt(190, 'parity', 'chromatic', 'chromatic-als');
+      addAt(200, 'als-hydra', 'ahs-hydra', 'alc-hydra');
+      addAt(210, ...globalThis.StormDokuMemory.modes.map(([mode]) => mode));
+    addAt(210, 'forcing-chain', 'dynamic-forcing-chain', 'forcing-net', 'dynamic-forcing-net', 'nishio', 'bowmans-bingo');
 
       const strongLinkTypes = maxRank >= 50 ? [0, 1, 2, 3, 4]
         : maxRank >= 30 ? [0, 1, 2, 3]

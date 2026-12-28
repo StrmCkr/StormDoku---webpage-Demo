@@ -11,6 +11,17 @@
     chainLocationDedupe,
   }) {
     function chainFolderInfos(chain) {
+      const multi = (chain.steps || []).find(step => step.xorConstruction?.kind === 'almost-multi-fish');
+      if (multi) return [{ family: 'A.I.C + ' + multi.xorConstruction.name, path: [] }];
+      if ((chain.steps || []).some(step => step.xorConstruction?.kind === 'large-permutation-parity')) {
+        return [{ family: 'A.I.C + >3 Parity', path: [] }];
+      }
+      if ((chain.steps || []).some(step => step.xorConstruction?.kind === 'permutation-parity')) {
+        return [{ family: 'A.I.C + Size 3 Parity', path: [] }];
+      }
+      if ((chain.steps || []).some(step => step.xorConstruction?.kind === 'almost-msls')) {
+        return [{ family: 'A.I.C + AMSL', path: [] }];
+      }
       if ((chain.steps || []).some(step => step.xorConstruction?.kind === 'almost-fish')) {
         return [{ family: 'A.I.C + AF', path: [] }];
       }

@@ -22,6 +22,7 @@
       // Keep every technique panel and selection on the same reset path.
       actions.resetSymmetricalPlacementReport?.();
       actions.resetExocetReport?.();
+      actions.resetFireworksReport?.();
       actions.resetRectangleReports?.();
       actions.resetAnalysisAfterPlayerEdit();
       state.cycle = 0;

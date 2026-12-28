@@ -11,6 +11,8 @@
         state.alcHydraReport = await actions.runSearchWorker('hydra-alc-dof', {
           candidateGrid: state.cand,
           maxDigits: Math.max(2, Math.min(9, Number(elements.alcDofMaxDigits.value) || 5)),
+          maxAhsCells: 7,
+          maxDof: 3,
           maxAuxiliary: Math.max(1, Math.min(9, Number(elements.alcDofMaxAuxiliary.value) || 5)),
           maxResults: Math.max(1, Math.min(5000, Number(elements.alcDofMaxResults.value) || 300)),
           maxParticipants: 1000,

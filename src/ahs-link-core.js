@@ -408,6 +408,128 @@
     };
   }
 
+  // Firework reductions use the same digit in two AHSs. Do not require
+  // disjoint digit sets or DOF 1: the intersection/arms certificate is exact.
+  function buildAhsFireworkLinks(cand, ahsList, bucket, seen, opts) {
+    if (!core.ahsFireworkBetween || !core.ahsXyHasPlacement) return true;
+    const inventory = ahsList.filter(h => h.ahsDOF >= opts.minDof && h.ahsDOF <= opts.maxDof);
+    const byId = new Map(inventory.map(h => [String(h.uniqueID), h]));
+    // Carry the complete paired-AHS restriction through the AHS module.
+    // The single-digit Firework links below remain available independently.
+    if (core.findPairedAhsFireworks) {
+      const paired = core.findPairedAhsFireworks(cand, inventory);
+      for (const proof of paired.records) {
+        if (opts.maxLinks && seen.size >= opts.maxLinks) return false;
+        const [left,right] = proof.ahsRecords.map(s => inventory.find(h =>
+          h.ahsSector === s.ahsSector && h.ahsDigits.join('') === s.ahsDigits.join('')
+          && h.ahsAllCells.join(',') === s.ahsAllCells.join(',')));
+        if (!left || !right) continue;
+        const common = left.ahsAllCells.filter(c => right.ahsAllCells.includes(c));
+        const bridge = {conveyance:'CELLS',digit:null,digits:[...proof.digits],
+          restrictedDigits:[...proof.digits],leftCells:common,rightCells:common,
+          sectors:[left.ahsSector,right.ahsSector]};
+        const link = buildLink(cand,directAhsEndpoint(left),directAhsEndpoint(right),
+          directAhsNode(left),bridge,directAhsNode(right));
+        link.moduleKind='AHS_XZ';
+        link.pairedAhsProof={digits:proof.digits,assignments:proof.assignments,sets:proof.ahsRecords};
+        link.displayLeftRcc=link.displayRightRcc=proof.digits.join('');
+        link.intrinsicEliminations=proof.eliminations;
+        if (!addUnique(bucket,seen,link,opts.maxLinks)) return false;
+      }
+    }
+    const proofs = core.iterateAhsFireworkXors
+      ? core.iterateAhsFireworkXors(cand, inventory)
+      : core.findFireworkXors(cand, {ahsList: inventory, onlyAhs:true});
+    for (const proof of proofs) {
+      if (opts.maxLinks && seen.size >= opts.maxLinks) return false;
+      const [left,right] = proof.sources.sets.map(s => byId.get(String(s.id)));
+      if (!left || !right) continue;
+      const targets = [];
+      const seats = [...new Set([...proof.left.cells,...proof.right.cells])];
+      // A candidate seeing both XOR sides is excluded by the certificate.
+      for (let cell = 0; cell < 81; cell++) {
+        if (seats.includes(cell) || !cand[cell]?.includes(proof.digit)
+          || !seats.every(seat => core.peersOf(cell).includes(seat))) continue;
+        const forced = {cell,digit:proof.digit};
+        targets.push(forced);
+      }
+      // Other digits can be excluded by the two AHS restrictions together.
+      // Require each parent to permit the candidate on its own.
+      if (!core.ahsXyHasPlacement(cand,[left,right])) continue;
+      for (const cell of new Set([...left.ahsAllCells,...right.ahsAllCells])) {
+        for (const digit of cand[cell] || []) {
+          const forced = {cell,digit};
+          if (targets.some(t => t.cell === cell && t.digit === digit)) continue;
+          if (core.ahsXyHasPlacement(cand,[left],forced)
+            && core.ahsXyHasPlacement(cand,[right],forced)
+            && !core.ahsXyHasPlacement(cand,[left,right],forced)) targets.push(forced);
+        }
+      }
+      if (!targets.length) continue;
+      const bridge = {conveyance:'CELLS',digit:proof.digit,digits:[proof.digit],
+        restrictedDigits:[proof.digit],leftCells:proof.left.cells,
+        rightCells:proof.left.cells,sectors:proof.sources.sectors};
+      const link = buildLink(cand,directAhsEndpoint(left),directAhsEndpoint(right),
+        directAhsNode(left),bridge,directAhsNode(right));
+      link.moduleKind = 'AHS_XZ';
+      link.fireworkProof = proof;
+      link.displayLeftRcc = link.displayRightRcc = String(proof.digit);
+      link.intrinsicEliminations = targets;
+      if (!addUnique(bucket,seen,link,opts.maxLinks)) return false;
+    }
+    return true;
+  }
+
+  // Two hidden sets may overlap in a cell even when their digit sets are
+  // disjoint. Test the sector requirements together, preserving the shared
+  // cell's single value. Neither parent alone may prove the reported removal.
+  function buildAhsSharedCellXzLinks(cand, ahsList, bucket, seen, maxLinks) {
+    if (!core.ahsXyHasPlacement) return true;
+    const byCell = new Map();
+    for (const ahs of ahsList) {
+      if (ahs.ahsDOF !== 1 || ahs.ahsDigits.length < 2) continue;
+      for (const cell of ahs.ahsAllCells) {
+        if (!byCell.has(cell)) byCell.set(cell, []);
+        byCell.get(cell).push(ahs);
+      }
+    }
+    for (const [bridgeCell, list] of byCell) {
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        if (maxLinks && seen.size >= maxLinks) return false;
+        const left = list[i], right = list[j];
+        if (left.ahsSector === right.ahsSector
+          || intersection(left.ahsAllCells, right.ahsAllCells).length !== 1
+          || intersection(left.ahsDigits, right.ahsDigits).length) continue;
+        const ld = left.ahsDigits.filter(d => cand[bridgeCell].includes(d));
+        const rd = right.ahsDigits.filter(d => cand[bridgeCell].includes(d));
+        if (!ld.length || !rd.length) continue;
+        const targets = [];
+        for (const cell of new Set([...left.ahsAllCells, ...right.ahsAllCells])) {
+          for (const digit of cand[cell] || []) {
+            const forced = { cell, digit };
+            if (left.ahsDigits.includes(digit) && left.ahsAllCells.includes(cell)) continue;
+            if (right.ahsDigits.includes(digit) && right.ahsAllCells.includes(cell)) continue;
+            if (core.ahsXyHasPlacement(cand, [left], forced)
+              && core.ahsXyHasPlacement(cand, [right], forced)
+              && !core.ahsXyHasPlacement(cand, [left, right], forced)) targets.push(forced);
+          }
+        }
+        if (!targets.length || !core.ahsXyHasPlacement(cand, [left, right])) continue;
+        const bridge = { conveyance: 'CELLS', digit: null, digits: [], restrictedDigits: [],
+          leftCells: [bridgeCell], rightCells: [bridgeCell], sectors: commonSectors([bridgeCell]) };
+        const link = buildLink(cand, directAhsEndpoint(left), directAhsEndpoint(right),
+          directAhsNode(left), bridge, directAhsNode(right));
+        link.moduleKind = 'AHS_XZ';
+        link.xzBridgeCell = bridgeCell;
+        link.displayLeftRcc = ld.join('');
+        link.displayRightRcc = rd.join('');
+        link.intrinsicEliminations = targets;
+        if (!addUnique(bucket, seen, link, maxLinks)) return false;
+      }
+    }
+    return true;
+  }
+
   function buildAhsXzLinks(cand, ahsList, bucket, seen, maxLinks) {
     // Overlap AHS-XZ: two DOF-1 hidden sets share cells and one common
     // hidden digit. Candidates outside their digit union are intrinsic elims.
@@ -1349,6 +1471,70 @@
   // of the disjoint ALS-XZ pass; keeping it here makes the link available to
   // every consumer of the AHS link inventory.
   function buildAhsDistributedXzLinks(cand, ahsList, strongLinks, bucket, seen, maxLinks) {
+    // A distributed RCC is a relation between the two hidden sets. It does
+    // not require a separate ordinary strong link elsewhere on the board.
+    if (core.ahsXyHasPlacement) {
+      const byDigit = new Map();
+      for (const ahs of ahsList) {
+        if (ahs.ahsDOF !== 1 || ahs.ahsDigits.length < 2) continue;
+        for (const digit of ahs.ahsDigits) {
+          const previous = byDigit.get(digit) || [];
+          previous.push(ahs);
+          byDigit.set(digit, previous);
+        }
+      }
+      function* distributedPairs() {
+        for (const [digit, entries] of byDigit) {
+          for (let i = 0; i < entries.length; i++) for (let j = i + 1; j < entries.length; j++) {
+            const left = entries[i], right = entries[j];
+            if (left.ahsSector === right.ahsSector) continue;
+            const common = intersection(left.ahsDigits, right.ahsDigits);
+            // Visit a pair once. Z may belong to only one parent.
+            if (!common.length || common[0] !== digit
+              || intersection(left.ahsAllCells, right.ahsAllCells).length) continue;
+            yield [left, right, common];
+          }
+        }
+      }
+      for (const [left, right, common] of distributedPairs()) {
+        if (maxLinks && seen.size >= maxLinks) return false;
+        const bridgeWitnesses = [];
+        for (const digit of common) {
+          const a = left.ahsAllCells.filter(c => cand[c].includes(digit));
+          const b = right.ahsAllCells.filter(c => cand[c].includes(digit));
+          for (const x of a) for (const y of b) {
+            if (core.peersOf(x).includes(y)) bridgeWitnesses.push({ digit, left: x, right: y });
+          }
+        }
+        if (!bridgeWitnesses.length) continue;
+        const leftCells = new Set(left.ahsAllCells), rightCells = new Set(right.ahsAllCells);
+        const digits = sortedUnique([...left.ahsDigits, ...right.ahsDigits]);
+        const candidates = new Set([...leftCells, ...rightCells]);
+        for (const c of [...candidates]) for (const p of core.peersOf(c)) candidates.add(p);
+        const eliminations = [];
+        for (const cell of candidates) for (const digit of cand[cell] || []) {
+          if (!digits.includes(digit)) continue;
+          const forced = { cell, digit };
+          if (core.ahsXyHasPlacement(cand, [left], forced)
+            && core.ahsXyHasPlacement(cand, [right], forced)
+            && !core.ahsXyHasPlacement(cand, [left, right], forced)) eliminations.push(forced);
+        }
+        if (!eliminations.length || !core.ahsXyHasPlacement(cand, [left, right])) continue;
+        const witness = bridgeWitnesses[0];
+        const bridge = { conveyance: 'CELLS', digit: witness.digit, digits: [witness.digit],
+          restrictedDigits: [witness.digit], leftCells: [witness.left], rightCells: [witness.right],
+          sectors: commonSectors([witness.left, witness.right]) };
+        const link = buildLink(cand, directAhsEndpoint(left), directAhsEndpoint(right),
+          directAhsNode(left), bridge, directAhsNode(right));
+        link.moduleKind = 'AHS_XZ';
+        link.distributed = true;
+        link.bridgeWitnesses = bridgeWitnesses;
+        link.displayLeftRcc = witness.digit;
+        link.displayRightRcc = eliminations[0].digit;
+        link.intrinsicEliminations = eliminations;
+        if (!addUnique(bucket, seen, link, maxLinks)) return false;
+      }
+    }
     const pairable = ahsList.filter(ahs =>
       ahs.ahsDOF === 1
       && (ahs.ahsDigits || []).length >= 2
@@ -1499,7 +1685,7 @@
       maxLinks: Number.isInteger(options.maxLinks) && options.maxLinks > 0 ? options.maxLinks : undefined,
     };
     const ahsList = options.ahsList || core.ahsConstructor(cand, {
-      maxSize: 8, maxSizeFox: 7, onProgress,
+      maxSize: 8, maxSizeFox: 7, includeComposite: true, onProgress,
     });
     const strongSet = options.strongLinkSet
       || (core.buildStrongLinks ? core.buildStrongLinks(cand) : []);
@@ -1522,7 +1708,10 @@
       .filter(entry => entry.endpoints.length > 1);
     const seen = new Set();
 
+    if (!buildAhsFireworkLinks(cand, ahsList, buckets[AHS_RCC], seen, opts)) return buckets;
+
     if (opts.mode !== 'xy') {
+      if (!buildAhsSharedCellXzLinks(cand, ahsList, buckets[AHS_RCC], seen, opts.maxLinks)) return buckets;
       // Build the bounded, exact RCC/XZ forms first.  The distributed pass
       // is much broader and can otherwise consume the shared link budget
       // before these direct AHS-XZ objects are even considered.

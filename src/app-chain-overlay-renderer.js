@@ -158,7 +158,10 @@
       for (let index = 0; index < steps.length; index += 1) {
         const step = steps[index];
         drawAlmostFishOverlay(svg, step);
-        if (!isModuleVisualStep(step) && !isPureXyChain) {
+        // Cell and candidate colours for grouped Fireworks are supplied by
+        // the chain highlight builder, using the standard AHS palette.
+
+        if (!step.groupedFirework && !isModuleVisualStep(step) && !isPureXyChain) {
           if (index > 0) {
             drawSideDigitBoxes(svg, step.entry, 'strong-link-side-box strong-link-start-box');
           }
@@ -166,7 +169,7 @@
             drawSideDigitBoxes(svg, step.exit, 'strong-link-side-box strong-link-end-box');
           }
         }
-        if (!isModuleVisualStep(step) && !isPureXyChain) {
+        if (!step.groupedFirework && !isModuleVisualStep(step) && !isPureXyChain) {
           if (index === 0) drawGroupedEndpointBox(svg, step.entry, 'strong-link-side-box strong-link-start-box');
           if (index === steps.length - 1) drawGroupedEndpointBox(svg, step.exit, 'strong-link-side-box strong-link-end-box');
         }
@@ -178,12 +181,34 @@
           drawChainSectorFrames(svg, step.weakSectors);
           const drewDirectAlc = chain?.alcXz && steps.length === 2
             && drawDirectAlcContacts(svg, chain, fromSide, toSide);
-          if (!drewDirectAlc) {
+          const gate = step.groupedFirework || steps[index - 1].groupedFirework;
+          if (gate) {
+            const endpoint = step.groupedFirework ? fromSide : toSide;
+            const digit = step.groupedFirework ? weakFromDigit : weakToDigit;
+            const d = digit ?? endpoint.digits?.[0];
+            const contacts = [...new Set((gate.sets || []).flatMap(set =>
+              (set.atoms || []).filter(atom => atom.digit === d).map(atom => atom.cell)))];
+            for (const cell of contacts) {
+              const sees = (a,b) => a !== b && (Math.floor(a/9) === Math.floor(b/9)
+                || a%9 === b%9 || (Math.floor(a/27) === Math.floor(b/27)
+                  && Math.floor(a%9/3) === Math.floor(b%9/3)));
+              if (!(endpoint.cells || []).every(c => sees(c,cell))) continue;
+              const contact = {cells:[cell], digits:[d]};
+              drawWeakConnection(svg, step.groupedFirework ? endpoint : contact,
+                step.groupedFirework ? contact : endpoint, d, d, false, false, true);
+            }
+          }
+          if (!drewDirectAlc && !gate) {
             drawWeakConnection(svg, fromSide, toSide, weakFromDigit, weakToDigit, true, false,
               step.walked && steps[index - 1].walked);
           }
         }
-        if (isModuleVisualStep(step) && step.module?.common) {
+        // Firework interiors are constraints on grouped AHSs. An arc between
+        // their endpoint digits would suggest a pairwise link that does not exist.
+        const construction = step.xorConstruction || step.view?.node?.raw?.xorConstruction;
+        const isFirework = construction?.kind === 'firework'
+          || !!(step.module?.fireworkProof || step.module?.pairedAhsProof);
+        if (!isFirework && isModuleVisualStep(step) && step.module?.common) {
           const moduleSides = moduleVisualSides(step);
           const common = step.module.common;
           const drewAhsBridge = step.family === 'AHS'
@@ -194,7 +219,7 @@
             drawWeakConnections(svg, moduleSides.entry, moduleSides.exit, weakDigits);
           }
         }
-        if (!isModuleVisualStep(step) && !isAlmostFishVisualStep(step)) {
+        if (!isFirework && !isModuleVisualStep(step) && !isAlmostFishVisualStep(step)) {
           drawStrongConnection(svg, step.entry, step.exit, true);
         }
       }

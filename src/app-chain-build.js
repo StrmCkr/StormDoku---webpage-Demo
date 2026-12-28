@@ -7,6 +7,7 @@
 
     return function runChainBuild() {
       const candidateGrid = state.cand.map(candidates => [...candidates]);
+      const proofVariantSettings = { ...actions.getVariantSettings?.() };
       const searchToken = actions.setBusy(true);
       actions.setStatus('Walking chains...');
 
@@ -22,7 +23,12 @@
 
           state.strongLinkReport = await actions.runCoreSearch('buildStrongLinks', candidateGrid, {
             includeAlmostFish,
-            almostFish: includeAlmostFish
+            includeParity: elements.chainParity.checked,
+            includeFirework: elements.chainFirework.checked,
+            includeLargeParity: elements.chainLargeParity.checked,
+            includeAlmostMultiFish: elements.chainAlmostMultiFish.checked,
+            includeAlmostMsls: elements.chainAlmostMsls.checked,
+            almostFish: includeAlmostFish || elements.chainAlmostMultiFish.checked
               ? { grid: [...(state.puzzle || [])], ...actions.currentAlmostFishOptions(), fishXorOnly: true }
               : {},
           });
@@ -76,6 +82,11 @@
             includeAhs,
             includeAls: includeAlsRcc,
             includeChromatic: elements.chainChromaticType3.checked,
+            includeParity: elements.chainParity.checked,
+            includeFirework: elements.chainFirework.checked,
+            includeLargeParity: elements.chainLargeParity.checked,
+            includeAlmostMultiFish: elements.chainAlmostMultiFish.checked,
+            includeAlmostMsls: elements.chainAlmostMsls.checked,
             strongLinkTypes,
             maxDepth: Math.min(8, Math.max(2, Number(elements.chainDepth.value) || 6)),
             maxChains: 5000,
@@ -93,6 +104,14 @@
             try {
               const report = await actions.runCoreSearch('findUniquenessType9', candidateGrid, {
                 includeAls: includeAlsRcc, strongLinkTypes,
+                includeAlmostFish, almostFish: includeAlmostFish || elements.chainAlmostMultiFish.checked
+                  ? { grid: [...(state.puzzle || [])], ...actions.currentAlmostFishOptions(), fishXorOnly: true } : {},
+                includeChromatic: elements.chainChromaticType3.checked, chromaticLinkSet,
+                includeParity: elements.chainParity.checked,
+            includeFirework: elements.chainFirework.checked,
+                includeLargeParity: elements.chainLargeParity.checked,
+                includeAlmostMultiFish: elements.chainAlmostMultiFish.checked,
+                includeAlmostMsls: elements.chainAlmostMsls.checked,
                 maxDepth: 2 * Math.min(8, Math.max(2, Number(elements.chainDepth.value) || 6)),
               });
               state.chainReport.uniquenessChains = (report.results || []).filter(record => record.eliminations?.length);
@@ -103,7 +122,7 @@
               state.chainReport.uniquenessUnavailable = `Guardian search failed: ${error?.message || error}`;
             }
           }
-          state.chainReport = { ...state.chainReport, candidateGrid };
+          state.chainReport = { ...state.chainReport, candidateGrid, proofVariantSettings };
 
           state.alsSearchFamily = null;
           state.selectedChainIndex = state.chainReport.chains.length ? 0 : null;

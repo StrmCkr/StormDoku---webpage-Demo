@@ -18,8 +18,10 @@
     renderChainOverlay,
     renderHydraAlsDofOverlay,
     renderAlsDofOverlay,
+    renderFireworksOverlay,
     renderStrongLinkOverlay,
     renderUniquenessRccLinks,
+    renderForcingOverlay,
   }) {
     const boardContainerView = appNamespace.boardContainerView.create({
       boardEl,
@@ -40,8 +42,10 @@
       renderChainOverlay,
       renderHydraAlsDofOverlay,
       renderAlsDofOverlay,
+      renderFireworksOverlay,
       renderStrongLinkOverlay,
       renderUniquenessRccLinks,
+      renderForcingOverlay,
     });
     return { boardContainerView, boardCellView, boardCandidateView, boardOverlayView };
   }

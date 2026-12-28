@@ -23,6 +23,7 @@
             const ahsXyOptions = {
               ahsMode: 'xy', ahsMaxDof: 1, ahsMaxSize: 4, ahsMaxFox: 4,
               ahsMaxNodes: 800, ahsSearchLimit: true, maxDepth: 3,
+              ahsIncludeComposite: true,
               maxTriples: 300000, strongLinkTypes: [],
               limits: {
                 maxChains: 500, maxResultAttempts: 3000,
@@ -36,6 +37,7 @@
                 maxSize: ahsXyOptions.ahsMaxSize,
                 maxSizeFox: ahsXyOptions.ahsMaxFox,
                 searchLimit: ahsXyOptions.ahsSearchLimit,
+                includeComposite: true,
                 maxResults: ahsXyOptions.ahsMaxNodes,
               });
               const pureReport = await actions.runCoreSearch('findAhsXyChains', state.cand, {
@@ -61,7 +63,9 @@
             }
           } else {
             strongLinkSet = await actions.runCoreSearch('buildStrongLinks', state.cand);
-            ahsList = await actions.runCoreSearch('ahsConstructor', state.cand, { maxSize: 8, maxSizeFox: 7 });
+            ahsList = await actions.runCoreSearch('ahsConstructor', state.cand, {
+              maxSize: 8, maxSizeFox: 7, includeComposite: true,
+            });
             const ahsBuilderStrongLinks = isChain
               ? core.flattenStrongLinks(strongLinkSet).filter(link => [0, 1].includes(Number(link.linkType)))
               : strongLinkSet;

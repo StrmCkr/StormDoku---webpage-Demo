@@ -651,6 +651,16 @@
       white-space: nowrap;
     }
 
+    .chain-link-defaults,
+    .chain-link-optional {
+      align-items: center;
+    }
+
+    .chain-link-optional {
+      border-top: 1px solid var(--border, #667580);
+      padding-top: 6px;
+    }
+
     .move-type-control {
       display: flex;
       align-items: start;
@@ -778,6 +788,17 @@
       background: var(--bg);
       box-shadow: 0 5px 14px rgba(22, 22, 22, .12);
       font-size: 12px;
+    }
+
+    .difficulty-flow-panel {
+      max-height: min(65vh, 640px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .difficulty-flow-panel summary {
+      cursor: pointer;
+      font-weight: 700;
     }
 
     .difficulty-flow-panel ol {
@@ -3181,7 +3202,8 @@
       cursor: inherit;
     }
 
-    #symmetricalPlacementSourceNote {
+    #symmetricalPlacementSourceNote,
+    #antiSymSourceNote {
       color: var(--gunmetal-ink);
       font-size: 12px;
       line-height: 1.4;
@@ -3744,6 +3766,23 @@
       gap: 6px;
     }
 
+    #permutationParityPanel > summary .uniqueness-action-row {
+      display: flex;
+      flex: 1 1 0;
+      min-width: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    #permutationParityPanel > summary .search-action {
+      margin-left: 0;
+    }
+
+    #permutationParityPanel [hidden] {
+      display: none !important;
+    }
+
     .pom-panel summary .search-action {
       margin-left: auto;
       padding: 5px 8px;
@@ -3851,10 +3890,18 @@
       font-size: 12px;
     }
 
+    #uniquenessPanel > summary .uniqueness-button-page .search-action {
+      margin: 0;
+    }
+
     .uniqueness-button-page-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
+      align-items: center;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       gap: 4px;
     }
 
@@ -3884,15 +3931,21 @@
       grid-column: 1;
       display: flex;
       flex-direction: column;
+      align-self: center;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 6px;
       min-width: 0;
     }
 
     #uniquenessPanel > summary .uniqueness-title-actions h2 {
       margin: 0;
+      flex: 0 0 auto;
       text-align: center;
+    }
+
+    #uniquenessPanel > summary .uniqueness-title-actions .search-action {
+      margin-left: 0;
     }
 
     /* Uniqueness is launched from the five header mini-panels; do not expose
@@ -3921,6 +3974,48 @@
 
     #uniquenessPanel > summary .uniqueness-search-all-row {
       margin: 0;
+    }
+
+    /* On tablets the header needs its own short row above the categories. */
+    @media (max-width: 1000px) {
+      #uniquenessPanel > summary {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        align-items: start;
+        gap: 6px;
+      }
+
+      #uniquenessPanel > summary .uniqueness-title-actions {
+        grid-column: 1;
+        grid-row: 1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      #uniquenessPanel > summary .uniqueness-search-all-row .search-action {
+        margin-left: 0;
+      }
+
+      #uniquenessPanel > summary .uniqueness-title-actions h2 {
+        flex: 0 1 auto;
+      }
+
+      #uniquenessPanel > summary .uniqueness-button-groups {
+        grid-column: 1;
+        grid-row: 2;
+      }
+    }
+
+    @media (min-width: 601px) and (max-width: 1000px) {
+      #uniquenessPanel > summary .uniqueness-button-groups {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #uniquenessPanel .uniqueness-button-groups > .uniqueness-button-page:nth-child(3) {
+        grid-column: 1 / -1;
+      }
     }
 
 
@@ -4721,6 +4816,51 @@
       white-space: normal;
     }
 
+    .bug-proof-details {
+      margin: 3px 10px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel);
+    }
+
+    .bug-proof-details > summary {
+      padding: 6px 9px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .bug-proof-details pre {
+      max-height: 32rem;
+      overflow: auto;
+      margin: 0;
+      padding: 8px 10px;
+      border-top: 1px solid var(--line);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: 12px/1.45 Consolas, "Courier New", monospace;
+    }
+
+    /* Proof panels share the readable colours of the search folders. */
+    .bug-proof-details,
+    .tuple-branch-proof {
+      border-color: var(--gunmetal-line);
+      background: var(--gunmetal-solid);
+      color: var(--gunmetal-ink);
+    }
+
+    .bug-proof-details > summary,
+    .tuple-branch-proof > summary,
+    .tuple-branch-proof details > summary {
+      color: var(--gunmetal-ink);
+    }
+
+    .bug-proof-details pre {
+      border-top-color: var(--gunmetal-line);
+      background: transparent;
+      color: var(--gunmetal-ink);
+    }
+
     /* BLR rows are real selectable controls, including the Windoku XOR
        variants. Keep them above the surrounding report container so a click
        always reaches the result and can drive the board highlight. */
@@ -4816,6 +4956,27 @@
       border-color: var(--blue);
       background: #eff6ff;
       color: #0f172a;
+    }
+
+    .chain-selection-status {
+      margin: 6px 0;
+      padding: 7px 10px;
+      border-left: 3px solid var(--blue);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .proof-select.selected {
+      outline: 2px solid var(--blue);
+      outline-offset: -2px;
+      font-weight: 700;
+    }
+
+    .proof-select:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
     }
 
     .chain-safety-warning {
@@ -5291,3 +5452,206 @@
       }
     }
 
+.hydra-shared-cell {
+  fill: none;
+  stroke: var(--chain-weak-color, #a56b42);
+  stroke-width: 0.35;
+}
+
+/* Memory Chains search groups in the panel header. */
+#memoryChainsPanel > summary {
+  display: flex; align-items: center; flex-wrap: wrap;
+}
+#memoryChainsPanel > summary > h2 { flex: 0 0 auto; }
+#memoryChainsPanel > summary::after { margin-left: auto; }
+#memoryChainsPanel > summary .memory-button-groups {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1 1 28rem; min-width: 0; max-width: 100%;
+  align-items: stretch; gap: 6px;
+}
+#memoryChainsPanel > summary .memory-button-groups fieldset {
+  box-sizing: border-box; min-width: 0; max-width: 100%; margin: 0; padding: 3px 6px 6px;
+  border: 1px solid var(--line); border-radius: 5px;
+}
+#memoryChainsPanel > summary .memory-button-groups fieldset:last-child {
+  grid-column: 1 / -1;
+}
+#memoryChainsPanel > summary .memory-button-groups legend {
+  padding: 0 4px; font: 700 12px Arial, Helvetica, sans-serif;
+  color: var(--gunmetal-ink);
+}
+#memoryChainsPanel > summary .uniqueness-action-row {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
+}
+#memoryChainsPanel > summary .search-action {
+  margin: 0; flex: 0 0 auto; width: auto; max-width: 100%; white-space: nowrap;
+}
+@media (max-width: 720px) {
+  #memoryChainsPanel > summary { flex-wrap: wrap; }
+  #memoryChainsPanel > summary .memory-button-groups { flex: 1 1 100%; }
+}
+@media (max-width: 520px) {
+  #memoryChainsPanel > summary .memory-button-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#memoryChainsPanel .memory-family[hidden] { display: none !important; }
+#memoryChainsPanel .memory-family > summary { justify-content: space-between; }
+#memoryChainsPanel .memory-family > summary .search-action { margin-left: auto; }
+
+#forceLogicPanel .force-family[hidden] { display: none !important; }
+
+/* Center the group labels on the Exocet and Memory Chains borders. */
+.exocet-button-page > legend,
+#memoryChainsPanel > summary .memory-button-groups fieldset > legend {
+  width: auto;
+  margin: 0 auto;
+  padding: 0 5px;
+  color: #94a3b8;
+  font: 800 12px Arial, Helvetica, sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Shared border labels for Force Logic and Permutation Parity groups. */
+#forceLogicPanel > summary .memory-button-groups,
+#permutationParityPanel > summary .memory-button-groups {
+  display: flex; flex: 1 1 0; min-width: 0; max-width: 100%;
+  flex-wrap: wrap; align-items: center; gap: 6px;
+}
+#forceLogicPanel > summary .memory-button-groups fieldset,
+#permutationParityPanel > summary .memory-button-groups fieldset {
+  min-width: 0; max-width: 100%; margin: 0; padding: 3px 6px 6px;
+  border: 1px solid var(--line); border-radius: 5px;
+}
+#forceLogicPanel > summary .memory-button-groups legend,
+#permutationParityPanel > summary .memory-button-groups legend {
+  width: auto; margin: 0 auto; padding: 0 5px;
+  color: #94a3b8; font: 800 12px Arial, Helvetica, sans-serif;
+  text-align: center; text-transform: uppercase;
+}
+#forceLogicPanel > summary .memory-button-groups .uniqueness-action-row,
+#permutationParityPanel > summary .memory-button-groups .uniqueness-action-row {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
+}
+#forceLogicPanel > summary .memory-button-groups .search-action,
+#permutationParityPanel > summary .memory-button-groups .search-action { margin-left: 0; }
+@media (max-width: 720px) {
+  #forceLogicPanel > summary, #permutationParityPanel > summary { flex-wrap: wrap; }
+  #forceLogicPanel > summary .memory-button-groups,
+  #permutationParityPanel > summary .memory-button-groups { flex: 1 1 100%; }
+}
+
+/* Match the compact Exocet header controls. */
+#memoryChainsPanel > summary {
+  display: grid;
+  grid-template-columns: minmax(178px, auto) minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 10px;
+}
+#memoryChainsPanel > summary > h2 { font-size: 15px; }
+#memoryChainsPanel > summary .memory-button-groups {
+  grid-column: 2;
+  margin: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#memoryChainsPanel > summary .memory-button-groups fieldset {
+  padding: 2px 6px 5px;
+}
+#memoryChainsPanel > summary .search-action {
+  padding: 5px 6px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#memoryChainsPanel > summary::after { grid-column: 3; grid-row: 1; }
+@media (max-width: 720px) {
+  #memoryChainsPanel > summary { grid-template-columns: minmax(0, 1fr) 22px; }
+  #memoryChainsPanel > summary > h2 { grid-column: 1; grid-row: 1; }
+  #memoryChainsPanel > summary::after { grid-column: 2; }
+  #memoryChainsPanel > summary .memory-button-groups {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 520px) {
+  #memoryChainsPanel > summary .memory-button-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* Keep the solver action directly below the Memory Chains title. */
+#memoryChainsPanel > summary > .uniqueness-title-actions {
+  align-self: center;
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+#memoryChainsPanel > summary > .uniqueness-title-actions h2 {
+  margin: 0;
+  flex: 0 0 auto;
+  font-size: 15px;
+  text-align: center;
+}
+#memoryChainsPanel > summary .uniqueness-search-all-row {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+#memoryChainsPanel > summary .uniqueness-search-all-row .search-action {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+}
+
+@media (max-width: 1000px) {
+  #memoryChainsPanel > summary {
+    grid-template-columns: minmax(0, 1fr) 22px;
+    gap: 6px;
+  }
+  #memoryChainsPanel > summary > .uniqueness-title-actions {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-self: center;
+  }
+  #memoryChainsPanel > summary .memory-button-groups {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  #memoryChainsPanel > summary::after {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* The shared Firework candidate remains distinct from its supporting arms. */
+.mark.firework-intersection-digit {
+  color: #422006;
+  background: #fde047;
+  border-radius: 50%;
+  outline: 2px solid #b45309;
+  outline-offset: -2px;
+  font-weight: 900;
+  z-index: 1;
+}
+
+.firework-pivot-box {
+  fill: rgba(253, 224, 71, .22);
+  stroke: #b45309;
+  stroke-width: .8;
+}
+.firework-placement-arc {
+  stroke: #8b5cf6;
+}

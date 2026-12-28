@@ -7,6 +7,7 @@
     getBoardComplete,
     getPromotionQueue,
     getCandidates,
+    getVariantSettings,
     setStatus,
     snapshotState,
     applyCycleChoice,
@@ -19,6 +20,12 @@
     function applyDisabledReason(step) {
       if (!step) return 'Select a proof result to apply it.';
       if (step.rectangleApplicable === false) return 'This rectangle proof no longer matches the current pencilmarks. Run its search again.';
+      if (step.proofCandidateGrid && JSON.stringify(step.proofCandidateGrid) !== JSON.stringify(getCandidates())) {
+        return 'This chain proof belongs to earlier pencilmarks. Run its search again.';
+      }
+      if (step.proofVariantSettings && JSON.stringify(step.proofVariantSettings) !== JSON.stringify(getVariantSettings?.())) {
+        return 'The puzzle variants changed. Run this chain search again.';
+      }
       if (getBoardComplete()) return 'The grid is already complete.';
       if (step.tech === 'last-man-standing') return getPromotionQueue().length
         ? 'Resolve the pending promotion before applying another move.' : '';

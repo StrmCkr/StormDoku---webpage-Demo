@@ -32,6 +32,7 @@
       const context = getContext();
       if (context.busy) return false;
       context.leaveHistoryPreview();
+      context.clearFoundMethodsForAutomaticSearch();
       if (context.boardIsComplete()) {
         context.ratingReport = context.ratingFromLog(context.logEntries, true);
         context.setStatus('Completed. The board is already solved.', 'ok');

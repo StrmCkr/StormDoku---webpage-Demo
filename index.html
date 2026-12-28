@@ -8,14 +8,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>StormDoku: on-line | off-line</title>
-  <link rel="stylesheet" href="./src/app.css?v=20261221-14">
+  <link rel="stylesheet" href="./src/app.css?v=20261227-31">
 </head>
 <body>
   <header>
     <div class="header-brand">
       <h1>StormDoku: <span title="Hosted use: the page may load its normal worker scripts and OCR resources when available.">on-line</span> | <span title="Local use: open the repository's index.html directly from file:// and use the bundled solver worker without a server or internet connection.">off-line</span></h1>
       <p class="topline">Generator, candidates, subsets, fish, chains, and structures demonstrator for regular Sudoku 9x9 grids, Sudoku X, Anti-Knight, Anti-King, Non-Consecutive, Windoku, and Sukaku.</p>
-      <p class="app-meta">Alpha v0.6.92 | <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">GNU GPL-3.0-or-later</a></p>
+      <p class="app-meta">Alpha v0.8.0 | <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">GNU GPL-3.0-or-later</a></p>
     </div>
   </header>
 
@@ -120,6 +120,7 @@
               <option value="Transcendent">Transcendent</option>
               <option value="Singularity">Singularity</option>
               <option value="Unfathomable">Unfathomable</option>
+              <option value="Mental Force Awakened">Mental Force Awakened</option>
               <option value="Unknown">Unknown</option>
             </select>
           </label>
@@ -811,6 +812,15 @@
             </div>
               </div>
             </details>
+            <details class="example-group example-group-alc">
+              <summary><h3>ALC</h3></summary>
+              <div class="report-subsection-body">
+                <div class="example-item">
+              <button class="secondary example-load" type="button" data-example-puzzle="045000000000100070800023000000907100000000300080406020003000005070800036008300900">ALC-XZ</button>
+              <code class="example-puzzle">045000000000100070800023000000907100000000300080406020003000005070800036008300900</code>
+            </div>
+              </div>
+            </details>
           </div>
           </div>
         </div>
@@ -879,6 +889,8 @@
             popovertarget="uniquenessSettingsPopover" popovertargetaction="toggle">
             Uniqueness
           </button>
+          <button id="memorySettingsButton" class="secondary" type="button" popovertarget="memorySettingsPopover" popovertargetaction="toggle">Memory Chains</button>
+          <button id="forcingSettingsButton" class="secondary" type="button" popovertarget="forcingSettingsPopover" popovertargetaction="toggle">Force Logic</button>
         </div>
         <div class="settings-dock-player-actions">
           <button id="playerControlsButton" class="secondary" type="button"
@@ -935,6 +947,31 @@
         </div>
       </fieldset>
     </section>
+
+    <div class="settings-popover-holder">
+      <div id="memorySettingsPopover" class="chain-settings-popover" popover>
+        <fieldset class="chain-settings-fieldset">
+          <legend>Memory Chains</legend>
+          <div class="chain-settings-row">
+            <label>Maximum depth <input id="memoryMaxDepth" type="number" min="2" max="40" value="16"></label>
+            <label>Maximum search states <input id="memoryMaxStates" type="number" min="1000" max="5000000" step="1000" value="1000000"></label>
+            <label>Maximum results <input id="memoryMaxResults" type="number" min="1" max="200" value="20"></label>
+          </div>
+        </fieldset>
+      </div>
+    </div>
+    <div class="settings-popover-holder">
+      <div id="forcingSettingsPopover" class="chain-settings-popover" popover>
+        <fieldset class="chain-settings-fieldset">
+          <legend>Force Logic</legend>
+          <div class="chain-settings-row">
+            <label>Maximum depth <input id="forcingMaxDepth" type="number" min="1" max="200" value="40"></label>
+            <label>Maximum seeds <input id="forcingMaxSeeds" type="number" min="1" max="5000" value="250"></label>
+            <label>Maximum results <input id="forcingMaxResults" type="number" min="1" max="200" value="30"></label>
+          </div>
+        </fieldset>
+      </div>
+    </div>
 
     <div class="settings-popover-holder">
       <div id="exocetSettingsPopover" class="chain-settings-popover" popover>
@@ -1024,36 +1061,9 @@
             <details class="difficulty-flow">
               <summary aria-label="Show solver search flow" title="Show solver search flow">+</summary>
               <div class="difficulty-flow-panel" role="note">
-                <ol id="difficultyFlowList">
-                  <li><strong>1. LULZ.</strong> <span>Return Last Man Standing immediately when it exists.</span></li>
-                  <li><strong>2. Extremely Easy.</strong> <span>Hidden Single, Naked Single, then Box-Line Reduction.</span></li>
-                  <li><strong>3. Very Easy.</strong> <span>Hidden Pair, Naked Pair, then basic X-Wing.</span></li>
-                  <li><strong>4a. Modestly Easy chains.</strong> <span>Depth 2, strong-link types 0-3; tie order is Skyscraper, 2-String Kite, Finned X-Wing, Sashimi X-Wing, Empty Rectangle.</span></li>
-                  <li><strong>4b. Modestly Easy fish.</strong> <span>Sequentially: Franken K0, Mutant K0, Franken K1, Mutant K1, Franken K2, Mutant K2.</span></li>
-                  <li><strong>5. Easy.</strong> <span>Hidden Triple, Naked Triple, then basic Swordfish.</span></li>
-                  <li><strong>6a. Moderate chains.</strong> <span>Depth 3 only, strong-link types 0-3: X-Chains plus the L(1)-Wing and ERI subclasses.</span></li>
-                  <li><strong>6b. Moderate XY-Chains.</strong> <span>Depth 3, including XY-Wing/Ring forms.</span></li>
-                  <li><strong>6c. Moderate B.A.R.N.S.</strong> <span>Size 3 XYZ Wing/Ring, after the XY phase.</span></li>
-                  <li><strong>6d. Moderate named wings.</strong> <span>Depth 3; in order: L(2,3), W, S, M, H(1,2,3), and Strong wings/rings.</span></li>
-                  <li><strong>6e. Moderate fish.</strong> <span>Sequentially: Franken K0, Mutant K0, Franken K1, Mutant K1, Franken K2, Mutant K2.</span></li>
-                  <li><strong>7. Tough.</strong> <span>Hidden Quad, Naked Quad, then basic Jellyfish.</span></li>
-                  <li><strong>8. Challenging.</strong> <span>Execute in order: X-Chains using strong-link types 0-3 at depth 4; B.A.R.N.S. transport; B.A.R.N.S./WXYZ size 4; XY-Chain depth 4; Hidden XY-Chain depth 4; ordinary AIC depth 4 with permitted Inversion Wings/Rings; then 4x4 Franken/Mutant fish in K0/K1/K2 order.</span></li>
-                  <li><strong>9. Irritating.</strong> <span>In order: X-Chains depth 5; XY-Chain depth 5; Hidden XY-Chain depth 5; ordinary AIC depth 5; WXYZ transport; B.A.R.N.S. size 5; then 5x5 Franken/Mutant fish, with the listed subset/basic fish options off by default.</span></li>
-                  <li><strong>10. Frustrating.</strong> <span>X-Chains depth 6, XY-Chains, Hidden XY-Chains, and AIC depth 6 with the configured ALS_RCC/AHS_RCC expansions; then B.A.R.N.S. transport size 5, B.A.R.N.S. size 6, Franken/Mutant 6x6 K0 fish, and W-Wing transport.</span></li>
-                  <li><strong>11. Hard.</strong> <span>Full ALS-XZ, AHS-XZ, and ALC-XZ at depth 2; then full-depth ordinary X-Chains, XY-Chains, Hidden XY-Chains, and AIC using types 0-4 only; ALS/AHS/ALC nodes belong to their dedicated later phases.</span></li>
-                  <li><strong>12. Demanding.</strong> <span>Named ALS/AHS/ALC Wings and Rings, Transport ALS-XZ, Transport AHS-XZ, Transport ALC-XZ, plus ALS-XY, AHS-XY, and ALC-XY at depth 3.</span></li>
-                  <li><strong>13. Expert.</strong> <span>Transport ALS-XY, Transport AHS-XY, and Transport ALC-XY; size-9 subsets remain off by default.</span></li>
-                  <li><strong>14. Brutal.</strong> <span>Full-scope ALS-Chains, AHS-Chains, and ALC-Chains beyond depth 3.</span></li>
-                  <li><strong>15. Fiendish.</strong> <span>Dedicated AIC + ALS search using strong-link types 0-4 and ALS_RCC nodes.</span></li>
-                  <li><strong>16. Nightmare.</strong> <span>Full AIC with all available link types beyond depth 3.</span></li>
-                  <li><strong>17. Abyssal.</strong> <span>ALS-DOF, DDS, ADDS, AHS-DOF, then ALC-DOF with progressive DOF and digit scaling.</span></li>
-                  <li><strong>18. Ascendant.</strong> <span>MSLS with progressively scaled multi-sector search.</span></li>
-                  <li><strong>19. Transcendent.</strong> <span>ALS-DOF Chaining first, then AHS-DOF Chain, with progressive depth, digit, DOF, and runtime scaling.</span></li>
-                  <li><strong>20. Singularity.</strong> <span>Non-Colourable Chromatic Graphs, then Non-Colourable Chromatic Graphs - ALS. ALS result forms and K values scale the score.</span></li>
-                  <li><strong>21. Unfathomable.</strong> <span>ALS-Hydra chains, with score scaling by participant count.</span></li>
-                </ol>
-                <div class="difficulty-flow-rule"><strong>Selection rule:</strong> stop at the first phase with a valid move. Within that phase, choose the lowest final score, then the named tie order. A later phase never outranks an earlier phase.</div>
-                <div class="difficulty-flow-rule"><strong>Score rule:</strong> base technique score + link modifiers + ALS_RCC digit modifiers + AHS_RCC cell modifiers. Strong-link modifiers are type 0=0.01, type 1=0.03, type 2=0.04, type 3=0.05, and type 4=0.06; ALS_RCC adds 0.01 per distinct digit in each ALS set, while AHS_RCC adds 0.01 per cell in each unique AHS set.</div>
+                <ol id="difficultyFlowList"></ol>
+                <div class="difficulty-flow-rule"><strong>Selection rule:</strong> The solver searches the phases in the order shown. Within a phase it selects the lowest eligible score, using the configured tie order. Enabled techniques and player settings can restrict the search.</div>
+                <div class="difficulty-flow-rule"><strong>Score rule:</strong> Final scores depend on the technique. See the rating table and the score formulas below for link, set, fish and shape modifiers.</div>
               </div>
             </details>
             <h2 id="difficultyMathHeading">Search Flow / Score Math</h2>
@@ -1076,11 +1086,11 @@
             <strong>Chain / ALS</strong>
             <span>base + length excess + unique-digit excess + link curve + Open 0.25 or Ring 0.5</span>
             <strong>Transport</strong>
-            <span>named transport modifier +1.0; generic chain length already accounts for length</span>
+            <span>See the technique rating for transport and chain modifiers.</span>
             <strong>DDS / ADDS</strong>
-            <span>ALS-DOF = 12 + (0.25 * (DOF - 1)); DDS ring adds 0.5; Almost DDS adds 0.25 beyond DDS</span>
+            <span>ALS-DOF starts at 13; AHS-DOF starts at 13.25. DOF adds 0.25 per level beyond 1. DDS and ADDS use their respective ring and almost modifiers.</span>
             <strong>DDS / ADDS Chain</strong>
-            <span>base 13; Ring adds 0.5</span>
+            <span>base 15; Ring adds 0.5</span>
           </div>
           <p class="difficulty-math-note">The solver follows the phases above. It selects the lowest final score only among valid moves in the current phase; ties use that phase's item order.</p>
         </section>
@@ -1169,6 +1179,11 @@
                 <input id="chainAhs" type="checkbox" checked>
                 AHS
               </label>
+              <label class="check" title="Include verified Firework XOR links"><input id="chainFirework" type="checkbox"> Firework</label>
+              <label class="check"><input id="chainParity" type="checkbox"> Parity</label>
+              <label class="check"><input id="chainLargeParity" type="checkbox"> Parity &gt;3</label>
+              <label class="check"><input id="chainAlmostMsls" type="checkbox"> Almost MSLS</label>
+              <label class="check"><input id="chainAlmostMultiFish" type="checkbox"> Almost Multi-Fish</label>
               <label class="check" title="Include verified non-colourable chromatic Type 3 XOR nodes in the chain walk">
                 <input id="chainChromaticType3" type="checkbox">
                 CHROMATIC T3
@@ -1252,6 +1267,8 @@
             <details class="move-type-group">
               <summary>Fish</summary>
               <div class="move-type-group-options">
+                <label class="check"><input id="moveFireworks" type="checkbox" checked> Fireworks</label>
+                <label class="check"><input id="moveMultiFish" type="checkbox"> Multi-Fish</label>
                 <label class="check"><input id="moveCyclops" type="checkbox"> Cyclops</label>
                 <label class="check"><input id="moveXWing" type="checkbox" checked> X-Wing</label>
                 <label class="check"><input id="moveExtendedFish2" type="checkbox" checked> 2 × (2+k) Fish</label>
@@ -1461,8 +1478,8 @@
                 <input id="ahsDofChainMaxResults" type="number" min="1" max="5000" step="1" value="500">
               </label>
             </div>
-            <label class="check" data-experimental-hidden="true" title="Experimental Hydra feature. May not function correctly; work in progress. Allow verified AHS-DOF auxiliary chains to participate as Hydra branches and viable chain nodes.">
-              <input id="ahsDofHydraEnabled" data-experimental-hidden="true" type="checkbox" disabled>
+            <label class="check" title="Allow verified Hydra branches.">
+              <input id="ahsDofHydraEnabled" type="checkbox" checked>
               Enable Hydra AHS-DOF chaining
             </label>
           </fieldset>
@@ -1484,8 +1501,8 @@
                 <input id="alcDofMaxResults" type="number" min="1" max="5000" step="1" value="300">
               </label>
             </div>
-            <label class="check" data-experimental-hidden="true" title="Experimental Hydra feature. May not function correctly; work in progress. Allow verified ALC DOF auxiliary chains to participate as Hydra branches and viable chain nodes.">
-              <input id="alcDofHydraEnabled" data-experimental-hidden="true" type="checkbox" disabled>
+            <label class="check" title="Allow verified Hydra branches.">
+              <input id="alcDofHydraEnabled" type="checkbox" checked>
               Enable Hydra ALC-DOF chaining
             </label>
           </fieldset>
@@ -2009,9 +2026,11 @@
             <div class="als-search-buttons" aria-label="Fish searches">
               <button id="fishBuild" class="secondary" type="button">n × (n+k)</button>
               <button id="fishConfinedBuild" class="secondary" type="button">Confined n × (n+k)</button>
+              <button id="multiFishBuild" class="secondary" type="button">Multi-Fish</button>
             </div>
           </summary>
           <div class="pom-body">
+            <div id="multiFishResults" class="pom-results">No Multi-Fish search has been run.</div>
             <div id="fishResults" class="pom-results">No Fish search has been run.</div>
           </div>
         </details>
@@ -2063,7 +2082,7 @@
                 title="Search verified AHS-DOF cell nets">AHS - DOF</button>
               <button id="ahsDofChainBuild" class="secondary" type="button"
                 title="Search verified AHS-DOF chains">AHS - DOF Chain</button>
-              <button id="ahsHydraBuild" class="secondary" data-experimental-hidden="true" type="button"
+              <button id="ahsHydraBuild" class="secondary" type="button"
                 title="Experimental Hydra feature. May not function correctly; work in progress. Search AHS-DOF hubs whose auxiliary AHS carries a verified AIC chain">AHS - Hydra</button>
             </div>
           </summary>
@@ -2071,7 +2090,7 @@
             <div id="ahsSearchResults" class="pom-results">No AHS search has been run.</div>
             <div id="ahsDofResults" class="pom-results ahs-secondary-result" data-result-panel="ahs-dof" hidden>No AHS-DOF search has been run.</div>
             <div id="ahsDofChainResults" class="pom-results ahs-secondary-result" data-result-panel="ahs-dof-chain" hidden>No AHS-DOF chain search has been run.</div>
-            <section class="move-type-group" data-experimental-hidden="true">
+            <section class="move-type-group" data-result-panel="ahs-hydra" hidden>
               <h3>AHS - Hydra</h3>
               <div id="ahsHydraResults" class="pom-results">No AHS-Hydra search has been run.</div>
             </section>
@@ -2089,13 +2108,13 @@
                 title="Search mixed ALS/AHS ALC chains">ALC - Chain</button>
               <button id="alcDofBuild" class="secondary" type="button"
                 title="Search ALC-DOF chains rooted in ALS/AHS degree-of-freedom structures">ALC - DOF Chain</button>
-              <button id="alcHydraBuild" class="secondary" data-experimental-hidden="true" type="button"
+              <button id="alcHydraBuild" class="secondary" type="button"
                 title="Experimental Hydra feature. May not function correctly; work in progress. Search mixed ALS/AHS DOF hubs whose auxiliary carries a verified AIC chain">ALC - Hydra</button>
             </div>
           </summary>
           <div class="pom-body">
             <div id="alcSearchResults" class="pom-results">No ALC search has been run.</div>
-            <section class="move-type-group" data-experimental-hidden="true">
+            <section class="move-type-group" data-result-panel="alc-hydra" hidden>
               <h3>ALC - Hydra</h3>
               <div id="alcHydraResults" class="pom-results">No ALC-Hydra search has been run.</div>
             </section>
@@ -2207,6 +2226,8 @@
                 <legend>Symmetrical based</legend>
                 <button class="secondary search-action" type="button" data-uniqueness-folder-open="symmetrical"
                   title="Open Symmetrical Placement">Symmetrical Placement</button>
+                <button class="secondary search-action" type="button" data-uniqueness-folder-open="antiSym"
+                  title="Open Anti-Symmetrical Placement">Anti Symmetrical</button>
               </fieldset>
               <fieldset class="uniqueness-button-page">
                 <legend>Exotic</legend>
@@ -2700,6 +2721,21 @@
                 <div id="pugResults" class="pom-results">No Permeable Universal Grave search has been run.</div>
               </div>
             </details>
+            <details class="pom-panel uniqueness-family" id="antiSymPanel">
+              <summary><span>Anti-Symmetrical Placement</span></summary>
+              <div class="uniqueness-family-body">
+                <div class="uniqueness-actions">
+                  <div class="uniqueness-action-row">
+                    <button id="antiSymSearch" class="secondary search-action" type="button">Search</button>
+                    <label class="toy-automorph-source-toggle">
+                      <input id="antiSymUseSolution" type="checkbox">
+                      Use solution
+                    </label>
+                  </div>
+                </div>
+                <div id="antiSymResults" class="pom-results">No Anti Sym search has been run.</div>
+              </div>
+            </details>
             <details class="pom-panel uniqueness-family" id="symmetricalPlacementPanel">
               <summary><span>Symmetrical Placement</span></summary>
               <div class="uniqueness-family-body">
@@ -2754,6 +2790,184 @@
               Uniqueness arguments · X-Rule / base-pair compatibility</label>
             <p id="exocetKey"><span class="exocet-base-digit">Base | ALS</span> · <span class="exocet-target-digit">Targets</span> · <span class="exocet-locked-digit">Locked non-base</span> · <span class="exocet-mirror-digit">Mirror cells</span> · <span class="exocet-cross-digit">S-cells | AHS</span> · <span class="exocet-placement-digit">Resolved Single</span> · <span class="exocet-template-digit">Template support</span> · <span class="exocet-spoiler-digit">Spoilers</span> · <span class="exocet-uniqueness-digit">UR threats</span></p>
             <div id="exocetResults" class="pom-results" aria-live="polite">No Exocet search has been run.</div>
+          </div>
+        </details>
+        <details class="pom-panel" id="fireworksPanel">
+          <summary><h2>Fireworks</h2>
+            <div class="memory-button-groups parity-button-groups">
+              <div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-fireworks="single">Single</button>
+                <button class="secondary search-action" type="button" data-fireworks="locked">Fireworks</button>
+                <button class="secondary search-action" type="button" data-fireworks="xz">Fireworks XZ</button>
+                <button class="secondary search-action" type="button" data-fireworks="xy">Fireworks XY</button>
+                <button class="secondary search-action" type="button" data-fireworks="links">Fireworks Chain</button>
+                <button class="secondary search-action" type="button" data-fireworks="chain">Fireworks - A.I.C</button>
+              </div>
+            </div>
+          </summary>
+          <div class="pom-body">
+            <div id="fireworksInitial" class="pom-results">No Fireworks search has been run.</div>
+            <div id="fireworksResults" class="pom-results" hidden aria-live="polite"></div>
+          </div>
+        </details>
+        <details class="pom-panel" id="permutationParityPanel">
+          <summary><h2>Permutation Parity</h2>
+            <div class="memory-button-groups parity-button-groups">
+              <div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-parity-search="size2" id="size2ParityBuild">Size 2</button>
+                <button class="secondary search-action" type="button" data-parity-search="size3" id="parityBuild">Size 3</button>
+                <button class="secondary search-action" type="button" data-parity-search="large" id="largeParityBuild">Size &gt;3</button>
+              </div>
+            </div>
+          </summary>
+          <div class="pom-body">
+            <div id="parityInitialNote" class="pom-results">No Permutation Parity search has been run.</div>
+            <div id="size2ParityResults" class="pom-results" hidden></div>
+            <div id="parityResults" class="pom-results" hidden></div>
+            <div id="largeParityResults" class="pom-results" hidden></div>
+          </div>
+        </details>
+        <details class="pom-panel" id="memoryChainsPanel">
+          <summary><div class="uniqueness-title-actions"><h2 title="Denis Berthier">Memory Chains</h2>
+            <div class="uniqueness-search-all-row"><button id="solveDenisLogic" class="secondary search-action" type="button" title="Return the first move from Basics, Fish, then Denis Berthier's chains, whips, braids and ORk searches.">Solve using Denis’s logic</button></div></div>
+            <div class="memory-button-groups" aria-label="Memory Chains searches">
+              <fieldset><legend>Chains</legend><div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-memory-mode="biv-chain">Bivalue</button>
+                <button class="secondary search-action" type="button" data-memory-mode="z-chain">Z-Chain</button>
+                <button class="secondary search-action" type="button" data-memory-mode="t-chain">T-Chain</button>
+                <button class="secondary search-action" type="button" data-memory-mode="zt-chain">ZT-Chain</button>
+                <button class="secondary search-action" type="button" data-memory-mode="g-chain">G-Chain</button>
+              </div></fieldset>
+              <fieldset><legend>Whips</legend><div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-memory-mode="z-whip">Z-Whip</button>
+                <button class="secondary search-action" type="button" data-memory-mode="t-whip">T-Whip</button>
+                <button class="secondary search-action" type="button" data-memory-mode="whip">ZT-Whip</button>
+                <button class="secondary search-action" type="button" data-memory-mode="g-whip">G-Whip</button>
+              </div></fieldset>
+              <fieldset><legend>Braids</legend><div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-memory-mode="z-braid">Z-Braid</button>
+                <button class="secondary search-action" type="button" data-memory-mode="t-braid">T-Braid</button>
+                <button class="secondary search-action" type="button" data-memory-mode="braid">ZT-Braid</button>
+                <button class="secondary search-action" type="button" data-memory-mode="g-braid">G-Braid</button>
+              </div></fieldset>
+            <fieldset><legend>ORk Chains</legend><div class="uniqueness-action-row">
+              <button class="secondary search-action" type="button" data-memory-mode="ork-forcing-whip">ORk-Forcing-Whip</button>
+              <button class="secondary search-action" type="button" data-memory-mode="ork-contrad-whip">ORk-Contrad-Whip</button>
+              <button class="secondary search-action" type="button" data-memory-mode="ork-whip">ORk-Whip</button>
+              <button class="secondary search-action" type="button" data-memory-mode="ork-braid">ORk-Braid</button>
+              <button class="secondary search-action" type="button" data-memory-mode="ork-forcing-gwhip">ORk-Forcing-G-Whip</button>
+              <button class="secondary search-action" type="button" data-memory-mode="ork-contrad-gwhip">ORk-Contrad-G-Whip</button>
+              <button class="secondary search-action" type="button" data-memory-mode="ork-gwhip">ORk-G-Whip</button>
+              <button class="secondary search-action" type="button" data-memory-mode="ork-gbraid">ORk-G-Braid</button>
+            </div></fieldset>
+            </div>
+          </summary>
+          <div class="pom-body">
+            <div id="memoryChainsResults" class="pom-results">No Memory Chains search has been run.</div>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-forcing-gwhip" hidden><summary><span>ORk-Forcing-G-Whip</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-forcing-gwhip">No ORk-Forcing-G-Whip search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-contrad-gwhip" hidden><summary><span>ORk-Contrad-G-Whip</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-contrad-gwhip">No ORk-Contrad-G-Whip search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-gwhip" hidden><summary><span>ORk-G-Whip</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-gwhip">No ORk-G-Whip search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-gbraid" hidden><summary><span>ORk-G-Braid</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-gbraid">No ORk-G-Braid search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="zt-chain" hidden><summary><span>ZT-Chain</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-zt-chain">No ZT-Chain search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-forcing-whip" hidden><summary><span>ORk-Forcing-Whip</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-forcing-whip">No ORk-Forcing-Whip search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-contrad-whip" hidden><summary><span>ORk-Contrad-Whip</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-contrad-whip">No ORk-Contrad-Whip search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-whip" hidden><summary><span>ORk-Whip</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-whip">No ORk-Whip search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="ork-braid" hidden><summary><span>ORk-Braid</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="memory-results-ork-braid">No ORk-Braid search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="t-chain" hidden>
+              <summary><span>T-Chain</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-t-chain">No T-Chain search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="z-whip" hidden>
+              <summary><span>Z-Whip</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-z-whip">No Z-Whip search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="z-braid" hidden>
+              <summary><span>Z-Braid</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-z-braid">No Z-Braid search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="t-braid" hidden>
+              <summary><span>T-Braid</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-t-braid">No T-Braid search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="biv-chain" hidden>
+              <summary><span>Bivalue Chain</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-biv-chain">No Bivalue Chain search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="z-chain" hidden>
+              <summary><span>Z-Chain</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-z-chain">No Z-Chain search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="g-chain" hidden>
+              <summary><span>G-Chain</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-g-chain">No G-Chain search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="t-whip" hidden>
+              <summary><span>T-Whip</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-t-whip">No T-Whip search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="whip" hidden>
+              <summary><span>ZT-Whip</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-whip">No Whip search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="g-whip" hidden>
+              <summary><span>G-Whip</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-g-whip">No G-Whip search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="braid" hidden>
+              <summary><span>ZT-Braid</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-braid">No Braid search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family memory-family" data-memory-folder="g-braid" hidden>
+              <summary><span>G-Braid</span>
+              </summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="memory-results-g-braid">No G-Braid search has been run.</div></div>
+            </details>
+          </div>
+        </details>
+        <details class="pom-panel" id="forceLogicPanel">
+          <summary><h2>Force Logic</h2>
+            <div class="memory-button-groups force-button-groups">
+              <fieldset><legend>Chains</legend><div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-force-mode="forcing-chain">Forcing Chain</button>
+                <button class="secondary search-action" type="button" data-force-mode="dynamic-forcing-chain">Dynamic Forcing Chain</button>
+              </div></fieldset>
+              <fieldset><legend>Nets</legend><div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-force-mode="forcing-net">Forcing Net</button>
+                <button class="secondary search-action" type="button" data-force-mode="dynamic-forcing-net">Dynamic Forcing Net</button>
+              </div></fieldset>
+              <fieldset><legend>Contradictions</legend><div class="uniqueness-action-row">
+                <button class="secondary search-action" type="button" data-force-mode="nishio">Nishio</button>
+                <button class="secondary search-action" type="button" data-force-mode="bowmans-bingo">Bowman’s Bingo</button>
+              </div></fieldset>
+            </div>
+          </summary>
+          <div class="pom-body">
+            <div id="forceLogicResults" class="pom-results">No Force Logic search has been run.</div>
+            <details class="pom-panel uniqueness-family force-family" data-force-folder="nishio" hidden><summary><span>Nishio</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="force-results-nishio">No Nishio search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family force-family" data-force-folder="bowmans-bingo" hidden><summary><span>Bowman’s Bingo</span></summary><div class="uniqueness-family-body"><div class="pom-results" id="force-results-bowmans-bingo">No Bowman’s Bingo search has been run.</div></div></details>
+            <details class="pom-panel uniqueness-family force-family" data-force-folder="forcing-chain" hidden>
+              <summary><span>Forcing Chain</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="force-results-forcing-chain">No Forcing Chain search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family force-family" data-force-folder="dynamic-forcing-chain" hidden>
+              <summary><span>Dynamic Forcing Chain</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="force-results-dynamic-forcing-chain">No Dynamic Forcing Chain search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family force-family" data-force-folder="forcing-net" hidden>
+              <summary><span>Forcing Net</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="force-results-forcing-net">No Forcing Net search has been run.</div></div>
+            </details>
+            <details class="pom-panel uniqueness-family force-family" data-force-folder="dynamic-forcing-net" hidden>
+              <summary><span>Dynamic Forcing Net</span></summary>
+              <div class="uniqueness-family-body"><div class="pom-results" id="force-results-dynamic-forcing-net">No Dynamic Forcing Net search has been run.</div></div>
+            </details>
           </div>
         </details>
         <details class="pom-panel" id="pomPanel">
@@ -2860,288 +3074,302 @@
     </section>
   </main>
 
-    <script src="./src/browser-core.js?v=20261221-14"></script>
-  <script src="./src/set-tools-core.js?v=20261221-14"></script>
-  <script src="./src/pom-core.js?v=20261221-14"></script>
-  <script src="./src/als-core.js?v=20261221-14"></script>
-  <script src="./src/als-link-core.js?v=20261221-14"></script>
-  <script src="./src/als-dof-core.js?v=20261221-14"></script>
-  <script src="./src/hydra-core.js?v=20261221-14"></script>
-  <script src="./src/ahs-core.js?v=20261221-14"></script>
-  <script src="./src/ahs-link-core.js?v=20261221-14"></script>
-  <script src="./src/subset-report-core.js?v=20261221-14"></script>
-  <script src="./src/mini-sectors-core.js?v=20261221-14"></script>
-  <script src="./src/chromatic-core.js?v=20261221-14"></script>
-  <script src="./src/chromatic-als-core.js?v=20261221-14"></script>
-    <script src="./src/strong-link-core.js?v=20261221-14"></script>
-      <script src="./src/chain-core.js?v=20261221-14"></script>
-  <script src="./src/alc-core.js?v=20261221-14"></script>
-  <script src="./src/ahs-xy-core.js?v=20261221-14"></script>
-  <script src="./src/ahs-dof-core.js?v=20261221-14"></script>
-  <script src="./src/msls-core.js?v=20261221-14"></script>
-    <script src="./src/app-context.js?v=20261221-14"></script>
-    <script src="./src/app-worker-runtime.js?v=20261221-14"></script>
-    <script src="./src/app-generator-runtime.js?v=20261221-14"></script>
-    <script src="./src/app-puzzle-generator.js?v=20261221-14"></script>
-    <script src="./src/app-ocr-assets.js?v=20261221-14"></script>
-    <script src="./src/app-ocr-grid.js?v=20261221-14"></script>
-    <script src="./src/app-ocr-controller.js?v=20261221-14"></script>
-    <script src="./src/app-clipboard.js?v=20261221-14"></script>
-    <script src="./src/app-link-state.js?v=20261221-14"></script>
-    <script src="./src/app-variant-controls.js?v=20261221-14"></script>
-    <script src="./src/app-search-control.js?v=20261221-14"></script>
-    <script src="./src/app-search-result-reset.js?v=20261221-14"></script>
-    <script src="./src/app-history-state.js?v=20261221-14"></script>
-    <script src="./src/app-history-snapshot.js?v=20261221-14"></script>
-    <script src="./src/app-history-restore.js?v=20261221-14"></script>
-    <script src="./src/app-history-cycle.js?v=20261221-14"></script>
-    <script src="./src/app-ui-state.js?v=20261221-14"></script>
-    <script src="./src/app-toggle-ui.js?v=20261221-14"></script>
-    <script src="./src/app-fish-controls.js?v=20261221-14"></script>
-    <script src="./src/app-candidate-controls.js?v=20261221-14"></script>
-    <script src="./src/app-grid-text-view.js?v=20261221-14"></script>
-    <script src="./src/app-form-controls.js?v=20261221-14"></script>
-    <script src="./src/app-candidate-filter.js?v=20261221-14"></script>
-    <script src="./src/app-technique-controls.js?v=20261221-14"></script>
-    <script src="./src/app-input-loader.js?v=20261221-14"></script>
-    <script src="./src/app-puzzle-loader.js?v=20261221-14"></script>
-    <script src="./src/app-basic-events.js?v=20261221-14"></script>
-    <script src="./src/app-ocr-events.js?v=20261221-14"></script>
-    <script src="./src/app-variant-events.js?v=20261221-14"></script>
-    <script src="./src/app-example-events.js?v=20261221-14"></script>
-    <script src="./src/app-board-events.js?v=20261221-14"></script>
-    <script src="./src/app-search-events.js?v=20261221-14"></script>
-    <script src="./src/app-pom-events.js?v=20261221-14"></script>
-    <script src="./src/app-pom-search.js?v=20261221-14"></script>
-    <script src="./src/app-bug-search.js?v=20261221-14"></script>
-    <script src="./src/app-uniqueness-search.js?v=20261221-14"></script>
-    <script src="./src/app-als-events.js?v=20261221-14"></script>
-    <script src="./src/app-als-link-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-events.js?v=20261221-14"></script>
-    <script src="./src/app-msls-events.js?v=20261221-14"></script>
-    <script src="./src/app-strong-link-events.js?v=20261221-14"></script>
-    <script src="./src/app-simple-coloring-events.js?v=20261221-14"></script>
-    <script src="./src/app-multi-coloring-events.js?v=20261221-14"></script>
-    <script src="./src/app-chain-events.js?v=20261221-14"></script>
-    <script src="./src/app-chain-build.js?v=20261221-14"></script>
-    <script src="./src/app-alc-build.js?v=20261221-14"></script>
-    <script src="./src/app-fish-events.js?v=20261221-14"></script>
-    <script src="./src/app-als-xz-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-xz-events.js?v=20261221-14"></script>
-    <script src="./src/app-alc-xz-events.js?v=20261221-14"></script>
-    <script src="./src/app-alc-xy-events.js?v=20261221-14"></script>
-    <script src="./src/app-alc-chain-events.js?v=20261221-14"></script>
-    <script src="./src/app-alc-dof-events.js?v=20261221-14"></script>
-    <script src="./src/app-alc-hydra-build.js?v=20261221-14"></script>
-    <script src="./src/app-alc-hydra-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-xy-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-chain-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-dof-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-dof-build.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-dof-chain-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-dof-chain-build.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-hydra-build.js?v=20261221-14"></script>
-    <script src="./src/app-als-dof-build.js?v=20261221-14"></script>
-    <script src="./src/app-als-dof-chain-build.js?v=20261221-14"></script>
-    <script src="./src/app-als-hydra-build.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-link-build.js?v=20261221-14"></script>
-    <script src="./src/app-als-build.js?v=20261221-14"></script>
-    <script src="./src/app-als-link-build.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-record-build.js?v=20261221-14"></script>
-    <script src="./src/app-strong-link-build.js?v=20261221-14"></script>
-    <script src="./src/app-simple-coloring-build.js?v=20261221-14"></script>
-    <script src="./src/app-three-d-medusa-build.js?v=20261221-14"></script>
-    <script src="./src/app-multi-coloring-build.js?v=20261221-14"></script>
-    <script src="./src/app-three-d-medusa-multi-build.js?v=20261221-14"></script>
-    <script src="./src/app-fish-build.js?v=20261221-14"></script>
-    <script src="./src/app-generic-subset-build.js?v=20261221-14"></script>
-    <script src="./src/app-box-line-build.js?v=20261221-14"></script>
-    <script src="./src/advanced-family-core.js?v=20261221-14"></script>
-    <script src="./src/app-difficulty-data.js?v=20261221-14"></script>
-    <script src="./src/app-rating-data.js?v=20261221-14"></script>
-    <script src="./src/app-rating-runtime.js?v=20261221-14"></script>
-    <script src="./src/app-dof-step.js?v=20261221-14"></script>
-    <script src="./src/app-hydra-step.js?v=20261221-14"></script>
-    <script src="./src/app-player-state.js?v=20261221-14"></script>
-    <script src="./src/app-player-editing.js?v=20261221-14"></script>
-    <script src="./src/app-subset-report-controller.js?v=20261221-14"></script>
-    <script src="./src/app-player-mode.js?v=20261221-14"></script>
-    <script src="./src/app-toy-math.js?v=20261221-14"></script>
-    <script src="./src/app-toy-catalog.js?v=20261221-14"></script>
-    <script src="./src/app-symmetrical-placement.js?v=20261221-14"></script>
-    <script src="./src/exocet-core.js?v=20261221-14"></script>
-    <script src="./src/exocet-msls-core.js?v=20261221-14"></script>
-    <script src="./src/app-exocet-search.js?v=20261221-14"></script>
-    <script src="./src/app-toy-minilex-view.js?v=20261221-14"></script>
-    <script src="./src/app-toy-minilex-controller.js?v=20261221-14"></script>
-    <script src="./src/app-toy-minimizer-view.js?v=20261221-14"></script>
-    <script src="./src/app-toy-automorph-view.js?v=20261221-14"></script>
-    <script src="./src/app-toy-automorph-controller.js?v=20261221-14"></script>
-    <script src="./src/app-toy-minimizer.js?v=20261221-14"></script>
-    <script src="./src/app-toy-minimizer-controller.js?v=20261221-14"></script>
-    <script src="./src/app-toy-controls.js?v=20261221-14"></script>
-    <script src="./src/app-toy-compatibility.js?v=20261221-14"></script>
-    <script src="./src/app-toy-state.js?v=20261221-14"></script>
-    <script src="./src/app-toy-actions.js?v=20261221-14"></script>
-    <script src="./src/app-toy-runtime.js?v=20261221-14"></script>
-    <script src="./src/app-report-selection.js?v=20261221-14"></script>
-    <script src="./src/app-candidate-state.js?v=20261221-14"></script>
-    <script src="./src/app-candidate-visibility.js?v=20261221-14"></script>
-    <script src="./src/app-sector-view.js?v=20261221-14"></script>
-    <script src="./src/app-vantage-view.js?v=20261221-14"></script>
-    <script src="./src/app-rating-scoring.js?v=20261221-14"></script>
-    <script src="./src/app-chain-scoring.js?v=20261221-14"></script>
-    <script src="./src/app-chain-rating.js?v=20261221-14"></script>
-    <script src="./src/app-step-rating.js?v=20261221-14"></script>
-    <script src="./src/app-chain-step.js?v=20261221-14"></script>
-    <script src="./src/app-chain-visual-palette.js?v=20261221-14"></script>
-    <script src="./src/app-chain-visual-model.js?v=20261221-14"></script>
-    <script src="./src/app-chain-visual-geometry.js?v=20261221-14"></script>
-    <script src="./src/app-chain-arc-drawing.js?v=20261221-14"></script>
-    <script src="./src/app-chain-side-box-drawing.js?v=20261221-14"></script>
-    <script src="./src/app-chain-strong-link-drawing.js?v=20261221-14"></script>
-    <script src="./src/app-colouring-model.js?v=20261221-14"></script>
-    <script src="./src/app-colouring-sequence-assignments.js?v=20261221-14"></script>
-    <script src="./src/app-highlight-context.js?v=20261221-14"></script>
-    <script src="./src/app-current-highlights.js?v=20261221-14"></script>
-    <script src="./src/app-analysis-state.js?v=20261221-14"></script>
-    <script src="./src/app-chain-selection.js?v=20261221-14"></script>
-<script src="./src/app-selected-chain-controller.js?v=20261221-14"></script>
-    <script src="./src/app-chain-report-view.js?v=20261221-14"></script>
-<script src="./src/app-chain-search-view.js?v=20261221-14"></script>
-<script src="./src/app-chain-runtime.js?v=20261221-14"></script>
-<script src="./src/app-als-dof-view.js?v=20261221-14"></script>
-<script src="./src/app-hydra-view.js?v=20261221-14"></script>
-<script src="./src/app-search-results-controller.js?v=20261221-14"></script>
-<script src="./src/app-ahs-dof-view.js?v=20261221-14"></script>
-<script src="./src/app-dof-group-view.js?v=20261221-14"></script>
-<script src="./src/app-auxiliary-link-view.js?v=20261221-14"></script>
-<script src="./src/app-auxiliary-record-view.js?v=20261221-14"></script>
-<script src="./src/app-auxiliary-record-controller.js?v=20261221-14"></script>
-<script src="./src/app-strong-link-view.js?v=20261221-14"></script>
-<script src="./src/app-strong-link-report-controller.js?v=20261221-14"></script>
-<script src="./src/app-colouring-report-view.js?v=20261221-14"></script>
-<script src="./src/app-colouring-report-controller.js?v=20261221-14"></script>
-<script src="./src/app-multicoloring-style.js?v=20261221-14"></script>
-<script src="./src/app-multicoloring-text.js?v=20261221-14"></script>
-<script src="./src/app-multicoloring-report-controller.js?v=20261221-14"></script>
-<script src="./src/app-fish-view.js?v=20261221-14"></script>
-<script src="./src/app-fish-report-controller.js?v=20261221-14"></script>
-<script src="./src/app-step-list-view.js?v=20261221-14"></script>
-<script src="./src/app-box-line-report-controller.js?v=20261221-14"></script>
-<script src="./src/app-subset-view.js?v=20261221-14"></script>
-<script src="./src/app-pom-report-view.js?v=20261221-14"></script>
-<script src="./src/app-solution-actions-view.js?v=20261221-14"></script>
-<script src="./src/app-selected-result-steps.js?v=20261221-14"></script>
-<script src="./src/app-highlighted-eureka.js?v=20261221-14"></script>
-<script src="./src/app-highlighted-move.js?v=20261221-14"></script>
-<script src="./src/app-highlighted-move-actions.js?v=20261221-14"></script>
-<script src="./src/app-highlighted-move-selection.js?v=20261221-14"></script>
-<script src="./src/app-panel-navigation-view.js?v=20261221-14"></script>
-<script src="./src/app-grid-view-controller.js?v=20261221-14"></script>
-<script src="./src/app-board-container-view.js?v=20261221-14"></script>
-<script src="./src/app-board-cell-view.js?v=20261221-14"></script>
-<script src="./src/app-board-candidate-view.js?v=20261221-14"></script>
-<script src="./src/app-board-renderer.js?v=20261221-14"></script>
-<script src="./src/app-render-cycle.js?v=20261221-14"></script>
-<script src="./src/app-ocr-scan.js?v=20261221-14"></script>
-<script src="./src/app-history-controls-view.js?v=20261221-14"></script>
-<script src="./src/app-vantage-overlay-drawing.js?v=20261221-14"></script>
-<script src="./src/app-vantage-overlay-renderer.js?v=20261221-14"></script>
-<script src="./src/app-strong-link-overlay-renderer.js?v=20261221-14"></script>
-<script src="./src/app-als-dof-overlay-renderer.js?v=20261221-14"></script>
-<script src="./src/app-colouring-sequence-controls.js?v=20261221-14"></script>
-<script src="./src/app-chain-highlight-builder.js?v=20261221-14"></script>
-<script src="./src/app-board-overlay-view.js?v=20261221-14"></script>
-<script src="./src/app-board-overlay-runtime.js?v=20261221-14"></script>
-<script src="./src/app-board-view-runtime.js?v=20261221-14"></script>
-<script src="./src/app-chain-sector-frame-renderer.js?v=20261221-14"></script>
-<script src="./src/app-chain-overlay-renderer.js?v=20261221-14"></script>
-<script src="./src/app-almost-fish-overlay.js?v=20261221-14"></script>
-<script src="./src/app-run-all.js?v=20261221-14"></script>
-<script src="./src/app-cycle-controls.js?v=20261221-14"></script>
-<script src="./src/app-als-chain-search.js?v=20261221-14"></script>
-<script src="./src/app-chromatic-search.js?v=20261221-14"></script>
-<script src="./src/app-interactive-profile.js?v=20261221-14"></script>
-<script src="./src/app-player-analysis-reset.js?v=20261221-14"></script>
-<script src="./src/app-interactive-search.js?v=20261221-14"></script>
-<script src="./src/app-puzzle-reset.js?v=20261221-14"></script>
-<script src="./src/app-generated-puzzle-rating.js?v=20261221-14"></script>
-<script src="./src/app-player-keyboard.js?v=20261221-14"></script>
-<script src="./src/app-player-interaction.js?v=20261221-14"></script>
-    <script src="./src/app-chain-safety.js?v=20261221-14"></script>
-    <script src="./src/app-solver-ranking.js?v=20261221-14"></script>
-    <script src="./src/app-als-dof-selection.js?v=20261221-14"></script>
-    <script src="./src/app-alc-search.js?v=20261221-14"></script>
-    <script src="./src/app-chain-modifiers.js?v=20261221-14"></script>
-    <script src="./src/app-chain-classification.js?v=20261221-14"></script>
-    <script src="./src/app-chain-naming.js?v=20261221-14"></script>
-    <script src="./src/app-chain-single-digit.js?v=20261221-14"></script>
-    <script src="./src/app-chain-node-analysis.js?v=20261221-14"></script>
-    <script src="./src/app-chain-als-info.js?v=20261221-14"></script>
-    <script src="./src/app-chain-barns-info.js?v=20261221-14"></script>
-    <script src="./src/app-chain-xy-info.js?v=20261221-14"></script>
-    <script src="./src/app-chain-folder-info.js?v=20261221-14"></script>
-    <script src="./src/app-chain-display.js?v=20261221-14"></script>
-    <script src="./src/app-chain-location-dedupe.js?v=20261221-14"></script>
-    <script src="./src/app-chain-folder-x.js?v=20261221-14"></script>
-    <script src="./src/app-chain-folder-wings.js?v=20261221-14"></script>
-    <script src="./src/app-chain-folder-als.js?v=20261221-14"></script>
-    <script src="./src/app-chain-folder-orchestrator.js?v=20261221-14"></script>
-    <script src="./src/app-chain-text.js?v=20261221-14"></script>
-    <script src="./src/app-dof-rating.js?v=20261221-14"></script>
-    <script src="./src/app-rating-aggregation.js?v=20261221-14"></script>
-    <script src="./src/app-rating-view.js?v=20261221-14"></script>
-    <script src="./src/app-solution-log-view.js?v=20261221-14"></script>
-    <script src="./src/app-solution-step-log.js?v=20261221-14"></script>
-    <script src="./src/app-solved-state.js?v=20261221-14"></script>
-    <script src="./src/app-display-names.js?v=20261221-14"></script>
-    <script src="./src/app-pom-view.js?v=20261221-14"></script>
-    <script src="./src/app-promotion-view.js?v=20261221-14"></script>
-    <script src="./src/app-promotion-controller.js?v=20261221-14"></script>
-    <script src="./src/app-elimination-verifier.js?v=20261221-14"></script>
-    <script src="./src/app-cycle-application.js?v=20261221-14"></script>
-    <script src="./src/app-difficulty-info.js?v=20261221-14"></script>
-    <script src="./src/app-variant-settings.js?v=20261221-14"></script>
-    <script src="./src/app-settings-runtime.js?v=20261221-14"></script>
-    <script src="./src/app-msls-view.js?v=20261221-14"></script>
-    <script src="./src/app-msls-search.js?v=20261221-14"></script>
-    <script src="./src/app-colouring-step.js?v=20261221-14"></script>
-    <script src="./src/app-chain-node-limits.js?v=20261221-14"></script>
-    <script src="./src/app-chain-search-options.js?v=20261221-14"></script>
-    <script src="./src/app-chain-search-plan.js?v=20261221-14"></script>
-    <script src="./src/app-solver-phase.js?v=20261221-14"></script>
-    <script src="./src/app-solver-phase-runtime.js?v=20261221-14"></script>
-    <script src="./src/app-solver-direct-phase.js?v=20261221-14"></script>
-    <script src="./src/app-solver-chain-execution.js?v=20261221-14"></script>
-    <script src="./src/app-solver-special-search.js?v=20261221-14"></script>
-    <script src="./src/app-solver-search-config.js?v=20261221-14"></script>
-    <script src="./src/app-solver-dof-ranking.js?v=20261221-14"></script>
-    <script src="./src/app-solver-dof-search.js?v=20261221-14"></script>
-    <script src="./src/app-solver-alc-search.js?v=20261221-14"></script>
-    <script src="./src/app-solver-msls-search.js?v=20261221-14"></script>
-    <script src="./src/app-solver-runner.js?v=20261221-14"></script>
-    <script src="./src/app-solver-hierarchy.js?v=20261221-14"></script>
-    <script src="./src/app-solver-simulation.js?v=20261221-14"></script>
-    <script src="./src/app-phase-builder.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-build.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-hydra-events.js?v=20261221-14"></script>
-    <script src="./src/app-ahs-link-events.js?v=20261221-14"></script>
-    <script src="./src/app-als-xy-events.js?v=20261221-14"></script>
-    <script src="./src/app-als-chain-events.js?v=20261221-14"></script>
-    <script src="./src/app-als-dof-events.js?v=20261221-14"></script>
-    <script src="./src/app-als-dof-chain-events.js?v=20261221-14"></script>
-    <script src="./src/app-als-hydra-events.js?v=20261221-14"></script>
-    <script src="./src/app-subset-events.js?v=20261221-14"></script>
-    <script src="./src/app-copy-events.js?v=20261221-14"></script>
-    <script src="./src/app-solution-events.js?v=20261221-14"></script>
-    <script src="./src/app-toy-events.js?v=20261221-14"></script>
-    <script src="./src/app-chromatic-view.js?v=20261221-14"></script>
-<script src="./src/app-chromatic-report-controller.js?v=20261221-14"></script>
-    <script src="./src/app-chromatic-events.js?v=20261221-14"></script>
-    <script src="./src/app-medusa-simple-coloring-events.js?v=20261221-14"></script>
-    <script src="./src/app-medusa-multi-coloring-events.js?v=20261221-14"></script>
-    <script src="./src/app-diagnostics.js?v=20261221-14"></script>
-    <script src="./src/app.js?v=20261221-14"></script>
+    <script src="./src/browser-core.js?v=20261227-31"></script>
+    <script src="./src/forcing-core.js?v=20261227-31"></script>
+    <script src="./src/imp630-patterns.js?v=20261227-31"></script>
+    <script src="./src/imp630-core.js?v=20261227-31"></script>
+    <script src="./src/memory-chains-core.js?v=20261227-31"></script>
+  <script src="./src/set-tools-core.js?v=20261227-31"></script>
+  <script src="./src/pom-core.js?v=20261227-31"></script>
+  <script src="./src/als-core.js?v=20261227-31"></script>
+  <script src="./src/als-link-core.js?v=20261227-31"></script>
+  <script src="./src/als-dof-core.js?v=20261227-31"></script>
+  <script src="./src/hydra-core.js?v=20261227-31"></script>
+  <script src="./src/ahs-core.js?v=20261227-31"></script>
+  <script src="./src/ahs-link-core.js?v=20261227-31"></script>
+  <script src="./src/subset-report-core.js?v=20261227-31"></script>
+  <script src="./src/mini-sectors-core.js?v=20261227-31"></script>
+  <script src="./src/chromatic-core.js?v=20261227-31"></script>
+  <script src="./src/chromatic-als-core.js?v=20261227-31"></script>
+    <script src="./src/permutation-sign-core.js?v=20261227-31"></script>
+    <script src="./src/parity-link-core.js?v=20261227-31"></script>
+    <script src="./src/fireworks-core.js?v=20261227-31"></script>
+    <script src="./src/fireworks-tuples-core.js?v=20261227-31"></script>
+    <script src="./src/multi-fish-core.js?v=20261227-31"></script>
+    <script src="./src/strong-link-core.js?v=20261227-31"></script>
+      <script src="./src/chain-core.js?v=20261227-31"></script>
+  <script src="./src/alc-core.js?v=20261227-31"></script>
+  <script src="./src/ahs-xy-core.js?v=20261227-31"></script>
+  <script src="./src/ahs-dof-core.js?v=20261227-31"></script>
+  <script src="./src/msls-core.js?v=20261227-31"></script>
+    <script src="./src/app-context.js?v=20261227-31"></script>
+    <script src="./src/app-worker-runtime.js?v=20261227-31"></script>
+    <script src="./src/app-generator-runtime.js?v=20261227-31"></script>
+    <script src="./src/app-puzzle-generator.js?v=20261227-31"></script>
+    <script src="./src/app-ocr-assets.js?v=20261227-31"></script>
+    <script src="./src/app-ocr-grid.js?v=20261227-31"></script>
+    <script src="./src/app-ocr-controller.js?v=20261227-31"></script>
+    <script src="./src/app-clipboard.js?v=20261227-31"></script>
+    <script src="./src/app-link-state.js?v=20261227-31"></script>
+    <script src="./src/app-variant-controls.js?v=20261227-31"></script>
+    <script src="./src/app-search-control.js?v=20261227-31"></script>
+    <script src="./src/app-search-result-reset.js?v=20261227-31"></script>
+    <script src="./src/app-history-state.js?v=20261227-31"></script>
+    <script src="./src/app-history-snapshot.js?v=20261227-31"></script>
+    <script src="./src/app-history-restore.js?v=20261227-31"></script>
+    <script src="./src/app-history-cycle.js?v=20261227-31"></script>
+    <script src="./src/app-ui-state.js?v=20261227-31"></script>
+    <script src="./src/app-toggle-ui.js?v=20261227-31"></script>
+    <script src="./src/app-fish-controls.js?v=20261227-31"></script>
+    <script src="./src/app-candidate-controls.js?v=20261227-31"></script>
+    <script src="./src/app-grid-text-view.js?v=20261227-31"></script>
+    <script src="./src/app-form-controls.js?v=20261227-31"></script>
+    <script src="./src/app-candidate-filter.js?v=20261227-31"></script>
+    <script src="./src/app-technique-controls.js?v=20261227-31"></script>
+    <script src="./src/app-input-loader.js?v=20261227-31"></script>
+    <script src="./src/app-puzzle-loader.js?v=20261227-31"></script>
+    <script src="./src/app-basic-events.js?v=20261227-31"></script>
+    <script src="./src/app-ocr-events.js?v=20261227-31"></script>
+    <script src="./src/app-variant-events.js?v=20261227-31"></script>
+    <script src="./src/app-example-events.js?v=20261227-31"></script>
+    <script src="./src/app-board-events.js?v=20261227-31"></script>
+    <script src="./src/app-search-events.js?v=20261227-31"></script>
+    <script src="./src/app-pom-events.js?v=20261227-31"></script>
+    <script src="./src/app-pom-search.js?v=20261227-31"></script>
+    <script src="./src/app-bug-search.js?v=20261227-31"></script>
+    <script src="./src/app-uniqueness-search.js?v=20261227-31"></script>
+    <script src="./src/app-als-events.js?v=20261227-31"></script>
+    <script src="./src/app-als-link-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-events.js?v=20261227-31"></script>
+    <script src="./src/app-msls-events.js?v=20261227-31"></script>
+    <script src="./src/app-strong-link-events.js?v=20261227-31"></script>
+    <script src="./src/app-simple-coloring-events.js?v=20261227-31"></script>
+    <script src="./src/app-multi-coloring-events.js?v=20261227-31"></script>
+    <script src="./src/app-chain-events.js?v=20261227-31"></script>
+    <script src="./src/app-chain-build.js?v=20261227-31"></script>
+    <script src="./src/app-alc-build.js?v=20261227-31"></script>
+    <script src="./src/app-fish-events.js?v=20261227-31"></script>
+    <script src="./src/app-als-xz-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-xz-events.js?v=20261227-31"></script>
+    <script src="./src/app-alc-xz-events.js?v=20261227-31"></script>
+    <script src="./src/app-alc-xy-events.js?v=20261227-31"></script>
+    <script src="./src/app-alc-chain-events.js?v=20261227-31"></script>
+    <script src="./src/app-alc-dof-events.js?v=20261227-31"></script>
+    <script src="./src/app-alc-hydra-build.js?v=20261227-31"></script>
+    <script src="./src/app-alc-hydra-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-xy-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-chain-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-dof-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-dof-build.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-dof-chain-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-dof-chain-build.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-hydra-build.js?v=20261227-31"></script>
+    <script src="./src/app-als-dof-build.js?v=20261227-31"></script>
+    <script src="./src/app-als-dof-chain-build.js?v=20261227-31"></script>
+    <script src="./src/app-als-hydra-build.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-link-build.js?v=20261227-31"></script>
+    <script src="./src/app-als-build.js?v=20261227-31"></script>
+    <script src="./src/app-als-link-build.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-record-build.js?v=20261227-31"></script>
+    <script src="./src/app-strong-link-build.js?v=20261227-31"></script>
+    <script src="./src/app-simple-coloring-build.js?v=20261227-31"></script>
+    <script src="./src/app-three-d-medusa-build.js?v=20261227-31"></script>
+    <script src="./src/app-multi-coloring-build.js?v=20261227-31"></script>
+    <script src="./src/app-three-d-medusa-multi-build.js?v=20261227-31"></script>
+    <script src="./src/app-fish-build.js?v=20261227-31"></script>
+    <script src="./src/app-generic-subset-build.js?v=20261227-31"></script>
+    <script src="./src/app-box-line-build.js?v=20261227-31"></script>
+    <script src="./src/advanced-family-core.js?v=20261227-31"></script>
+    <script src="./src/app-difficulty-data.js?v=20261227-31"></script>
+    <script src="./src/app-rating-data.js?v=20261227-31"></script>
+    <script src="./src/app-rating-runtime.js?v=20261227-31"></script>
+    <script src="./src/app-dof-step.js?v=20261227-31"></script>
+    <script src="./src/app-hydra-step.js?v=20261227-31"></script>
+    <script src="./src/app-player-state.js?v=20261227-31"></script>
+    <script src="./src/app-player-editing.js?v=20261227-31"></script>
+    <script src="./src/app-subset-report-controller.js?v=20261227-31"></script>
+    <script src="./src/app-player-mode.js?v=20261227-31"></script>
+    <script src="./src/app-toy-math.js?v=20261227-31"></script>
+    <script src="./src/app-toy-catalog.js?v=20261227-31"></script>
+    <script src="./src/app-symmetrical-placement.js?v=20261227-31"></script>
+    <script src="./src/exocet-core.js?v=20261227-31"></script>
+    <script src="./src/exocet-msls-core.js?v=20261227-31"></script>
+    <script src="./src/app-exocet-search.js?v=20261227-31"></script>
+    <script src="./src/app-toy-minilex-view.js?v=20261227-31"></script>
+    <script src="./src/app-toy-minilex-controller.js?v=20261227-31"></script>
+    <script src="./src/app-toy-minimizer-view.js?v=20261227-31"></script>
+    <script src="./src/app-toy-automorph-view.js?v=20261227-31"></script>
+    <script src="./src/app-toy-automorph-controller.js?v=20261227-31"></script>
+    <script src="./src/app-toy-minimizer.js?v=20261227-31"></script>
+    <script src="./src/app-toy-minimizer-controller.js?v=20261227-31"></script>
+    <script src="./src/app-toy-controls.js?v=20261227-31"></script>
+    <script src="./src/app-toy-compatibility.js?v=20261227-31"></script>
+    <script src="./src/app-toy-state.js?v=20261227-31"></script>
+    <script src="./src/app-toy-actions.js?v=20261227-31"></script>
+    <script src="./src/app-toy-runtime.js?v=20261227-31"></script>
+    <script src="./src/app-report-selection.js?v=20261227-31"></script>
+    <script src="./src/app-candidate-state.js?v=20261227-31"></script>
+    <script src="./src/app-candidate-visibility.js?v=20261227-31"></script>
+    <script src="./src/app-sector-view.js?v=20261227-31"></script>
+    <script src="./src/app-vantage-view.js?v=20261227-31"></script>
+    <script src="./src/app-rating-scoring.js?v=20261227-31"></script>
+    <script src="./src/app-chain-scoring.js?v=20261227-31"></script>
+    <script src="./src/app-chain-rating.js?v=20261227-31"></script>
+    <script src="./src/app-step-rating.js?v=20261227-31"></script>
+    <script src="./src/app-chain-step.js?v=20261227-31"></script>
+    <script src="./src/app-chain-visual-palette.js?v=20261227-31"></script>
+    <script src="./src/app-chain-visual-model.js?v=20261227-31"></script>
+    <script src="./src/app-chain-visual-geometry.js?v=20261227-31"></script>
+    <script src="./src/app-chain-arc-drawing.js?v=20261227-31"></script>
+    <script src="./src/app-chain-side-box-drawing.js?v=20261227-31"></script>
+    <script src="./src/app-chain-strong-link-drawing.js?v=20261227-31"></script>
+    <script src="./src/app-colouring-model.js?v=20261227-31"></script>
+    <script src="./src/app-colouring-sequence-assignments.js?v=20261227-31"></script>
+    <script src="./src/app-highlight-context.js?v=20261227-31"></script>
+    <script src="./src/app-current-highlights.js?v=20261227-31"></script>
+    <script src="./src/app-analysis-state.js?v=20261227-31"></script>
+    <script src="./src/app-chain-selection.js?v=20261227-31"></script>
+<script src="./src/app-selected-chain-controller.js?v=20261227-31"></script>
+    <script src="./src/app-chain-report-view.js?v=20261227-31"></script>
+<script src="./src/app-chain-search-view.js?v=20261227-31"></script>
+<script src="./src/app-chain-runtime.js?v=20261227-31"></script>
+<script src="./src/app-als-dof-view.js?v=20261227-31"></script>
+<script src="./src/app-hydra-view.js?v=20261227-31"></script>
+<script src="./src/app-search-results-controller.js?v=20261227-31"></script>
+<script src="./src/app-ahs-dof-view.js?v=20261227-31"></script>
+<script src="./src/app-dof-group-view.js?v=20261227-31"></script>
+<script src="./src/app-auxiliary-link-view.js?v=20261227-31"></script>
+<script src="./src/app-auxiliary-record-view.js?v=20261227-31"></script>
+<script src="./src/app-auxiliary-record-controller.js?v=20261227-31"></script>
+<script src="./src/app-strong-link-view.js?v=20261227-31"></script>
+<script src="./src/app-strong-link-report-controller.js?v=20261227-31"></script>
+<script src="./src/app-colouring-report-view.js?v=20261227-31"></script>
+<script src="./src/app-colouring-report-controller.js?v=20261227-31"></script>
+<script src="./src/app-multicoloring-style.js?v=20261227-31"></script>
+<script src="./src/app-multicoloring-text.js?v=20261227-31"></script>
+<script src="./src/app-multicoloring-report-controller.js?v=20261227-31"></script>
+<script src="./src/app-fish-view.js?v=20261227-31"></script>
+<script src="./src/app-fish-report-controller.js?v=20261227-31"></script>
+<script src="./src/app-step-list-view.js?v=20261227-31"></script>
+<script src="./src/app-box-line-report-controller.js?v=20261227-31"></script>
+<script src="./src/app-subset-view.js?v=20261227-31"></script>
+<script src="./src/app-pom-report-view.js?v=20261227-31"></script>
+<script src="./src/app-solution-actions-view.js?v=20261227-31"></script>
+<script src="./src/app-selected-result-steps.js?v=20261227-31"></script>
+<script src="./src/app-highlighted-eureka.js?v=20261227-31"></script>
+<script src="./src/app-highlighted-move.js?v=20261227-31"></script>
+<script src="./src/app-highlighted-move-actions.js?v=20261227-31"></script>
+<script src="./src/app-highlighted-move-selection.js?v=20261227-31"></script>
+<script src="./src/app-panel-navigation-view.js?v=20261227-31"></script>
+<script src="./src/app-grid-view-controller.js?v=20261227-31"></script>
+<script src="./src/app-board-container-view.js?v=20261227-31"></script>
+<script src="./src/app-board-cell-view.js?v=20261227-31"></script>
+<script src="./src/app-board-candidate-view.js?v=20261227-31"></script>
+<script src="./src/app-board-renderer.js?v=20261227-31"></script>
+<script src="./src/app-render-cycle.js?v=20261227-31"></script>
+<script src="./src/app-ocr-scan.js?v=20261227-31"></script>
+<script src="./src/app-history-controls-view.js?v=20261227-31"></script>
+<script src="./src/app-vantage-overlay-drawing.js?v=20261227-31"></script>
+<script src="./src/app-vantage-overlay-renderer.js?v=20261227-31"></script>
+<script src="./src/app-strong-link-overlay-renderer.js?v=20261227-31"></script>
+<script src="./src/app-als-dof-overlay-renderer.js?v=20261227-31"></script>
+<script src="./src/app-colouring-sequence-controls.js?v=20261227-31"></script>
+<script src="./src/app-chain-highlight-builder.js?v=20261227-31"></script>
+<script src="./src/app-board-overlay-view.js?v=20261227-31"></script>
+<script src="./src/app-board-overlay-runtime.js?v=20261227-31"></script>
+<script src="./src/app-board-view-runtime.js?v=20261227-31"></script>
+<script src="./src/app-chain-sector-frame-renderer.js?v=20261227-31"></script>
+<script src="./src/app-chain-overlay-renderer.js?v=20261227-31"></script>
+<script src="./src/app-almost-fish-overlay.js?v=20261227-31"></script>
+<script src="./src/app-run-all.js?v=20261227-31"></script>
+<script src="./src/app-cycle-controls.js?v=20261227-31"></script>
+<script src="./src/app-als-chain-search.js?v=20261227-31"></script>
+<script src="./src/app-chromatic-search.js?v=20261227-31"></script>
+<script src="./src/app-interactive-profile.js?v=20261227-31"></script>
+<script src="./src/app-player-analysis-reset.js?v=20261227-31"></script>
+<script src="./src/app-interactive-search.js?v=20261227-31"></script>
+<script src="./src/app-puzzle-reset.js?v=20261227-31"></script>
+<script src="./src/app-generated-puzzle-rating.js?v=20261227-31"></script>
+<script src="./src/app-player-keyboard.js?v=20261227-31"></script>
+<script src="./src/app-player-interaction.js?v=20261227-31"></script>
+    <script src="./src/app-chain-safety.js?v=20261227-31"></script>
+    <script src="./src/app-solver-ranking.js?v=20261227-31"></script>
+    <script src="./src/app-als-dof-selection.js?v=20261227-31"></script>
+    <script src="./src/app-alc-search.js?v=20261227-31"></script>
+    <script src="./src/app-chain-modifiers.js?v=20261227-31"></script>
+    <script src="./src/app-chain-classification.js?v=20261227-31"></script>
+    <script src="./src/app-chain-naming.js?v=20261227-31"></script>
+    <script src="./src/app-chain-single-digit.js?v=20261227-31"></script>
+    <script src="./src/app-chain-node-analysis.js?v=20261227-31"></script>
+    <script src="./src/app-chain-als-info.js?v=20261227-31"></script>
+    <script src="./src/app-chain-barns-info.js?v=20261227-31"></script>
+    <script src="./src/app-chain-xy-info.js?v=20261227-31"></script>
+    <script src="./src/app-chain-folder-info.js?v=20261227-31"></script>
+    <script src="./src/app-chain-display.js?v=20261227-31"></script>
+    <script src="./src/app-chain-location-dedupe.js?v=20261227-31"></script>
+    <script src="./src/app-chain-folder-x.js?v=20261227-31"></script>
+    <script src="./src/app-chain-folder-wings.js?v=20261227-31"></script>
+    <script src="./src/app-chain-folder-als.js?v=20261227-31"></script>
+    <script src="./src/app-chain-folder-orchestrator.js?v=20261227-31"></script>
+    <script src="./src/app-chain-text.js?v=20261227-31"></script>
+    <script src="./src/app-dof-rating.js?v=20261227-31"></script>
+    <script src="./src/app-rating-aggregation.js?v=20261227-31"></script>
+    <script src="./src/app-rating-view.js?v=20261227-31"></script>
+    <script src="./src/app-solution-log-view.js?v=20261227-31"></script>
+    <script src="./src/app-solution-step-log.js?v=20261227-31"></script>
+    <script src="./src/app-solved-state.js?v=20261227-31"></script>
+    <script src="./src/app-display-names.js?v=20261227-31"></script>
+    <script src="./src/app-pom-view.js?v=20261227-31"></script>
+    <script src="./src/app-promotion-view.js?v=20261227-31"></script>
+    <script src="./src/app-promotion-controller.js?v=20261227-31"></script>
+    <script src="./src/app-elimination-verifier.js?v=20261227-31"></script>
+    <script src="./src/app-cycle-application.js?v=20261227-31"></script>
+    <script src="./src/app-difficulty-info.js?v=20261227-31"></script>
+    <script src="./src/app-variant-settings.js?v=20261227-31"></script>
+    <script src="./src/app-settings-runtime.js?v=20261227-31"></script>
+    <script src="./src/app-msls-view.js?v=20261227-31"></script>
+    <script src="./src/app-msls-search.js?v=20261227-31"></script>
+    <script src="./src/app-colouring-step.js?v=20261227-31"></script>
+    <script src="./src/app-chain-node-limits.js?v=20261227-31"></script>
+    <script src="./src/app-chain-search-options.js?v=20261227-31"></script>
+    <script src="./src/app-chain-search-plan.js?v=20261227-31"></script>
+    <script src="./src/app-solver-phase.js?v=20261227-31"></script>
+    <script src="./src/app-solver-phase-runtime.js?v=20261227-31"></script>
+    <script src="./src/app-solver-direct-phase.js?v=20261227-31"></script>
+    <script src="./src/app-solver-chain-execution.js?v=20261227-31"></script>
+    <script src="./src/app-solver-special-search.js?v=20261227-31"></script>
+    <script src="./src/app-solver-search-config.js?v=20261227-31"></script>
+    <script src="./src/app-solver-dof-ranking.js?v=20261227-31"></script>
+    <script src="./src/app-solver-dof-search.js?v=20261227-31"></script>
+    <script src="./src/app-solver-alc-search.js?v=20261227-31"></script>
+    <script src="./src/app-solver-msls-search.js?v=20261227-31"></script>
+    <script src="./src/app-solver-runner.js?v=20261227-31"></script>
+    <script src="./src/app-solver-hierarchy.js?v=20261227-31"></script>
+    <script src="./src/app-solver-simulation.js?v=20261227-31"></script>
+    <script src="./src/app-phase-builder.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-build.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-hydra-events.js?v=20261227-31"></script>
+    <script src="./src/app-ahs-link-events.js?v=20261227-31"></script>
+    <script src="./src/app-als-xy-events.js?v=20261227-31"></script>
+    <script src="./src/app-als-chain-events.js?v=20261227-31"></script>
+    <script src="./src/app-als-dof-events.js?v=20261227-31"></script>
+    <script src="./src/app-als-dof-chain-events.js?v=20261227-31"></script>
+    <script src="./src/app-als-hydra-events.js?v=20261227-31"></script>
+    <script src="./src/app-subset-events.js?v=20261227-31"></script>
+    <script src="./src/app-copy-events.js?v=20261227-31"></script>
+    <script src="./src/app-solution-events.js?v=20261227-31"></script>
+    <script src="./src/app-toy-events.js?v=20261227-31"></script>
+    <script src="./src/app-chromatic-view.js?v=20261227-31"></script>
+<script src="./src/app-chromatic-report-controller.js?v=20261227-31"></script>
+    <script src="./src/app-chromatic-events.js?v=20261227-31"></script>
+    <script src="./src/app-medusa-simple-coloring-events.js?v=20261227-31"></script>
+    <script src="./src/app-medusa-multi-coloring-events.js?v=20261227-31"></script>
+    <script src="./src/app-diagnostics.js?v=20261227-31"></script>
+    <script src="./src/app-size2-parity.js?v=20261227-31"></script>
+    <script src="./src/app-large-parity.js?v=20261227-31"></script>
+    <script src="./src/app-permutation-parity.js?v=20261227-31"></script>
+    <script src="./src/app-anti-sym.js?v=20261227-31"></script>
+    <script src="./src/app-fireworks.js?v=20261227-31"></script>
+    <script src="./src/app.js?v=20261227-31"></script>
 </body>
 </html>

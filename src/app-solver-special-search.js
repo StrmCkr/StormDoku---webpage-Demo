@@ -14,11 +14,14 @@
     isHigherPriorityMove,
     runSearchWorker,
     isHydraEnabled,
+    isFamilyHydraEnabled = () => true,
+    getFamilyHydraOptions = () => ({}),
     getHydraMaxDigits,
     getHydraMaxAuxiliary,
     getHydraMaxResults,
     setChromaticReport,
     setAlsHydraReport,
+    setFamilyHydraReport = (family, report, index) => setAlsHydraReport(report, index),
   }) {
     function bestChromaticMove(report, phase, profile) {
       let best = null;
@@ -47,7 +50,7 @@
         if (!best || score < best.score) best = { step, score, index };
       }
       if (!best) return null;
-      setAlsHydraReport(report, best.index);
+      setFamilyHydraReport(phase.family || 'ALS', report, best.index);
       return { step: best.step, chain: null };
     }
 
@@ -74,10 +77,12 @@
     }
 
     async function findSolverAlsHydraMoveInWorker(candidateGrid, phase, profile, budget) {
-      if (!isHydraEnabled()) return null;
+      const family = phase.family || 'ALS';
+      if (family === 'ALS' ? !isHydraEnabled() : !isFamilyHydraEnabled(family)) return null;
       const configuredDigits = Number(profile?.alsMaxDigits);
       const configuredAuxiliary = Number(profile?.alsMaxAuxiliary);
-      const report = await runSearchWorker('hydra-als-dof', {
+      const familyOptions = getFamilyHydraOptions(family);
+      const report = await runSearchWorker(`hydra-${family.toLowerCase()}-dof`, {
         candidateGrid,
         maxDigits: Math.min(9, Math.max(2,
           Number.isInteger(configuredDigits) && configuredDigits > 0
@@ -91,11 +96,16 @@
         strongLinkTypes: [0, 1, 2, 3, 4],
         includeHydra: true,
         includeAhs: true,
+        maxAhsCells: 9,
+        maxDof: 3,
+        ...familyOptions,
       }, { diagnosticPhase: phase.name });
       return bestAlsHydraMove(candidateGrid, report, phase, profile);
     }
 
     function findSolverAlsHydraMove(candidateGrid, phase, profile, budget) {
+      // AHS and mixed ALC branches use the dedicated worker inventory.
+      if (phase.family && phase.family !== 'ALS') return null;
       if (!isHydraEnabled()) return null;
       const maxDigits = Math.min(9, Math.max(2,
         Number(profile?.alsMaxDigits) || Number(getHydraMaxDigits()) || 5));
@@ -114,6 +124,7 @@
         strictSingleCommon: true,
       });
       const ahsList = core.ahsConstructor(candidateGrid, {
+        includeComposite: true,
         maxSize: Math.max(1, maxDigits - 1),
         maxSizeFox: Math.max(1, maxDigits - 1),
       });
@@ -137,6 +148,7 @@
           ahsList,
           ahsLinkSet,
           includeAhs: true,
+          includeAlmostMsls: false,
           collectAlsBranches: true,
           maxAlsBranches: maxParticipants,
           strongLinkTypes,

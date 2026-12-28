@@ -78,6 +78,7 @@
     const strongLinkOverlayRenderer = appNamespace.strongLinkOverlayRenderer.create({
       boardEl,
       documentRef,
+      drawAlmostFishOverlay,
       drawSideDigitBoxes,
       groupedAnchorPair,
       drawArc,

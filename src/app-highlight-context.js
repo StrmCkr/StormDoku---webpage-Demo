@@ -49,6 +49,10 @@
     const rawFins = new Set(activeStep?.fins || []);
     const endofins = new Set(activeStep?.endofins || activeStep?.endoFins || []);
     const patternDigits = new Set(activeStep?.digits || []);
+    const multiFishTruthAtoms = new Set(activeStep?.multiFishTruthAtoms || []);
+    const multiFishCoverAtoms = new Set(activeStep?.multiFishCoverAtoms || []);
+    const fireworksMarks = new Set(activeStep?.fireworksMarks || []);
+    const fireworkIntersectionAtoms = new Set(activeStep?.fireworkIntersectionAtoms || []);
     const externalGuardAtoms = new Set(activeStep?.externalGuardAtoms || []);
     const uniquenessForcingOnAtoms = new Set(activeStep?.uniquenessForcingOnAtoms || []);
     const uniquenessForcingOffAtoms = new Set(activeStep?.uniquenessForcingOffAtoms || []);
@@ -82,7 +86,7 @@
     const fishTripleCover = new Set(activeStep?.triCovered || []);
     const isFish = ['fish', 'pointing', 'claiming', 'box-line-fish', 'non-consecutive-line', 'non-consecutive-eri']
       .includes(activeStep?.tech);
-    const isSubset = !!activeStep && activeStep.tech !== 'chain' && !activeStep.symmetryPreview && !activeStep.exocetPreview && !isFish && !chromaticRecord && !variantXor;
+    const isSubset = !!activeStep && activeStep.tech !== 'chain' && activeStep.tech !== 'multi-fish' && !activeStep.symmetryPreview && !activeStep.exocetPreview && !isFish && !chromaticRecord && !variantXor;
     const isHiddenSubset = !!activeStep && activeStep.tech.startsWith('hidden-');
     return {
       removedMarks,
@@ -98,6 +102,10 @@
       fins,
       endofins,
       patternDigits,
+      multiFishTruthAtoms,
+      multiFishCoverAtoms,
+      fireworksMarks,
+      fireworkIntersectionAtoms,
       externalGuardAtoms,
       uniquenessForcingOnAtoms,
       uniquenessForcingOffAtoms,
@@ -255,7 +263,12 @@
     const alsDofStyleByAtom = new Map();
     if (alsDofRecord) {
       const auxiliary = alsDofRecord.auxiliary || [];
-      const nodes = [
+      const nodes = alsDofRecord.mode === 'hydra' && alsDofRecord.baseNodes
+        ? [...alsDofRecord.baseNodes, ...(alsDofRecord.proofNodes || [])]
+          .filter(node => node.family !== 'CLAUSE')
+          .filter((node, index, all) => all.findIndex(other => other.family === node.family && other.id === node.id) === index)
+          .map((node, index) => ({ node, color: alsColorAtFn(index) }))
+        : [
         { node: alsDofRecord.primaryA, color: alsColorAtFn(0) },
         ...auxiliary.map((node, index) => ({ node, color: alsColorAtFn(index + 1) })),
         ...(alsDofRecord.primaryC

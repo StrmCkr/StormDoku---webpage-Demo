@@ -283,6 +283,7 @@
     const minCoverSectors=Math.max(1,Math.min(maxCoverSectors,options.minCoverSectors ?? 1));
     let states=0, truncated=false;
     function budget() {
+      if (options.shouldStop?.()) { truncated=true; return false; }
       if (states >= maxStates || results.length >= maxResults) { truncated=true; return false; }
       states++; return true;
     }
@@ -347,6 +348,10 @@
     }
     function record(cells, covers) {
       if (covers.length>maxLinks) return;
+      if (options.onStructure) {
+        options.onStructure(cells, covers);
+        if (options.structuresOnly) return;
+      }
       const result=evaluate(grid,cells,covers,searchData);
       if (!result || covers.length - cells.length > maxK) return;
       const componentMatches = matchComponents(cells, covers, componentIndex);
@@ -689,6 +694,91 @@
     return {...report, results:report.results.map(result=>({...result, model:'MS-AHS'}))};
   }
   core.findMsls=findMsls;
+  // A spare cover seat gives an XOR only when every possible truth is
+  // accounted for exactly once, apart from the single surplus contribution.
+  function almostMslsXor(input, cells, covers) {
+    syncHouses();
+    const raw=Array.isArray(input[0]?.[0]) ? input.flat() : input;
+    if (!Array.isArray(raw) || raw.length!==81 || !cells.length
+      || new Set(cells).size!==cells.length || covers.length!==cells.length+1
+      || new Set(covers.map(c=>c.house+':'+c.digit)).size!==covers.length
+      || cells.some(id=>!Number.isInteger(id)||id<0||id>=81||raw[id].length<2)
+      || covers.some(c=>!houses[c.house]||!Number.isInteger(c.digit)||c.digit<1||c.digit>9
+        || houses[c.house].some(id=>raw[id].length===1 && raw[id][0]===c.digit))) return null;
+    const base=new Set(cells), overlap=[], escape=[];
+    for(let id=0;id<81;id++) {
+      if(raw[id].length<2) continue;
+      for(const digit of raw[id]) {
+        const n=covers.filter(c=>c.digit===digit && houses[c.house].includes(id)).length;
+        if(base.has(id)) {
+          if(n<1 || n>2) return null;
+          if(n===2) overlap.push({cell:id,digit});
+        } else {
+          if(n>1) return null;
+          if(n===1) escape.push({cell:id,digit});
+        }
+      }
+    }
+    // The chain walker currently represents each side with a single digit.
+    if(!overlap.length || !escape.length || new Set(overlap.map(a=>a.digit)).size!==1
+      || new Set(escape.map(a=>a.digit)).size!==1) return null;
+    return {kind:'almost-msls', baseCells:[...cells], covers:covers.map(c=>({...c,
+      cells:houses[c.house].filter(id=>raw[id].length>1 && raw[id].includes(c.digit))})),
+      overlap, escape};
+  }
+  core.verifyAlmostMslsXor=almostMslsXor;
+  core.findAlmostMslsXors=(grid, options={})=>{
+    syncHouses();
+    const links=[], seen=new Set(), seeds=[];
+    const add=cells=>{
+      const key=[...cells].sort((a,b)=>a-b).join(',');
+      if(cells.length>=2 && cells.length<=12 && !seen.has(key)) { seen.add(key); seeds.push(cells); }
+    };
+    for(const cells of options.baseCellSets || []) add(cells);
+    const als=options.alsList || core.alsConstructor?.(grid,{maxSizeDOF:3,maxSizeFox:4,searchLimit:true}) || [];
+    const ahs=options.ahsList || core.ahsConstructor?.(grid,{maxSize:4,maxSizeFox:4}) || [];
+    for(let i=0;i<Math.min(160,Math.max(als.length,ahs.length));i++) {
+      if(als[i]) add(als[i].alsAllCells || als[i].cells || []);
+      if(ahs[i]) add(ahs[i].ahsAllCells || ahs[i].cells || []);
+    }
+    // Include small sector intersections, including non-ALS cell sets.
+    const raw=Array.isArray(grid[0]?.[0]) ? grid.flat() : grid;
+    for(const unit of houses) {
+      const live=unit.filter(id=>raw[id].length>1);
+      if(live.length<=12) add(live);
+    }
+    const keys=new Set(), limit=Math.max(1,Math.min(200,options.maxLinks || 80));
+    let examined=0, proposals=0;
+    findMsls(grid,{baseCellSets:seeds.slice(0,512),maxCells:12,maxLinks:13,maxK:1,
+      maxStates:12000,maxResults:1,structuresOnly:true,
+      shouldStop:()=>links.length>=limit || examined>=1000 || proposals>=5000,
+      onStructure:(cells,covers)=>{
+        examined++;
+        const accept=trial=>{
+          if(++proposals>5000 || links.length>=limit) return;
+          const proof=almostMslsXor(grid,cells,trial);
+          if(!proof) return;
+          const key=[proof.overlap,proof.escape].map(a=>a.map(x=>x.cell+':'+x.digit).sort().join(',')).sort().join('|');
+          if(keys.has(key)) return;
+          keys.add(key); links.push(proof);
+        };
+        if(covers.length===cells.length+1) accept(covers);
+        if(covers.length!==cells.length) return;
+        const existing=new Set(covers.map(c=>c.house+':'+c.digit)), extra=new Map();
+        for(const id of cells) for(const digit of raw[id]) {
+          if(!covers.some(c=>c.digit===digit && houses[c.house].includes(id))) continue;
+          for(const house of cellHouses[id]) {
+            const key=house+':'+digit;
+            if(!existing.has(key)) extra.set(key,{house,digit});
+          }
+        }
+        for(const seat of extra.values()) {
+          if(proposals>=5000 || links.length>=limit) break;
+          accept([...covers,seat]);
+        }
+      }});
+    return links;
+  };
   core.findMslsHidden=findMslsHidden;
   core.findMsAhs=findMsAhs;
   core.formatMsls=formatMsls;

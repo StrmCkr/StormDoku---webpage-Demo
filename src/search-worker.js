@@ -4,45 +4,62 @@
  * the page and returns structured-cloneable search results to the UI thread.
  */
 importScripts(
-  './browser-core.js?v=20261221-14',
-  './set-tools-core.js?v=20261221-14',
-  './pom-core.js?v=20261221-14',
-  './als-core.js?v=20261221-14',
-  './als-dof-core.js?v=20261221-14',
-  './hydra-core.js?v=20261221-14',
-  './als-link-core.js?v=20261221-14',
-  './ahs-core.js?v=20261221-14',
-  './ahs-link-core.js?v=20261221-14',
-  './subset-report-core.js?v=20261221-14',
-  './mini-sectors-core.js?v=20261221-14',
-  './strong-link-core.js?v=20261221-14',
-  './chain-core.js?v=20261221-14',
-  './alc-core.js?v=20261221-14',
-  './ahs-xy-core.js?v=20261221-14',
-  './ahs-dof-core.js?v=20261221-14',
-  './msls-core.js?v=20261221-14',
-  './chromatic-core.js?v=20261221-14',
-  './chromatic-als-core.js?v=20261221-14',
-  './guardian-seat-certificate.js?v=20261221-14',
-  './uniqueness-core.js?v=20261221-14',
-  './bug-core.js?v=20261221-14',
-  './mug-core.js?v=20261221-14',
-  './bug-types-core.js?v=20261221-14',
-  './reverse-bug-core.js?v=20261221-14',
-  './reverse-bug-lite-core.js?v=20261221-14',
-  './reverse-bug-types-core.js?v=20261221-14',
-  './qiu-deadly-pattern-core.js?v=20261221-14',
-  './ucc-catalogue-data.js?v=20261221-14',
-  './ucc-catalogue-level-index.js?v=20261221-14',
-  './ucc-core.js?v=20261221-14',
-  './app-toy-math.js?v=20261221-14',
-  './app-toy-catalog.js?v=20261221-14',
-  './app-toy-compatibility.js?v=20261221-14',
-  './app-symmetrical-placement.js?v=20261221-14',
-  './exocet-core.js?v=20261221-14',
-  './exocet-alc-dof-test-core.js?v=20261221-14',
-  './exocet-msls-core.js?v=20261221-14',
-  './advanced-family-core.js?v=20261221-14',
+  './browser-core.js?v=20261227-31',
+  './forcing-core.js?v=20261227-31',
+  './imp630-patterns.js?v=20261227-31',
+  './imp630-core.js?v=20261227-31',
+  './memory-chains-core.js?v=20261227-31',
+  './multi-fish-core.js?v=20261227-31',
+  './set-tools-core.js?v=20261227-31',
+  './pom-core.js?v=20261227-31',
+  './als-core.js?v=20261227-31',
+  './als-dof-core.js?v=20261227-31',
+  './hydra-core.js?v=20261227-31',
+  './als-link-core.js?v=20261227-31',
+  './ahs-core.js?v=20261227-31',
+  './ahs-link-core.js?v=20261227-31',
+  './subset-report-core.js?v=20261227-31',
+  './mini-sectors-core.js?v=20261227-31',
+  './permutation-sign-core.js?v=20261227-31',
+  './parity-report-core.js?v=20261227-31',
+  './parity-link-core.js?v=20261227-31',
+  './fireworks-core.js?v=20261227-31',
+  './fireworks-tuples-core.js?v=20261227-31',
+  './strong-link-core.js?v=20261227-31',
+  './chain-core.js?v=20261227-31',
+  './alc-core.js?v=20261227-31',
+  './ahs-xy-core.js?v=20261227-31',
+  './ahs-dof-core.js?v=20261227-31',
+  './msls-core.js?v=20261227-31',
+  './chromatic-core.js?v=20261227-31',
+  './chromatic-als-core.js?v=20261227-31',
+  './guardian-seat-certificate.js?v=20261227-31',
+  './uniqueness-core.js?v=20261227-31',
+  './bug-core.js?v=20261227-31',
+  './mug-core.js?v=20261227-31',
+  './bug-types-core.js?v=20261227-31',
+  './reverse-bug-core.js?v=20261227-31',
+  './reverse-bug-lite-core.js?v=20261227-31',
+  './reverse-bug-types-core.js?v=20261227-31',
+  './qiu-deadly-pattern-core.js?v=20261227-31',
+  './ucc-catalogue-data.js?v=20261227-31',
+  './ucc-catalogue-level-index.js?v=20261227-31',
+  './ucc-core.js?v=20261227-31',
+  './parity-size2-core.js?v=20261227-31',
+  './parity-large-core.js?v=20261227-31',
+  './permutation-parity-core.js?v=20261227-31',
+  './parity-cross-core.js?v=20261227-31',
+  './parity-orientation-core.js?v=20261227-31',
+  './parity-polarity-core.js?v=20261227-31',
+  './app-toy-math.js?v=20261227-31',
+  './app-toy-catalog.js?v=20261227-31',
+  './app-toy-compatibility.js?v=20261227-31',
+  './app-symmetrical-placement.js?v=20261227-31',
+  './app-anti-sym.js?v=20261227-31',
+  './exocet-core.js?v=20261227-31',
+  './exocet-alc-dof-test-core.js?v=20261227-31',
+  './exocet-msls-core.js?v=20261227-31',
+  './advanced-family-core.js?v=20261227-31',
 );
 
 if (!globalThis.StormDokuUccAssetBase) {
@@ -197,6 +214,11 @@ function chainInventory(payload) {
     payload.ahsMaxFox ?? '',
     payload.ahsMaxNodes ?? '',
     (payload.strongLinkTypes || []).join(','),
+    payload.includeAlmostMsls === true,
+    payload.includeFirework === true,
+    payload.includeParity === true,
+    payload.includeAlmostMultiFish === true,
+    payload.includeLargeParity === true,
     JSON.stringify(payload.almostFish || {}),
     requestedCellCounts.join(','),
     Number.isInteger(requestedCellCount) ? requestedCellCount : '',
@@ -213,6 +235,11 @@ function chainInventory(payload) {
       ahsMaxFox: Number.isInteger(payload.ahsMaxFox) ? payload.ahsMaxFox : 7,
       strongSet: payload.includeStrong === false ? [] : core.buildStrongLinks(candidateGrid, {
         includeAlmostFish: (payload.strongLinkTypes || []).includes(7),
+        includeAlmostMsls: payload.includeAlmostMsls === true,
+    includeFirework: payload.includeFirework === true,
+    includeParity: payload.includeParity === true,
+    includeAlmostMultiFish: payload.includeAlmostMultiFish === true,
+    includeLargeParity: payload.includeLargeParity === true,
         strongLinkTypes: payload.strongLinkTypes,
         almostFish: { grid: [...(payload.fixedGrid || [])], ...(payload.almostFish || {}) },
       }),
@@ -232,6 +259,7 @@ function chainInventory(payload) {
         : null,
       ahsList: payload.includeAhs
         ? core.ahsConstructor(candidateGrid, {
+            includeComposite: true,
             maxSize: Number.isInteger(payload.ahsMaxDigits)
               ? Math.max(1, payload.ahsMaxDigits - 1)
               : (Number.isInteger(payload.ahsMaxSize) ? payload.ahsMaxSize : 8),
@@ -450,6 +478,11 @@ function runChains(payload, onProgress = null) {
     includeHydra: payload.includeHydra === true,
     hydraLinkSet: payload.hydraLinkSet || [],
     includeChromatic: payload.includeChromatic === true,
+    includeAlmostMsls: payload.includeAlmostMsls === true,
+    includeFirework: payload.includeFirework === true,
+    includeParity: payload.includeParity === true,
+    includeAlmostMultiFish: payload.includeAlmostMultiFish === true,
+    includeLargeParity: payload.includeLargeParity === true,
     chromaticLinkSet,
   });
 
@@ -497,11 +530,25 @@ function runChromaticChainLinks(payload) {
   };
 }
 
+function extendedGuardianOptions(payload) {
+  if (!payload.includeChromatic || payload.chromaticLinkSet) return payload;
+  return { ...payload, chromaticLinkSet: runChromaticChainLinks({ candidateGrid: payload.candidateGrid,
+    ...(payload.chromaticOptions || {}) }).links };
+}
+
 function hydraAicParticipants(payload, alsList, onProgress = null, forChaining = false) {
-  const strongLinkTypes = Array.isArray(payload.strongLinkTypes) && payload.strongLinkTypes.length
+  payload = extendedGuardianOptions(payload);
+  const strongLinkTypes = Array.isArray(payload.strongLinkTypes)
     ? payload.strongLinkTypes
     : [0, 1, 2, 3, 4];
-  const strongLinkSet = core.buildStrongLinks(payload.candidateGrid, { strongLinkTypes });
+  const strongLinkSet = core.buildStrongLinks(payload.candidateGrid, { strongLinkTypes,
+    includeAlmostMsls: payload.includeAlmostMsls === true,
+    includeFirework: payload.includeFirework === true,
+    includeParity: payload.includeParity === true,
+    includeAlmostMultiFish: payload.includeAlmostMultiFish === true,
+    includeLargeParity: payload.includeLargeParity === true,
+    includeAlmostFish: strongLinkTypes.includes(7) && payload.includeAlmostFish !== false,
+    almostFish: payload.almostFish || {} });
   const alsLinkSet = core.buildAlsLinks(payload.candidateGrid, {
     alsList,
     strictSingleCommon: true,
@@ -509,6 +556,7 @@ function hydraAicParticipants(payload, alsList, onProgress = null, forChaining =
   });
   const includeAhs = payload.includeAhs !== false;
   const ahsList = includeAhs ? core.ahsConstructor(payload.candidateGrid, {
+    includeComposite: true,
     maxSize: Math.max(1, Number(payload.maxDigits) - 1 || 4),
     maxSizeFox: Math.max(1, Number(payload.maxDigits) - 1 || 4),
   }) : [];
@@ -535,6 +583,12 @@ function hydraAicParticipants(payload, alsList, onProgress = null, forChaining =
       ahsList,
       ahsLinkSet,
       includeAhs,
+      includeChromatic: payload.includeChromatic === true, chromaticLinkSet: payload.chromaticLinkSet || [],
+      includeAlmostMsls: payload.includeAlmostMsls === true,
+    includeFirework: payload.includeFirework === true,
+    includeParity: payload.includeParity === true,
+    includeAlmostMultiFish: payload.includeAlmostMultiFish === true,
+    includeLargeParity: payload.includeLargeParity === true,
       collectAlsBranches: forChaining,
       maxAlsBranches: maxParticipants,
       strongLinkTypes,
@@ -562,11 +616,13 @@ function hydraAicParticipants(payload, alsList, onProgress = null, forChaining =
 function normaliseHydraAhsNodes(ahsList = []) {
   return ahsList.map((ahs, index) => ({
     ...ahs,
+    source: ahs,
     family: 'AHS',
     id: ahs.uniqueID || `ahs-${index}`,
     uniqueID: ahs.uniqueID || `ahs-${index}`,
     cells: [...(ahs.ahsAllCells || [])],
     digits: [...(ahs.ahsDigits || [])],
+    sector: ahs.ahsSector,
     dof: Number.isInteger(ahs.ahsDOF) ? ahs.ahsDOF : 0,
     rccList: (ahs.rccList || []).flatMap(rcc =>
       (rcc.rccDigits || []).map(digit => ({
@@ -577,13 +633,21 @@ function normaliseHydraAhsNodes(ahsList = []) {
   }));
 }
 
-function hydraFamilyParticipants(payload, family, sourceNodes, onProgress = null) {
-  const strongLinkTypes = Array.isArray(payload.strongLinkTypes) && payload.strongLinkTypes.length
+function hydraFamilyParticipants(payload, family, sourceNodes, onProgress = null, mixed = null) {
+  payload = extendedGuardianOptions(payload);
+  const strongLinkTypes = Array.isArray(payload.strongLinkTypes)
     ? payload.strongLinkTypes : [0, 1, 2, 3, 4];
-  const strongLinkSet = core.buildStrongLinks(payload.candidateGrid, { strongLinkTypes });
+  const strongLinkSet = core.buildStrongLinks(payload.candidateGrid, { strongLinkTypes,
+    includeAlmostMsls: payload.includeAlmostMsls === true,
+    includeFirework: payload.includeFirework === true,
+    includeParity: payload.includeParity === true,
+    includeAlmostMultiFish: payload.includeAlmostMultiFish === true,
+    includeLargeParity: payload.includeLargeParity === true,
+    includeAlmostFish: strongLinkTypes.includes(7) && payload.includeAlmostFish !== false,
+    almostFish: payload.almostFish || {} });
   const isAhs = family === 'AHS';
-  const alsList = isAhs ? [] : sourceNodes.filter(node => node.family !== 'AHS');
-  const ahsList = isAhs ? sourceNodes : [];
+  const alsList = mixed?.als || (isAhs ? [] : sourceNodes.filter(node => node.family !== 'AHS'));
+  const ahsList = mixed?.ahs || (isAhs ? sourceNodes : []);
   const alsLinkSet = alsList.length ? core.buildAlsLinks(payload.candidateGrid, {
     alsList, strictSingleCommon: true, maxLinks: payload.maxAlsLinks,
   }) : [];
@@ -595,62 +659,76 @@ function hydraFamilyParticipants(payload, family, sourceNodes, onProgress = null
   const links = family === 'AHS' ? ahsLinkSet : alsLinkSet;
   const participants = [];
   let aicChainsChecked = 0;
+  let truncated = false;
   const maxParticipants = Math.max(1, Number(payload.maxParticipants) || 2000);
   const maxChains = Math.min(2000, Math.max(1, Number(payload.maxAicChains) || 500));
-  for (const source of sourceNodes) {
-    if (participants.length >= maxParticipants) break;
+  {
     const report = core.findAicChains(payload.candidateGrid, {
       onProgress, strongLinkSet, alsList, alsLinkSet, includeAls: !!alsList.length,
       ahsList: ahsList.map(node => node.source || node), ahsLinkSet,
-      includeAhs: !!ahsList.length, collectAlsBranches: true,
+      includeAhs: !!ahsList.length, includeAlc: !!mixed, alcOnly: !!mixed,
+      includeStrong: !mixed || strongLinkTypes.includes(7),
+      strongLinkTypes: mixed ? (strongLinkTypes.includes(7) ? [7] : []) : strongLinkTypes,
+      includeChromatic: payload.includeChromatic === true, chromaticLinkSet: payload.chromaticLinkSet || [],
+      collectAlsBranches: true,
       maxAlsBranches: maxParticipants, strongLinkTypes,
-      startNodeIds: [source.uniqueID || source.id],
-      startNodeCells: source.ahsAllCells || source.alsAllCells || source.cells || [],
+      startFamilies: [family],
       maxDepth: Math.max(2, Number(payload.aicDepth) || 4),
       maxChains,
+      maxStates: Math.max(1000, Number(payload.maxAicStates) || 30000),
+      maxQueue: 10000,
+      maxResultAttempts: 10000,
+      maxStartViews: 500,
+      skipAhsPlacementVerification: true,
     });
     const chains = [...(report.chains || []), ...(report.alsBranches || [])]
       .filter(chain => chain.steps?.some(step => step.family === family));
+    truncated = !!report.stats?.truncated;
     aicChainsChecked += chains.length;
     participants.push(...core.hydraParticipantsFromAicChains(
       payload.candidateGrid, chains, sourceNodes, links,
-      { maxParticipants: maxParticipants - participants.length, forChaining: true, family },
+      { maxParticipants: maxParticipants - participants.length, forChaining: true, family,
+        linkSets: report.linkSets },
     ));
   }
-  return { participants, aicChainsChecked };
+  return { participants, aicChainsChecked, truncated };
 }
 
 function runHydraFamily(payload, family, onProgress = null) {
+  payload = extendedGuardianOptions(payload);
   const maxDigits = Math.min(9, Math.max(2, Number(payload.maxDigits) || 9));
   const maxAuxiliary = Math.min(9, Math.max(1, Number(payload.maxAuxiliary) || 9));
-  const alsList = core.alsConstructor(payload.candidateGrid, {
+  const alsList = family === 'AHS' ? [] : core.alsConstructor(payload.candidateGrid, {
     maxSizeDOF: maxDigits - 1, maxSizeFox: maxDigits - 1,
-  }).map(node => ({ ...node, family: 'ALS', cells: node.alsAllCells, digits: node.alsDigits,
+  }).map(node => ({ ...node, source: node, family: 'ALS', sector: node.alsSector, cells: node.alsAllCells, digits: node.alsDigits,
     dof: node.alsDOF, id: node.uniqueID }));
   const ahsList = normaliseHydraAhsNodes(core.ahsConstructor(payload.candidateGrid, {
+    includeComposite: true,
     maxSize: Math.min(8, maxDigits), maxSizeFox: Math.min(7, maxDigits - 1),
   }));
   const sourceNodes = family === 'ALS' ? alsList : family === 'AHS' ? ahsList : [...alsList, ...ahsList];
   const participantFamily = family === 'ALC' ? null : family;
-  const aic = participantFamily
-    ? hydraFamilyParticipants(payload, participantFamily, sourceNodes, onProgress)
-    : {
-      participants: [
-        ...hydraFamilyParticipants(payload, 'ALS', alsList, onProgress).participants,
-        ...hydraFamilyParticipants(payload, 'AHS', ahsList, onProgress).participants,
-      ],
-      aicChainsChecked: 0,
-    };
-  const report = core.findHydraDof(payload.candidateGrid, {
+  const mixed = family === 'ALC' ? { als: alsList, ahs: ahsList } : null;
+  const reports = participantFamily
+    ? [hydraFamilyParticipants(payload, participantFamily, sourceNodes, onProgress)]
+    : ['ALS', 'AHS'].map(f => hydraFamilyParticipants(payload, f, f === 'ALS' ? alsList : ahsList, onProgress, mixed));
+  const aic = { participants: reports.flatMap(r => r.participants),
+    aicChainsChecked: reports.reduce((sum, r) => sum + r.aicChainsChecked, 0) };
+  const searchHydra = core.findHydraRootDof;
+  const report = searchHydra(payload.candidateGrid, {
     sourceNodes,
     participants: aic.participants,
     nodeFamilies: family === 'ALC' ? ['ALS', 'AHS'] : [family],
     families: family === 'ALC' ? ['ALS', 'AHS'] : [family],
     maxDigits, maxAuxiliary, maxResults: payload.maxResults,
+    maxCollections: payload.maxCollections, maxVisits: payload.maxVisits,
+    maxProofStates: payload.maxProofStates, maxRoots: payload.maxRoots,
+    maxDof: payload.maxDof, maxAhsCells: payload.maxAhsCells,
     requireVerifiedParticipants: payload.requireVerifiedParticipants !== false,
     name: `Hydra ${family} DOF`, type: `HYDRA_${family}_DOF`, family,
   });
-  return { ...report, stats: { ...(report.stats || {}), aicChainsChecked: aic.aicChainsChecked,
+  return { ...report, stats: { ...(report.stats || {}),
+    truncated: !!report.stats?.truncated || reports.some(r => r.truncated), aicChainsChecked: aic.aicChainsChecked,
     hydraParticipants: aic.participants.length } };
 }
 
@@ -779,6 +857,7 @@ function runAlsDofChain(payload, onProgress = null) {
 
 function runAhsDof(payload) {
   const ahsList = core.ahsConstructor(payload.candidateGrid, {
+    includeComposite: true,
     maxSize: Number.isInteger(payload.maxAhsSize) ? payload.maxAhsSize : 8,
     maxSizeFox: Number.isInteger(payload.maxAhsFox) ? payload.maxAhsFox : 7,
   });
@@ -813,6 +892,7 @@ function runAhsDof(payload) {
 
 function runAhsDofChain(payload) {
   const ahsList = core.ahsConstructor(payload.candidateGrid, {
+    includeComposite: true,
     maxSize: Number.isInteger(payload.maxAhsSize) ? payload.maxAhsSize : 8,
     maxSizeFox: Number.isInteger(payload.maxAhsFox) ? payload.maxAhsFox : 7,
   });
@@ -839,7 +919,8 @@ function runAhsDofChain(payload) {
     else rejected.push({ result, verification });
   }
   const hydraReport = payload.includeHydra === true
-    ? runHydraAhsDof({ ...payload, maxDigits: payload.maxAhsSize || 8 })
+    ? runHydraAhsDof({ ...payload, maxDigits: payload.maxAhsSize || 8,
+      maxAhsCells: payload.maxCells, aicDepth: payload.maxDepth }, onProgress)
     : null;
   return {
     ...raw,
@@ -869,7 +950,8 @@ function runAlcChain(payload, onProgress = null) {
 function runAlcDof(payload, onProgress = null) {
   const report = core.findAlcDofChains(payload.candidateGrid, { ...payload, onProgress });
   return payload.includeHydra === true
-    ? { ...report, hydraReport: runHydraAlcDof({ ...payload, maxDigits: payload.maxAlsDigits || 5 }, onProgress) }
+    ? { ...report, hydraReport: runHydraAlcDof({ ...payload, maxDigits: payload.maxAlsDigits || 5,
+      maxAuxiliary: payload.maxAlsAuxiliary || 5, maxDof: payload.maxAhsDof || 3 }, onProgress) }
     : report;
 }
 
@@ -951,6 +1033,9 @@ function runCoreSearch(payload) {
       && steps.every(step => step.view.node.family === 'AHS'
         || (step.view.node.family === 'SL' && [0, 1].includes(step.view.node.linkType)));
   }
+  if (method === 'findUniquenessType9' && args[1]?.includeChromatic && !args[1].chromaticLinkSet) {
+    args[1] = extendedGuardianOptions({ ...args[1], candidateGrid: args[0] });
+  }
   return core[method](...args);
 }
 
@@ -996,6 +1081,9 @@ self.onmessage = event => {
       { ...payload.options, onProgress },
     );
     else if (type === 'toy-automorph') result = runToyAutomorph(payload || {}, onProgress);
+    else if (type === 'anti-sym') result = globalThis.StormDokuApp.antiSym.find(
+      payload.givens, payload.grid, payload.candidateGrid, core, payload.variantSettings,
+      { onProgress, discoverySolution: payload.discoverySolution || null });
     else if (type === 'exocet') {
       const inventory = exocetInventory(payload);
       result = core.exocet.find(payload.candidateGrid, payload.grid, {
@@ -1125,6 +1213,10 @@ self.onmessage = event => {
       });
     }
     else if (type === 'fish') result = runFish(payload || {});
+    else if (type === 'multi-fish') {
+      result = globalThis.StormDokuMultiFish.find(payload.candidateGrid, payload.fixedGrid, core,
+        { ...payload.options, almost: false });
+    }
     else if (type === 'chains') result = runChains(payload || {}, onProgress);
     else if (type === 'als-xz') result = runAlsXz(payload || {}, onProgress);
     else if (type === 'chromatic-chain-links') result = runChromaticChainLinks(payload || {});
@@ -1140,6 +1232,43 @@ self.onmessage = event => {
     else if (type === 'alc-chain') result = runAlcChain(payload || {}, onProgress);
     else if (type === 'alc-dof') result = runAlcDof(payload || {}, onProgress);
     else if (type === 'msls') result = runMsls(payload || {});
+    else if (type === 'size-2-parity') {
+      const g = payload.candidateGrid.map((ds,c) => payload.grid?.[c] ? [payload.grid[c]] : ds);
+      result = globalThis.StormDokuApp.size2Parity.find(g,core);
+    }
+    else if (type === 'large-parity') {
+      const g = payload.candidateGrid.map((ds,c) => payload.grid?.[c] ? [payload.grid[c]] : ds);
+      result = globalThis.StormDokuApp.largeParity.find(g, core, payload.options || {});
+    }
+    else if (type === 'permutation-parity') {
+      const g = payload.candidateGrid.map((ds,c) => payload.grid?.[c] ? [payload.grid[c]] : ds);
+      const app = globalThis.StormDokuApp;
+      const local = app.permutationParity.find(g, core);
+      const cross = app.parityCross.find(g, core);
+      const orientations = app.parityOrientations.find(g, core);
+      const polarity = app.parityPolarity.find(g, core);
+      result = {records:app.parityReports.combine([...polarity.records, ...orientations.records,
+        ...cross.records.map(r => ({...r,kind:'cross'})), ...local.records]), incomplete:local.incomplete || cross.incomplete || orientations.incomplete || polarity.incomplete};
+    }
+    else if (type === 'fireworks') {
+      if (payload.mode === 'chain') {
+        // Firework is the required seed for this dedicated search. All
+        // other link families follow the current player chain settings.
+        const options=extendedGuardianOptions(core.fireworksChainOptions(payload));
+        const report=core.findAicChains(payload.candidateGrid,options);
+        result={records:report.chains.filter(c=>c.steps.some(s=>s.xorConstruction?.kind==='firework')),
+          incomplete:!!report.stats?.truncated,stats:report.stats};
+      } else {
+        // Single uses one digit and does not build or search AHS sets.
+        const ahsList=payload.mode==='single' ? []
+          : core.ahsConstructor(payload.candidateGrid,{searchLimit:true});
+        result=core.findFireworks(payload.candidateGrid,payload.mode,{ahsList});
+      }
+    }
+    else if (type === 'memory-chains') result = globalThis.StormDokuMemory.find(
+      payload.mode, payload.candidateGrid, payload.grid, core, payload.limits || {});
+    else if (type === 'forcing-all') result = globalThis.StormDokuForcing.findAll(payload.mode, payload.candidateGrid, core, payload.grid, payload.limits || {});
+    else if (type === 'forcing') result = globalThis.StormDokuForcing.find(payload.mode, payload.candidateGrid, core, payload.grid, payload.limits || {});
     else if (type === 'core-search') result = runCoreSearch(payload || {});
     else if (type === 'chromatic') result = globalThis.StormChromaticCore.find(payload.candidateGrid, payload.options);
     else if (type === 'chromatic-als') result = globalThis.StormChromaticAlsCore.find(payload.candidateGrid, payload.options);
@@ -1285,9 +1414,9 @@ self.onmessage = event => {
         result = { ...result, results: [...countResults, ...result.results] };
       }
     }
-    else if (type === 'uniqueness-type-9') result = core.findUniquenessType9(payload.candidateGrid, { ...payload, onProgress });
+    else if (type === 'uniqueness-type-9') result = core.findUniquenessType9(payload.candidateGrid, { ...extendedGuardianOptions(payload), onProgress });
     else if (type === 'uniqueness-extended-type-9') {
-      result = core.findUniquenessType9(payload.candidateGrid, { ...payload, extended: true, onProgress });
+      result = core.findUniquenessType9(payload.candidateGrid, { ...extendedGuardianOptions(payload), extended: true, onProgress });
     }
     else if (type === 'uniqueness-extended-type-8') result = core.findExtendedUniquenessType8(payload.candidateGrid, { onProgress });
     else if (type === 'uniqueness-extended-type-3') {
@@ -1336,6 +1465,16 @@ self.onmessage = event => {
     }
     else throw new Error(`Unknown search worker operation: ${type}`);
 
+    if ((type.startsWith('reverse-bug') || type === 'avoidable-bug') && core.bugSingleConsequences) {
+      for (const record of result?.results || []) {
+        const primary = record.primaryEliminations || record.eliminations || [];
+        const consequences = core.bugSingleConsequences(payload.candidateGrid, primary);
+        record.primaryEliminations = primary;
+        record.eliminations = consequences.eliminations;
+        record.resolvedSingles = consequences.singles;
+      }
+    }
+
     if (cancelled.has(id)) {
       cancelled.delete(id);
       return;
@@ -1347,11 +1486,3 @@ self.onmessage = event => {
 };
 
 self.postMessage({ type: 'ready' });
-
-
-
-
-
-
-
-

@@ -1,4 +1,4 @@
-+/* StormDoku shared difficulty data. */
+/* StormDoku shared difficulty data. */
 (function installDifficultyInfoData(global) {
   const app = global.StormDokuApp = global.StormDokuApp || {};
       const DIFFICULTY_TABLE_GROUPS = Object.freeze([
@@ -17,6 +17,7 @@
             ['Hidden Single', '1'],
             ['Naked Single', '1'],
             ['Box-Line Reduction', '1'],
+            ['Firework Single', '1.25'],
           ],
         },
         {
@@ -122,6 +123,7 @@
             ['Naked Septuple (off by default)', '7'],
             ['Basic 7x7 Fish (off by default)', '7'],
             ['ALS-XZ, full engine, depth 2', '7 + link / ALS_RCC modifiers'],
+            ['Fireworks', '7.125'],
             ['AHS-XZ, full engine, depth 2', '7 + link / AHS_RCC modifiers'],
             ['ALC-XZ, full engine, depth 2', '7 + link / ALS_RCC / AHS_RCC modifiers'],
             ['Full-depth X-Chains', '7.25 + link modifiers'],
@@ -144,6 +146,7 @@
             ['Transport AHS-XZ', '8 + link / AHS_RCC modifiers'],
             ['Transport ALC-XZ', '8 + link / ALS_RCC / AHS_RCC modifiers'],
             ['ALS-XY, unrestricted, depth 3', '8 + link / ALS_RCC modifiers'],
+            ['Fireworks XY', '8.125'],
             ['AHS-XY, depth 3', '8 + link / AHS_RCC modifiers'],
             ['ALC-XY, depth 3', '8.5 + link / ALS_RCC / AHS_RCC modifiers'],
           ],
@@ -160,6 +163,8 @@
         {
           category: 'BRUTAL', score: '10 to 10.5', items: [
             ['ALS Chains, full scope beyond depth 3', '10 + link / ALS_RCC modifiers'],
+            ['Fireworks XZ', '10.125'],
+            ['Fireworks Chain', '10.25'],
             ['AHS Chains, full scope beyond depth 3', '10 + link / AHS_RCC modifiers'],
             ['ALC Chains, full scope beyond depth 3', '10.5 + link / ALS_RCC / AHS_RCC modifiers'],
           ],
@@ -172,6 +177,7 @@
         {
           category: 'NIGHTMARE', score: '12 to 12.999', items: [
             ['Full AIC, beyond depth 3', '12 + link / ALS_RCC / AHS_RCC modifiers'],
+            ['Symmetrical Placement', '12.75'], ['Anti-Symmetrical Placement', '12.875'],
           ],
         },
         {
@@ -185,6 +191,7 @@
         },
         {
           category: 'ASCENDANT', score: '14 to 14.999', items: [
+            ['Multi-Fish', '14'],
             ['MSLS, scaled multi-sector locked sets', '14 + link / cover modifiers'],
           ],
         },
@@ -196,13 +203,27 @@
         },
         {
           category: 'SINGULARITY', score: '17 to 18.999', items: [
+            ['Size 2 Parity', '17'], ['Size 3 Parity', '17.125'], ['Size >3 Parity', '17.25'],
             ['Non-Colourable Chromatic Graphs', '17 + 0.125 × (K − 2)'],
             ['Non-Colourable Chromatic Graphs - ALS', 'Same K scale; ALS form adds 0.125 to 0.625'],
           ],
         },
         {
-          category: 'UNFATHOMABLE', score: '19+', items: [
+          category: 'UNFATHOMABLE', score: '19+ (scaled)', items: [
             ['ALS-Hydra Chains', '19 + 0.25 per additional participant'],
+            ['AHS-Hydra Chains', '19 + 0.25 per additional participant'],
+            ['ALC-Hydra Chains', '19 + 0.25 per additional participant'],
+          ],
+        },
+        {
+          category: 'MENTAL FORCE AWAKENED', score: '20 to 32', items: [
+            ...((global.StormDokuMemory?.modes || []).map(([mode,name]) =>
+              [name, String(({ 'biv-chain':20, 'z-chain':21.33, 't-chain':21.67, 'zt-chain':21.9,
+                'g-chain':22, 'z-whip':23, 't-whip':22.67, whip:24, 'g-whip':25.33,
+                braid:26.67, 'g-braid':27.33, 'z-braid':27.5, 't-braid':27.75 })[mode] ?? 28)])),
+            ...((global.StormDokuForcing?.modes || []).map(([mode,name],i) =>
+              [name, String([28,29.33,30.67,32,32,32][i])])),
+
           ],
         },
         {

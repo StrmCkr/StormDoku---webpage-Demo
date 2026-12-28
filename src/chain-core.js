@@ -295,6 +295,8 @@
       entrySideHs: isAhs ? publicSubsetNode('HS', entrySideSubset) : null,
       exitSideHs: isAhs ? publicSubsetNode('HS', exitSideSubset) : null,
       moduleKind: link.moduleKind,
+      fireworkProof: link.fireworkProof || null,
+      pairedAhsProof: link.pairedAhsProof || null,
       displayLeftRcc: link.displayLeftRcc ?? null,
       displayRightRcc: link.displayRightRcc ?? null,
       rccBridgeCells: asNumbers(
@@ -665,14 +667,53 @@
     const strongSet = includeStrong
       ? (options.strongLinkSet || core.buildStrongLinks(cand, {
         includeAlmostFish: (options.strongLinkTypes ?? [0, 1, 2, 3, 4]).includes(7),
+        includeAlmostMultiFish: options.includeAlmostMultiFish === true,
+        includeAlmostMsls: options.includeAlmostMsls === true,
+      includeParity: options.includeParity === true,
+      includeFirework: options.includeFirework === true,
+      ahsList: options.ahsList,
+      includeAlmostMultiFish: options.includeAlmostMultiFish === true,
+      includeLargeParity: options.includeLargeParity === true,
         strongLinkTypes: options.strongLinkTypes,
         almostFish: options.almostFish,
       }))
       : [];
     const selectedStrongTypes = new Set(options.strongLinkTypes ?? [0, 1, 2, 3, 4]);
+    if (options.includeAlmostMultiFish === true) selectedStrongTypes.add(12);
+    if (options.includeAlmostMsls === true) selectedStrongTypes.add(9);
+    if (options.includeParity === true) selectedStrongTypes.add(10);
+    if (options.includeFirework === true) selectedStrongTypes.add(13);
+    if (options.includeLargeParity === true) selectedStrongTypes.add(11);
+    // A prebuilt strong set may have been supplied by the UI without AMSL.
     let strongLinks = flattenLinkSet(strongSet, core.flattenStrongLinks)
       .filter(link => selectedStrongTypes.has(Number(link.linkType)));
+    if (includeStrong && options.includeAlmostMsls === true && options.strongLinkSet
+      && !strongSet[9]) {
+      const nextId=Math.max(-1,...strongLinks.map(link=>Number(link.id)||0))+1;
+      strongLinks.push(...core.buildStrongLinks(cand,{strongLinkTypes:[],includeAlmostMsls:true})[9]
+        .map((link,i)=>({...link,id:nextId+i})));
+    }
 
+    if (includeStrong && options.includeFirework === true && options.strongLinkSet && !strongSet[13]) {
+      const nextId = Math.max(-1, ...strongLinks.map(link => Number(link.id) || 0)) + 1;
+      strongLinks.push(...core.buildStrongLinks(cand, { strongLinkTypes: [], includeFirework: true })[13]
+        .map((link, i) => ({ ...link, id: nextId + i })));
+    }
+    if (includeStrong && options.includeParity === true && options.strongLinkSet && !strongSet[10]) {
+      const nextId=Math.max(-1,...strongLinks.map(link=>Number(link.id)||0))+1;
+      strongLinks.push(...core.buildStrongLinks(cand,{strongLinkTypes:[],includeParity:true})[10]
+        .map((link,i)=>({...link,id:nextId+i})));
+    }
+
+    if(includeStrong && options.includeLargeParity === true && options.strongLinkSet && !strongSet[11]) {
+      const nextId=Math.max(-1,...strongLinks.map(link=>Number(link.id)||0))+1;
+      strongLinks.push(...core.buildStrongLinks(cand,{strongLinkTypes:[],includeLargeParity:true})[11]
+        .map((link,i)=>({...link,id:nextId+i})));
+    }
+    if (includeStrong && options.includeAlmostMultiFish === true && options.strongLinkSet && !strongSet[12]) {
+      const nextId=Math.max(-1,...strongLinks.map(link=>Number(link.id)||0))+1;
+      strongLinks.push(...core.buildStrongLinks(cand,{strongLinkTypes:[],includeAlmostMultiFish:true,almostFish:options.almostFish})[12].map((link,i)=>({...link,id:nextId+i})));
+    }
     let alsSet = [];
     let alsList = options.alsList || [];
     if (includeAls) {
@@ -845,7 +886,8 @@
         chromatic: chromaticLinks.length,
         hydra: hydraLinks.length,
       },
-      source: { strongSet, alsSet, ahsSet, alsList, ahsList, chromaticSet: chromaticLinks, hydraSet: hydraLinks },
+      source: { strongSet, alsSet, ahsSet, alsStandalone: alsLinks.filter(link => link.standaloneAls),
+        alsList, ahsList, chromaticSet: chromaticLinks, hydraSet: hydraLinks },
     };
   }
 
@@ -1676,11 +1718,86 @@
     }
   }
 
+  // Two required digits in each of two houses form a joint Firework
+  // constraint. Test the endpoint handoff with the actual house placements;
+  // the individual AHS links need not be valid independent XOR edges.
+  function findGroupedFireworkWings(cand, limit) {
+    const peers = Array.from({length:81}, (_,c) => new Set(core.peersOf(c)));
+    const units = Array.from({length:18}, (_,h) => Array.from({length:9}, (_,i) =>
+      h < 9 ? h*9+i : i*9+h-9));
+    const sees = (a,b) => a === b || peers[a].has(b);
+    const biv = Array.from({length:81}, (_,c) => c).filter(c => cand[c]?.length === 2);
+    const results = [];
+    for (let i=0;i<biv.length;i++) for (let j=i+1;j<biv.length;j++) {
+      const a=biv[i], b=biv[j];
+      if (sees(a,b) || cand[a].join('') !== cand[b].join('')) continue;
+      for (const z of cand[a]) {
+        const x=cand[a].find(d=>d!==z);
+        const targets=Array.from({length:81},(_,c)=>c).filter(c=>
+          c!==a && c!==b && cand[c]?.includes(z) && sees(c,a) && sees(c,b));
+        if (!targets.length) continue;
+        for (let h=0;h<18;h++) for (let k=h+1;k<18;k++) {
+          // Restrict to intersecting row/column houses and require a shared
+          // candidate for both digits, as in the Firework construction.
+          if (h>=9 || k<9) continue;
+          const common=units[h].filter(c=>units[k].includes(c) && cand[c]?.includes(x) && cand[c]?.includes(z));
+          if (!common.length) continue;
+          const vars=[h,k].flatMap(u=>[x,z].map(d=>({d,cells:units[u].filter(c=>cand[c]?.includes(d))})));
+          if (vars.some(v=>!v.cells.length)) continue;
+          function possible(fixed) {
+            const placed=[...fixed];
+            function walk(n) {
+              if(n===vars.length)return true;
+              const {d,cells}=vars[n];
+              for(const c of cells) {
+                if(placed.some(p=>p.c===c ? p.d!==d : p.d===d && sees(p.c,c)))continue;
+                placed.push({c,d});
+                if(walk(n+1))return true;
+                placed.pop();
+              }
+              return false;
+            }
+            return walk(0);
+          }
+          if (!possible([{c:a,d:x},{c:b,d:x}])) continue;
+          const eliminations=targets.filter(c=>!possible([{c:a,d:x},{c:b,d:x},{c,d:z}]))
+            .map(c=>({cell:c,digit:z}));
+          if (!eliminations.length) continue;
+          const group=units[h].concat(units[k]).filter(c=>cand[c]?.some(d=>d===x||d===z));
+          // For each digit, the shared seat is XOR with the remaining
+          // candidates in each house separately. The two outside groups
+          // can both be true when the shared seat is false.
+          const gates = [x,z].map(d => {
+            const pivot = units[h].find(c => units[k].includes(c));
+            const row = units[h].filter(c => c !== pivot && cand[c]?.includes(d));
+            const col = units[k].filter(c => c !== pivot && cand[c]?.includes(d));
+            return {digit:d, pivot, pivotAvailable:!!cand[pivot]?.includes(d),
+              houses:[{sector:h, outside:row}, {sector:k, outside:col}]};
+          });
+          if (gates.some(g => !g.pivotAvailable)) continue;
+          const side=(cell,digits)=>({cells:[cell],digits});
+          results.push({length:3,structureName:'Fireworks - A.I.C',isRing:false,eliminations,
+            steps:[{entry:side(a,[z]),exit:side(a,[x]),family:'SL',linkType:4},
+              {entry:{cells:common,digits:[x]},exit:{cells:[...new Set(group)],digits:[z]},
+               family:'FIREWORK',groupedFirework:{digits:[x,z],sectors:[h,k],intersection:common,proofKind:'joint-house-placement',gates,
+                 sets:[h,k].map(sector=>({sector,cells:units[sector].filter(c=>cand[c]?.length>1 && cand[c].some(d=>d===x||d===z)),digits:[x,z],atoms:units[sector].flatMap(c=>(cand[c]?.length>1 ? cand[c].filter(d=>d===x||d===z) : []).map(d=>({cell:c,digit:d})))}))},xorConstruction:{kind:'firework',digits:[x,z],sectors:[h,k],
+                 intersectionCells:common,left:{digit:x,cells:common},right:{digit:z,cells:[...new Set(group)]}}},
+              {entry:side(b,[x]),exit:side(b,[z]),family:'SL',linkType:4}]});
+          if(results.length>=limit)return results;
+        }
+      }
+    }
+    return results;
+  }
+
   function expandFrom(view, graph, stats, options) {
+    // A paired AHS proof is a joint constraint, not a single XOR gate.
+    // It may report its own eliminations but cannot be walked as an RCC.
+    if (view.node.raw?.pairedAhsProof) return [];
     const out = [];
     const seen = new Set();
     const add = (target, weak) => {
-      if (!weak || target.key === view.key) return;
+      if (!weak || target.key === view.key || target.node.raw?.pairedAhsProof) return;
       // All transition routes must respect the shared ALS module guard.
       // A rejected modular handoff must not re-enter through a local edge.
       if (view.node.family === 'ALS' && target.node.family === 'ALS'
@@ -1862,7 +1979,7 @@
     const left = leftView.exit;
     const right = rightView.entry;
     const excludesCell = (view, side, cell) =>
-      view.node.raw?.xorConstruction?.kind === 'almost-fish'
+      ['almost-fish', 'almost-multi-fish'].includes(view.node.raw?.xorConstruction?.kind)
         ? (side.potentialElimByDigit[weak.digit] || []).includes(cell)
         : side.cells.every(endpoint => endpoint !== cell && core.peersOf(endpoint).includes(cell));
     const cells = cand
@@ -2285,11 +2402,16 @@
       originSectors: [...step.view.node.originSector],
       moduleLabel: moduleLabelForView(step.view, module),
       module,
-      ...(raw.xorConstruction?.kind === 'almost-fish' ? {
+      ...(['almost-fish', 'almost-multi-fish', 'almost-msls', 'chromatic-type-3', 'permutation-parity', 'large-permutation-parity', 'firework'].includes(raw.xorConstruction?.kind) ? {
         xorConstruction: raw.xorConstruction,
       } : {}),
       ...(step.view.node.family === 'ALS' ? {
         alsNodeIds: [raw.LS_L?.uniqueID, raw.LS_R?.uniqueID, raw.standaloneEntrySubset?.uniqueID]
+          .filter(id => id != null),
+      } : {}),
+      ...(step.view.node.family === 'AHS' ? {
+        ahsNodeIds: [raw.left?.uniqueID, raw.right?.uniqueID, raw.AHS_L?.uniqueID,
+          raw.AHS_R?.uniqueID, raw.HS_L?.uniqueID, raw.HS_R?.uniqueID]
           .filter(id => id != null),
       } : {}),
       direction: step.view.direction,
@@ -3322,7 +3444,11 @@
     const eriSubclass = terminalStructureName
       || classifyEriWingSubclass(publicSteps);
     const hasAlmostFish = publicSteps.some(step => step.xorConstruction?.kind === 'almost-fish');
-    const structureName = hasAlmostFish
+    const hasFirework = publicSteps.some(step => step.xorConstruction?.kind === 'firework');
+    const hasParity = publicSteps.some(step => ['permutation-parity','large-permutation-parity'].includes(step.xorConstruction?.kind));
+    const hasLargeParity = publicSteps.some(step => step.xorConstruction?.kind === 'large-permutation-parity');
+    const multiFish = publicSteps.find(step => step.xorConstruction?.kind === 'almost-multi-fish')?.xorConstruction;
+    const structureName = multiFish ? `AIC + ${multiFish.name}${publicIsRing ? ' Ring' : ''}` : hasFirework ? 'Fireworks - A.I.C' + (publicIsRing ? ' Ring' : '') : hasParity ? (hasLargeParity ? 'AIC + >3 Parity' : 'AIC + Size 3 Parity') + (publicIsRing ? ' Ring' : '') : hasAlmostFish
       ? `AIC + AF${publicIsRing ? ' Ring' : ''}`
       : terminalStructureName
         || classifyChain(publicSteps, publicIsRing, ringWeak?.digit ?? null, publicDepth);
@@ -3484,6 +3610,11 @@
       includeHydra: options.includeHydra === true,
       hydraLinkSet: options.hydraLinkSet,
       includeChromatic: options.includeChromatic === true,
+      includeAlmostMsls: options.includeAlmostMsls === true,
+      includeParity: options.includeParity === true,
+      includeFirework: options.includeFirework === true,
+      includeAlmostMultiFish: options.includeAlmostMultiFish === true,
+      includeLargeParity: options.includeLargeParity === true,
       chromaticLinkSet: options.chromaticLinkSet,
       startNodeIds: {
         ids: new Set((options.startNodeIds || []).map(String)),
@@ -3496,7 +3627,10 @@
       collectAlsBranches: options.collectAlsBranches === true,
       excludePureAhs: options.excludePureAhs === true,
       maxAlsBranches: Number.isInteger(options.maxAlsBranches) ? Math.max(1, options.maxAlsBranches) : 2000,
-      resultFilter: typeof options.resultFilter === 'function' ? options.resultFilter : null,
+      resultFilter: options.fireworksChainOnly === true
+        ? steps => steps.some(step => step.view?.node?.raw?.xorConstruction?.kind === 'firework')
+        : typeof options.resultFilter === 'function' ? options.resultFilter : null,
+      fireworksChainOnly: options.fireworksChainOnly === true,
       onProgress: typeof options.onProgress === 'function' ? options.onProgress : null,
     };
   }
@@ -3508,6 +3642,11 @@
       includeAls: opts.includeAls,
       includeAhs: opts.includeAhs,
       includeChromatic: opts.includeChromatic,
+      includeAlmostMsls: opts.includeAlmostMsls,
+      includeParity: opts.includeParity,
+      includeFirework: opts.includeFirework,
+      includeAlmostMultiFish: opts.includeAlmostMultiFish,
+      includeLargeParity: opts.includeLargeParity,
       chromaticLinks: (opts.chromaticLinkSet || []).map(link => link?.id || link?.linkId || '').join(','),
       strongLinkTypes: opts.strongLinkTypes,
       maxAlsLinks: opts.maxAlsLinks,
@@ -3572,7 +3711,13 @@
       return false;
     };
 
-    for (const start of graph.views) {
+    // A Firework-only search can start at its required link. Walking both
+    // directed views preserves either orientation without spending the budget
+    // on unrelated roots before reaching the Firework.
+    const isFireworkView = view => view.node.raw?.xorConstruction?.kind === 'firework';
+    const starts = opts.fireworksChainOnly
+      ? [...graph.views.filter(isFireworkView), ...graph.views.filter(view => !isFireworkView(view))] : graph.views;
+    for (const start of starts) {
       if (stop) break;
       if (!startMatchesNode(start.node, opts.startNodeIds)) continue;
       if (opts.startFamilies.size
@@ -3864,6 +4009,15 @@
       stats.ahsPlacementStates = verified.placementStats.states;
       if (verified.placementStats.truncated) stats.truncated = true;
     }
+    if (opts.includeFirework && opts.maxDepth >= 3 && chains.length < opts.maxChains) {
+      const grouped = findGroupedFireworkWings(cand, opts.maxChains - chains.length);
+      const existing = new Set(chains.flatMap(ch => (ch.eliminations || []).map(e => e.cell + ':' + e.digit)));
+      for (const ch of grouped) {
+        if (ch.eliminations.every(e => existing.has(e.cell + ':' + e.digit))) continue;
+        chains.push(ch);
+        for (const e of ch.eliminations) existing.add(e.cell + ':' + e.digit);
+      }
+    }
     stats.chainsFound = chains.length;
     opts.onProgress?.({ stage: 'complete', statesVisited: stats.statesVisited });
 
@@ -3992,29 +4146,51 @@
   function createGuardianLinkWalker(cand, options = {}) {
     const gates = new Map();
     const groups = new Map();
-    const side = (cells, digit) => {
-      const positions = asNumbers(cells).filter(cell => cand[cell]?.includes(digit));
-      if (!positions.length) return null;
-      const key = digit + ':' + positions.join(',');
-      if (!groups.has(key)) groups.set(key, { key, cell: positions[0], cells: positions, digit });
+    const side = (cells, digitValues) => {
+      const digits = asNumbers(Array.isArray(digitValues) ? digitValues : [digitValues]);
+      const atoms = asNumbers(cells).flatMap(cell => digits.filter(digit => cand[cell]?.includes(digit))
+        .map(digit => ({ cell, digit })));
+      if (!atoms.length) return null;
+      const positions = asNumbers(atoms.map(a => a.cell));
+      const key = atoms.map(a => a.cell + ':' + a.digit).join(',');
+      if (!groups.has(key)) groups.set(key, { key, cell: positions[0], cells: positions,
+        digit: atoms[0].digit, digits: asNumbers(atoms.map(a => a.digit)), atoms });
       return groups.get(key);
     };
-    const addGate = (off, on, linkType, als) => {
+    const addGate = (off, on, linkType, als, construction = null) => {
       if (!off || !on || off === on) return;
-      const key = off.cell * 10 + off.digit;
-      if (!gates.has(key)) gates.set(key, new Map());
       const moduleKey = als ? als.cells.join(',') + ':' + als.digits.join(',') : '';
-      gates.get(key).set(off.key + '>' + on.key + '|' + moduleKey, { off, on, linkType, als });
+      for (const atom of off.atoms) {
+        const key = atom.cell * 10 + atom.digit;
+        if (!gates.has(key)) gates.set(key, new Map());
+        gates.get(key).set(off.key + '>' + on.key + '|' + moduleKey + '|' + linkType,
+          { off, on, linkType, als, construction });
+      }
     };
     const strongLinkTypes = options.strongLinkTypes ?? [0, 1, 2, 3, 4];
-    const links = core.buildStrongLinks(cand, { strongLinkTypes });
+    const links = core.buildStrongLinks(cand, { strongLinkTypes,
+      includeAlmostMsls: options.includeAlmostMsls === true,
+      includeParity: options.includeParity === true,
+      includeFirework: options.includeFirework === true,
+      includeAlmostMultiFish: options.includeAlmostMultiFish === true,
+      includeLargeParity: options.includeLargeParity === true,
+      includeAlmostFish: strongLinkTypes.includes(7) && options.includeAlmostFish !== false,
+      almostFish: options.almostFish || {} });
     for (const link of flattenLinkSet(links, core.flattenStrongLinks)) {
-      if (!strongLinkTypes.includes(link.linkType)
+      if (!(strongLinkTypes.includes(link.linkType) || (link.linkType === 9 && options.includeAlmostMsls === true) || (link.linkType === 10 && options.includeParity === true) || (link.linkType === 11 && options.includeLargeParity === true) || (link.linkType === 12 && options.includeAlmostMultiFish === true) || (link.linkType === 13 && options.includeFirework === true))
         || link.startingDigits?.length !== 1 || link.linkDigits?.length !== 1) continue;
       const left = side(link.activeCells, link.startingDigits[0]);
       const right = side(link.linkedCells, link.linkDigits[0]);
-      addGate(left, right, link.linkType);
-      addGate(right, left, link.linkType);
+      addGate(left, right, link.linkType, null, link.xorConstruction);
+      addGate(right, left, link.linkType, null, link.xorConstruction);
+    }
+    if (options.includeChromatic === true) {
+      for (const link of options.chromaticLinkSet || []) {
+        const left = side(link.activeCells, link.startingDigits);
+        const right = side(link.linkedCells, link.linkDigits);
+        addGate(left, right, 8, null, link.xorConstruction);
+        addGate(right, left, 8, null, link.xorConstruction);
+      }
     }
     if (options.includeAls !== false && core.alsConstructor) {
       for (const als of core.alsConstructor(cand, { maxSizeDOF: 8, maxSizeFox: 8 })) {
@@ -4029,16 +4205,16 @@
       }
     }
     const peers = cand.map((_, cell) => new Set(core.peersOf(cell)));
-    const conflicts = (left, right) => left.cells.every(a => right.cells.every(b =>
-      a === b ? left.digit !== right.digit : left.digit === right.digit && peers[a].has(b)));
+    const conflicts = (left, right) => left.atoms.every(a => right.atoms.every(b =>
+      a.cell === b.cell ? a.digit !== b.digit : a.digit === b.digit && peers[a.cell].has(b.cell)));
     const continuation = new Map();
     const nextGates = on => {
       if (continuation.has(on.key)) return continuation.get(on.key);
       const next = [];
-      const possible = [
-        ...[...peers[on.cell]].map(cell => cell * 10 + on.digit),
-        ...cand[on.cell].filter(digit => digit !== on.digit).map(digit => on.cell * 10 + digit),
-      ];
+      const possible = new Set(on.atoms.flatMap(({ cell, digit }) => [
+        ...[...peers[cell]].map(peer => peer * 10 + digit),
+        ...cand[cell].filter(other => other !== digit).map(other => cell * 10 + other),
+      ]));
       for (const key of possible) for (const gate of gates.get(key)?.values() || []) {
         if (conflicts(on, gate.off)) next.push(gate);
       }
@@ -4062,7 +4238,7 @@
         for (const from of layer) for (const gate of nextGates(from.on)) {
           // A ring implication must keep its own assumption alive.
           if (targetOn && (gate.on === root || conflicts(gate.on, root)
-            || (gate.off.digit === root.digit && gate.off.cells.includes(root.cell)))) continue;
+            || gate.off.atoms.some(a => a.cell === root.cell && a.digit === root.digit))) continue;
           const leftScope = from.leftScope || !!outside(gate.off.cells)
             || !!outside(gate.on.cells) || !!outside(gate.als?.cells || []);
           const key = visitKey(gate.on, leftScope);
@@ -4078,7 +4254,7 @@
           if (endpoint.target && !endpoint.endings.length) {
             endpoint.endings = next.filter(({ on, leftScope }) => (!scope || leftScope)
               && (targetOn
-                ? on.digit === endpoint.target.digit && isSubsetOf(on.cells, endpoint.target.cells)
+                ? on.atoms.every(a => endpoint.target.atoms.some(b => a.cell === b.cell && a.digit === b.digit))
                 : conflicts(on, endpoint.target)));
           }
         }
@@ -4093,7 +4269,8 @@
         for (const { from, gate } of state.incoming) {
           for (const prefix of pathsTo(from)) yield [
             ...prefix, { ...gate.off, on: false },
-            { ...gate.on, on: true, linkType: gate.linkType, als: gate.als },
+            { ...gate.on, on: true, linkType: gate.linkType, als: gate.als,
+              ...(gate.construction ? { xorConstruction: gate.construction } : {}) },
           ];
         }
       }
@@ -4429,7 +4606,7 @@
         continue;
       }
 
-      if (next && !unit.ahsSubset && !next.ahsSubset && sameEurekaUnitLocation(unit, next)) {
+      if (next && unit.side && next.side && !unit.ahsSubset && !next.ahsSubset && sameEurekaUnitLocation(unit, next)) {
         const side = unit.side;
         const leftDigits = eurekaDigitsText(side.digits);
         const rightDigits = eurekaDigitsText(next.side.digits);
@@ -4453,6 +4630,31 @@
 
   function appendStepEureka(nodes, connectors, step, index) {
     const almostFish = step.xorConstruction || step.view?.node?.raw?.xorConstruction;
+    if (almostFish?.kind === 'firework') {
+      const unit = side => ({ text: '(' + side.digit + ')' + core.cellGroupName(side.cells) });
+      const entryIsLeft = step.entry.cells.join(',') === almostFish.left.cells.join(',');
+      pushEurekaUnit(nodes, connectors, unit(entryIsLeft ? almostFish.left : almostFish.right), index === 0 ? null : '-');
+      pushEurekaUnit(nodes, connectors, unit(entryIsLeft ? almostFish.right : almostFish.left), '=');
+      return;
+    }
+    if (['permutation-parity','large-permutation-parity'].includes(almostFish?.kind)) {
+      const unit = side => ({text:'('+side.digit+')'+core.cellGroupName(side.cells)});
+      const entryIsLeft=step.entry.digits[0]===almostFish.left.digit
+        && step.entry.cells.join(',')===almostFish.left.cells.join(',');
+      pushEurekaUnit(nodes,connectors,unit(entryIsLeft?almostFish.left:almostFish.right),index===0?null:'-');
+      pushEurekaUnit(nodes,connectors,unit(entryIsLeft?almostFish.right:almostFish.left),'=');
+      return;
+    }
+    if (almostFish?.kind === 'almost-msls') {
+      const overlap=almostFish.overlap, escape=almostFish.escape;
+      const structural={text:`AMSL [${core.cellGroupName(almostFish.baseCells)} / ${almostFish.covers.map(c=>`(${c.digit})${core.sectorGroupName([c.house])}`).join(',')}]`};
+      const extra={text:`(${escape[0].digit})${core.cellGroupName(escape.map(a=>a.cell))}`};
+      const entryIsEscape=step.entry.digits[0]===escape[0].digit
+        && step.entry.cells.join(',')===escape.map(a=>a.cell).join(',');
+      pushEurekaUnit(nodes,connectors,entryIsEscape?extra:structural,index===0?null:'-');
+      pushEurekaUnit(nodes,connectors,entryIsEscape?structural:extra,'=');
+      return;
+    }
     if (almostFish?.kind === 'almost-fish') {
       const digit = Number(almostFish.digit);
       const extraCells = almostFish.extraCells || [];
@@ -4484,6 +4686,21 @@
       pushEurekaUnit(nodes, connectors, {
         text: `(${eurekaDigitsText(alsSide.digits)}=${eurekaDigitsText(rccSide.digits)})${core.cellGroupName(alsSide.cells)}`,
       }, index === 0 ? null : '-');
+      return;
+    }
+    if (step.module?.pairedAhsProof) {
+      const sets = step.module.pairedAhsProof.sets;
+      const ordered = step.view?.forward === false ? [...sets].reverse() : sets;
+      ordered.forEach((set, i) => pushEurekaUnit(nodes, connectors, {
+        text: `AHS {${eurekaDigitsText(set.ahsDigits)}}${core.cellGroupName(set.ahsAllCells)}`,
+      }, i ? '=' : index === 0 ? null : '-'));
+      return;
+    }
+    if (step.module?.fireworkProof) {
+      const p = step.module.fireworkProof;
+      const sides = step.view?.forward === false ? [p.right,p.left] : [p.left,p.right];
+      pushEurekaUnit(nodes, connectors, {text: `(${p.digit})${core.cellGroupName(sides[0].cells)}`}, index === 0 ? null : '-');
+      pushEurekaUnit(nodes, connectors, {text: `(${p.digit})${core.cellGroupName(sides[1].cells)}`}, '=');
       return;
     }
     const ahsXz = ahsXzEurekaUnits(step);
@@ -4562,6 +4779,17 @@
   }
 
   function formatChainEureka(chain) {
+    if (chain.steps?.some(s => s.groupedFirework)) {
+      const [first, middle, last] = chain.steps;
+      const a = first.entry.cells[0], b = last.exit.cells[0];
+      const z = first.entry.digits[0], x = first.exit.digits[0];
+      const group = middle.groupedFirework;
+      return 'Fireworks - A.I.C: (' + z + '=' + x + ')' + core.cellGroupName([a])
+        + ' - (' + x + ',' + z + ')[' + core.sectorGroupName(group.sectors) + ']'
+        + ' - (' + x + '=' + z + ')' + core.cellGroupName([b])
+        + ' => ' + core.formatRemovals(chain.eliminations);
+    }
+
     const nodes = [];
     const connectors = [];
     const ringMarker = chain.steps.length > 0 && (
@@ -4602,7 +4830,15 @@
     }).join('');
 
     const closureMarker = ringMarker ? ' - ring' : '';
-    return `${chain.structureName}: ${body}${closureMarker} => ${core.formatRemovals(chain.eliminations)}`;
+    const summary = `${chain.structureName}: ${body}${closureMarker} => ${core.formatRemovals(chain.eliminations)}`;
+    const proofs = [...new Map((chain.steps || []).map(step => step.xorConstruction)
+      .filter(p => ['permutation-parity','large-permutation-parity'].includes(p?.kind))
+      .map(p => [JSON.stringify([p.digits,p.groups,p.left,p.right]),p])).values()];
+    return summary + proofs.map(p => '\nParity (' + p.digits.join('') + '): '
+      + p.groups.map(g => core.cellGroupName(g.cells)).join(' / ')
+      + '. Each locked set uses each digit once; peer cells cannot repeat a digit. '
+      + 'Exactly one endpoint is true in all ' + p.tupleCount + ' compatible tuples.'
+    ).join('');
   }
 
   core.LOCAL_WEAK = LOCAL_WEAK;
@@ -4766,6 +5002,7 @@
   }
 
   core.verifyMixedChainByPlacement = verifyMixedChainByPlacement;
+  core.findGroupedFireworkWings = findGroupedFireworkWings;
   core.findAicChains = findAicChains;
   core.findChains = findAicChains;
   core.findImplicationPaths = findImplicationPaths;

@@ -32,6 +32,12 @@ jobs:
       - name: Verify offline worker bundle
         run: node scripts/build-search-worker.js --check
 
+      - name: Verify difficulty popup search flow
+        run: node scripts/check-difficulty-popup.cjs
+
+      - name: Verify Fireworks hierarchy
+        run: node scripts/check-fireworks-hierarchy.cjs
+
       - name: Verify synchronized application build ID
         run: node scripts/check-build-id.js
 
@@ -52,6 +58,24 @@ jobs:
 
       - name: Verify bundled OCR integrity
         run: node scripts/check-ocr-integrity.js
+
+      - name: Verify combined parity reports
+        run: node scripts/check-parity-combined.cjs
+
+      - name: Verify shared permutation signs
+        run: node scripts/check-permutation-sign.cjs
+
+      - name: Verify size-three parity polarity
+        run: node scripts/check-parity-polarity.cjs
+
+      - name: Verify Memory Chains deductions
+        run: node scripts/check-memory-chains.cjs
+
+      - name: Verify Multi-Fish worker deductions
+        run: node scripts/check-multi-fish-worker.cjs
+
+      - name: Verify Multi-Fish hierarchy and optional link
+        run: node scripts/check-multi-fish-wiring.cjs
 
       - name: Check JavaScript syntax
         shell: bash

@@ -9,6 +9,7 @@
     getSelectedChainIndex,
     core,
     getChainReport,
+    isReportCurrent = () => true,
     getChainSafetyFlags,
     getChainFolderInfos,
     folderChainText,
@@ -134,6 +135,12 @@
         return;
       }
 
+      if (!isReportCurrent()) {
+        const warning = documentRef.createElement('p');
+        warning.className = 'chain-stale-warning';
+        warning.textContent = 'These proofs use earlier pencilmarks. Run the chain search again to update them.';
+        chainResultsEl.appendChild(warning);
+      }
       const { chains } = report;
       const selectedIndex = getSelectedChainIndex();
       if (selectedIndex !== null && selectedIndex >= chains.length) {

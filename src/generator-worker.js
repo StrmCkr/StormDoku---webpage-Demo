@@ -1,5 +1,5 @@
 /* StormDoku puzzle generator worker. */
-importScripts('./browser-core.js?v=20261221-14');
+importScripts('./browser-core.js?v=20261227-31');
 
 self.onmessage = event => {
   try {

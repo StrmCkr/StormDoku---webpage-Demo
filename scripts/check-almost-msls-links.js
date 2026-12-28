@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const {buildSearchWorkerSource}=require('./build-search-worker');
+const context=vm.createContext({self:{postMessage(){}}});
+vm.runInContext(buildSearchWorkerSource(),context);
+const core=context.StormDoku;
+const grid=Array.from({length:81},()=>[1,2,3,4,5,6,7,8,9]);
+grid[0]=[1,2]; grid[1]=[1,2]; grid[2]=[3,4,5,6,7,8,9];
+for(let id=3;id<9;id++) grid[id]=grid[id].filter(d=>d!==2);
+const covers=[{house:0,digit:1},{house:0,digit:2},{house:18,digit:1}];
+const proof=core.verifyAlmostMslsXor(grid,[0,1],covers);
+assert.ok(proof);
+assert.equal(proof.overlap.length,2);
+assert.equal(proof.escape.every(a=>a.digit===1),true);
+assert.equal(core.verifyAlmostMslsXor(grid,[0,1],covers.slice(0,2)),null);
+const bad=grid.map(a=>[...a]); bad[2]=[1,2,3];
+assert.equal(core.verifyAlmostMslsXor(bad,[0,1],covers),null);
+const links=core.findAlmostMslsXors(grid,{baseCellSets:[[0,1]],alsList:[],ahsList:[]});
+assert.ok(links.length,'Search must discover a capacity-backed XOR from a seed');
+assert.equal(core.buildStrongLinks(grid,{strongLinkTypes:[]}).flat().length,0);
+const strong=core.buildStrongLinks(grid,{strongLinkTypes:[],includeAlmostMsls:true});
+assert.ok(strong[9].length);
+const report=core.findAicChains(grid,{strongLinkTypes:[],strongLinkSet:strong,
+  includeAls:false,includeAlmostMsls:true,maxDepth:2,maxStates:100,maxChains:2});
+assert.ok(report.stats.graphLinks>0);
+console.log('Almost MSLS proof, search, toggle and chain inventory checks passed.');

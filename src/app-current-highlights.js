@@ -28,7 +28,8 @@
         .map(branch => branch.chain).filter(Boolean))];
       if (!hydraChains.length) hydraChains.push(...(hydraRecord?.participants || [])
         .map(participant => participant.chain).filter(Boolean));
-      const chain = selectedChain() || hydraChains[0] || null;
+      // Applied steps retain their proof even after candidates change.
+      const chain = activeStep?.chain || selectedChain() || hydraChains[0] || null;
       const chainView = chainHighlights(chain);
       for (const extraChain of hydraChains) {
         if (extraChain === chain) continue;
@@ -290,12 +291,12 @@
         alsDofMarks,
         alsDofStyleByAtom,
         alsDofElimMarks,
-        isAhsRecord: !!ahsRecord,
+        isAhsRecord: !!(ahsRecord || ahsRecords?.length),
         ahsRecordCells,
         ahsRecordMarks,
         ahsRecordStylesByCell,
         ahsRecordStyleByAtom,
-        ahsRecordColor: ahsRecord ? AHS_RECORD_COLOR : null,
+        ahsRecordColor: (ahsRecord || ahsRecords?.length) ? AHS_RECORD_COLOR : null,
         isAhsDof: !!(ahsDofRecord || ahsDofChainRecord),
         ahsDofRecord,
         ahsDofRecordCells,

@@ -12,7 +12,7 @@
         if (Number.isFinite(rating.value)) { score += rating.value; scoredMoves += 1; }
       }
       return { ...(hardest || unknownRating()),
-        category: hardest?.category === 'Unknown' ? 'Unknown' : ratingCategoryForValue(hardest?.value, hardest?.category || 'Unknown'),
+        category: hardest?.category || ratingCategoryForValue(hardest?.value, 'Unknown'),
         cycles: (steps || []).length, score: Number(score.toFixed(4)), scoredMoves, source };
     }
 

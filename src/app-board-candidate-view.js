@@ -33,10 +33,12 @@
         const isThreeDMedusaInvalid = highlights.threeDMedusaInvalidMarks.has(atomKey);
         const isElim = highlights.removedMarks.has(atomKey) || isAlsDofElim || isAhsDofElim || isSimpleColoringElim
           || isMultiColoringElim || isThreeDMedusaElim;
-        const isSetDigit = highlights.isSubset
+        const isMultiFishBase = highlights.multiFishTruthAtoms?.has(atomKey);
+        const isMultiFishCover = highlights.multiFishCoverAtoms?.has(atomKey);
+        const isSetDigit = highlights.fireworksMarks?.has(atomKey) || (highlights.isSubset
           && highlights.patternDigits.has(digit)
           && highlights.vertices.has(cell)
-          && cellHasCandidate(cell, digit);
+          && cellHasCandidate(cell, digit));
         const isVariantBlrDigit = highlights.variantXor
           && highlights.variantXor.digit === digit
           && (highlights.variantXorLeftCells.has(cell)
@@ -66,7 +68,7 @@
         const isFishTripleCover = isFishCover && highlights.fishTripleCover.has(cell);
         const isFishEndofinDigit = highlights.isFish && highlights.patternDigits.has(digit)
           && highlights.endofins.has(cell);
-        const isFishDigit = isFishVertexDigit || isFishFinDigit
+        const isFishDigit = isMultiFishBase || isMultiFishCover || isFishVertexDigit || isFishFinDigit
           || isFishBase || isFishBaseIntersection || isFishCover;
         const hasCandidate = cellHasCandidate(cell, digit);
         const isChainExplanation = highlights.isChain
@@ -144,6 +146,10 @@
           applyCandidateSizeFilterStyle(mark, highlights.candidateSizeFilterStyle);
         }
         if (isSetDigit) mark.classList.add('set-digit');
+        if (!isElim && highlights.fireworkIntersectionAtoms?.has(atomKey)) {
+          mark.classList.add('firework-intersection-digit');
+          mark.title = 'Firework intersection';
+        }
         if (isVariantBlrDigit && highlights.variantXorLeftCells.has(cell)) {
           mark.classList.add('variant-blr-left-digit');
         }
@@ -157,7 +163,9 @@
         if (isHiddenGhostDigit) mark.classList.add('hidden-ghost-digit');
         if (isFishDigit) mark.classList.add('fish-digit');
         if (isFishFinDigit) mark.classList.add('fish-fin-digit');
-        if (isFishBase) mark.classList.add('fish-base-digit');
+        if (isFishBase || (isMultiFishBase && !isMultiFishCover)) mark.classList.add('fish-base-digit');
+        if (isMultiFishBase && isMultiFishCover) mark.classList.add('fish-base-intersection-digit');
+        if (isMultiFishCover && !isMultiFishBase) mark.classList.add('fish-cover-digit');
         if (isFishBaseIntersection) mark.classList.add('fish-base-intersection-digit');
         if (isFishCover) mark.classList.add('fish-cover-digit');
         if (isFishDoubleCover) mark.classList.add('fish-cover-double-digit');

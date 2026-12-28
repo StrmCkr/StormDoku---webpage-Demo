@@ -181,6 +181,7 @@
     nextLinkId = 0;
     const source = options.ahsList || core.ahsConstructor(cand, {
       maxSize: opts.maxAhsSize, maxSizeFox: opts.maxAhsFox,
+      includeComposite: true,
     });
     const ahsList = source.map(normaliseAhs)
       .filter(ahs => ahs.dof >= opts.minDof && ahs.dof <= opts.maxDof)
@@ -324,6 +325,7 @@
     const source = options.ahsList || core.ahsConstructor(cand, {
       maxSize: opts.maxAhsSize,
       maxSizeFox: opts.maxAhsFox,
+      includeComposite: true,
     });
     const ahsList = source.map(normaliseAhs)
       .filter(node => node.digits.length >= 2)

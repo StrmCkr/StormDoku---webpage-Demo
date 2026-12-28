@@ -3,6 +3,43 @@
   'use strict';
   const core = global.StormDoku;
 
+  // Follow only singles created by this move. Existing singles belong to
+  // the normal promotion cycle and are not consequences of this proof.
+  function bugSingleConsequences(candidateGrid, initial) {
+    const domains = Array.from({ length: 81 }, (_, cell) => new Set(candidateGrid[cell] || []));
+    const eliminations = new Map();
+    const singles = [];
+    const byCell = new Map();
+    const queue = [];
+    const remove = (cell, digit, source = null) => {
+      if (!domains[cell]?.has(digit)) return;
+      const before = domains[cell].size;
+      domains[cell].delete(digit);
+      eliminations.set(cell + ':' + digit, { cell, digit });
+      if (source) byCell.get(source.cell)?.removed.push({ cell, digit });
+      if (before === 2 && domains[cell].size === 1) {
+        const value = [...domains[cell]][0];
+        queue.push({ cell, digit: value });
+        const single = { cell, digit: value, removed: [] };
+        singles.push(single);
+        byCell.set(cell, single);
+      }
+    };
+    for (const item of initial || []) remove(item.cell, item.digit);
+    // Include peer exclusions of singles created by the reported move.
+    // Further singles are handled by the normal promotion cycle.
+    const initialSingles = queue.length;
+    const propagated = new Set();
+    for (let i = 0; i < initialSingles; i++) {
+      const single = queue[i];
+      if (propagated.has(single.cell) || domains[single.cell].size !== 1
+        || !domains[single.cell].has(single.digit)) continue;
+      propagated.add(single.cell);
+      for (const peer of core.peersOf(single.cell)) remove(peer, single.digit, single);
+    }
+    return { eliminations: [...eliminations.values()], singles: singles.slice(0, initialSingles) };
+  }
+
   function findBug(candidateGrid, options = {}) {
     const mode = options.mode || 'n';
     const candidates = Array.from({ length: 81 }, (_, cell) =>
@@ -24,19 +61,33 @@
       const queue = [guardian];
       const assigned = new Map();
       const removed = new Map();
+      let failure = null;
       function remove(cell, digit) {
         if (!domains[cell].includes(digit)) return true;
         domains[cell] = domains[cell].filter(value => value !== digit);
         removed.set(cell + ':' + digit, { cell, digit });
-        if (!domains[cell].length) return false;
+        if (!domains[cell].length) {
+          if (!failure) failure = { type: 'empty-cell', cell };
+          return false;
+        }
         if (domains[cell].length === 1 && !assigned.has(cell)) queue.push({ cell, digit: domains[cell][0] });
         return true;
       }
       let valid = true;
       for (let cursor = 0; cursor < queue.length && valid; cursor += 1) {
         const { cell, digit } = queue[cursor];
-        if (assigned.has(cell)) { if (assigned.get(cell) !== digit) valid = false; continue; }
-        if (!domains[cell].includes(digit)) { valid = false; break; }
+        if (assigned.has(cell)) {
+          if (assigned.get(cell) !== digit) {
+            valid = false;
+            failure = { type: 'assignment-conflict', cell, existing: assigned.get(cell), requested: digit };
+          }
+          continue;
+        }
+        if (!domains[cell].includes(digit)) {
+          valid = false;
+          failure = { type: 'candidate-removed', cell, digit };
+          break;
+        }
         assigned.set(cell, digit);
         for (const other of [...domains[cell]]) if (other !== digit && !remove(cell, other)) valid = false;
         for (const peer of peers[cell]) if (!remove(peer, digit)) valid = false;
@@ -45,13 +96,17 @@
           for (let value = 1; value <= 9; value += 1) {
             if (!locations[value].length) continue;
             const remaining = locations[value].filter(cell => domains[cell].includes(value));
-            if (!remaining.length) { valid = false; break; }
+            if (!remaining.length) {
+              valid = false;
+              failure = { type: 'no-place', unit: originalLocations.indexOf(locations), digit: value };
+              break;
+            }
             if (remaining.length === 1 && !assigned.has(remaining[0])) queue.push({ cell: remaining[0], digit: value });
           }
           if (!valid) break;
         }
       }
-      const result = valid ? { removed, assignments: [...assigned].map(([cell, digit]) => ({ cell, digit })) } : null;
+      const result = { valid, failure, removed, assignments: [...assigned].map(([cell, digit]) => ({ cell, digit })) };
       forcingCache.set(key, result);
       return result;
     }
@@ -96,18 +151,28 @@
       let forcingEliminations = [];
       if (!options.includePatterns) {
         const branches = guardians.map(guardian => ({ guardian, consequence: guardianConsequences(guardian) }));
-        const possible = branches.filter(branch => branch.consequence);
+        const possible = branches.filter(branch => branch.consequence.valid);
         if (possible.length) {
           const merged = new Map();
           for (const [atom, item] of possible[0].consequence.removed) {
             if (possible.every(branch => branch.consequence.removed.has(atom))) forcingEliminations.push(item);
           }
-          for (const branch of branches.filter(branch => !branch.consequence)) {
+          for (const branch of branches.filter(branch => !branch.consequence.valid)) {
             merged.set(branch.guardian.cell + ':' + branch.guardian.digit, branch.guardian);
           }
-          eliminations.push(...merged.values());
+          const eliminationMap = new Map(eliminations.map(item => [
+            item.cell + ':' + item.digit, item,
+          ]));
+          // Common singles consequences can extend across the entire board.
+          // Keep them as branch information; BUG reports only its direct
+          // guardian conflicts and contradictory guardian candidates.
+          for (const item of merged.values()) {
+            eliminationMap.set(item.cell + ':' + item.digit, { cell: item.cell, digit: item.digit });
+          }
+          eliminations.splice(0, eliminations.length, ...eliminationMap.values());
           forcingBranches = branches.map(({ guardian, consequence }) => ({
-            guardian, contradiction: !consequence, assignments: consequence?.assignments || [],
+            guardian, contradiction: !consequence.valid, failure: consequence.failure,
+            assignments: consequence.assignments,
           }));
         }
       }
@@ -115,12 +180,16 @@
       const resultMode = fullGrid ? poly.length === 1 ? '1' : 'n' : 'lite';
       const polyCells = selectedCells.filter(cell => candidates[cell].length > 2);
       if (options.maxN && polyCells.length > options.maxN) return;
+      const consequences = options.includePatterns
+        ? { eliminations, singles: [] } : bugSingleConsequences(candidates, eliminations);
       results.push({
         tech: 'bug-' + resultMode, name: resultMode === '1' ? 'B.U.G +1'
           : resultMode === 'lite' ? 'B.U.G -Lite +' + polyCells.length : 'B.U.G +' + polyCells.length,
         cells: selectedCells, polyCells, extraCellCount: polyCells.length,
         basePairs: selectedCells.map(cell => ({ cell, digits: [...selection.get(cell)] })),
-        guardians, eliminations, forcingBranches, forcingEliminations,
+        guardians, primaryEliminations: eliminations, eliminations: consequences.eliminations,
+        resolvedSingles: consequences.singles,
+        forcingBranches, forcingEliminations,
       });
     }
     function visit() {
@@ -181,4 +250,5 @@
     return { results, stats: { states } };
   }
   core.findBug = findBug;
+  core.bugSingleConsequences = bugSingleConsequences;
 })(globalThis);

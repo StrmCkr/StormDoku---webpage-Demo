@@ -46,6 +46,7 @@
       maxSizeFox: Number.isInteger(options.maxSizeFox) ? Math.max(0, Math.min(8, options.maxSizeFox)) : 7,
       searchLimit: options.searchLimit ?? false,
       sizeLimit: options.sizeLimit ?? false,
+      includeComposite: options.includeComposite === true,
       maxResults: Number.isInteger(options.maxResults) && options.maxResults > 0
         ? options.maxResults
         : null,
@@ -106,7 +107,7 @@
           if (opts.searchLimit && dof !== 1) continue;
           if (opts.sizeLimit && dof > 0) continue;
           if (containsNakedSubset(cand, cells, digits)) continue;
-          if (dof > 0 && containsDofZeroSubset(cand, cells, digits)) continue;
+          if (dof > 0 && !opts.includeComposite && containsDofZeroSubset(cand, cells, digits)) continue;
           const cellPositions = cells.map(cell => sectorCells.indexOf(cell));
           const cellPowerSet = powerSetIndexes.get(cellPositions.join(','));
           if (cellPowerSet === undefined) continue;

@@ -138,6 +138,7 @@
         maxResults: budget === 'generator' ? 500 : 1000,
       };
       const ahsList = core.ahsConstructor(candidateGrid, {
+        includeComposite: true,
         maxSize: payload.maxAhsSize,
         maxSizeFox: payload.maxAhsFox,
       });

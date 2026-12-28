@@ -26,7 +26,7 @@
     if (!offlineSourcePromise) {
       const offlineCacheBust = document.baseURI.startsWith('file:')
         ? `&offline=${Date.now()}` : '';
-      const offlineSourcePath = './src/search-worker-source.js?v=20261221-14';
+      const offlineSourcePath = './src/search-worker-source.js?v=20261227-31';
       offlineSourcePromise = loadLocalScript(
         offlineSourcePath + offlineCacheBust,
         'StormDokuSearchWorkerSource',

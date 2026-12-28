@@ -40,6 +40,11 @@
       let modifier = chainAlsRccDigitModifier(chain) + chainAhsRccCellModifier(chain);
       for (const step of chain?.steps || []) {
         const construction = step.xorConstruction || step.view?.node?.raw?.xorConstruction;
+        if (construction?.kind === 'almost-multi-fish') {
+          modifier += (fishScoreForSize(construction.baseSectors.length,
+            Math.max(0, construction.coverSectors.length - construction.baseSectors.length), 'Mutant') || 0) + 0.5;
+          continue;
+        }
         if (construction?.kind === 'almost-fish' && construction.fish) {
           const { size, k, category } = construction.fish;
           const fishScore = fishScoreForSize(size, k, category);

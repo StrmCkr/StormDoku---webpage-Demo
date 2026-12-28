@@ -17,7 +17,11 @@
           const includeAlmostFish = strongLinkTypes.includes(7);
           state.strongLinkReport = await actions.runCoreSearch('buildStrongLinks', state.cand, {
             includeAlmostFish,
-            almostFish: includeAlmostFish
+            includeAlmostMultiFish: elements.almostMultiFish.checked,
+            includeParity: elements.parity.checked,
+            includeLargeParity: elements.largeParity.checked,
+            includeAlmostMsls: elements.almostMsls.checked,
+            almostFish: includeAlmostFish || elements.almostMultiFish.checked
               ? { grid: [...(state.puzzle || [])], ...actions.currentAlmostFishOptions() }
               : {},
           });

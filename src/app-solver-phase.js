@@ -3,14 +3,18 @@
   const app = global.StormDokuApp = global.StormDokuApp || {};
 
   function allowsType(phase, enabledTypes, spec, fishMoveType) {
+    if (phase.kind === 'forcing' || phase.kind === 'memory') return enabledTypes.has(phase.mode);
+    if (phase.kind === 'parity') return enabledTypes.has('parity');
     if (phase.kind === 'chromatic') {
       return enabledTypes.has(phase.alsBacked ? 'chromatic-als' : 'chromatic');
     }
-    if (phase.kind === 'als-hydra') return enabledTypes.has('als-hydra');
+    if (phase.kind === 'als-hydra') return enabledTypes.has(`${(phase.family || 'ALS').toLowerCase()}-hydra`);
     if (phase.kind === 'als-dof') return ['als-dof', 'dds', 'adds'].some(type => enabledTypes.has(type));
     if (phase.kind === 'ahs-dof') return enabledTypes.has('ahs-dof');
     if (phase.kind === 'als-dof-chain') return enabledTypes.has('als-dof-chain');
     if (phase.kind === 'ahs-dof-chain') return enabledTypes.has('ahs-dof-chain');
+    if (phase.kind === 'fireworks') return enabledTypes.has('fireworks');
+    if (phase.kind === 'multi-fish') return enabledTypes.has('multi-fish');
     if (phase.kind === 'msls') return enabledTypes.has('msls');
     if (phase.kind === 'exocet' || phase.kind === 'uniqueness') return enabledTypes.has(phase.kind);
     if (phase.kind === 'chain') {
@@ -272,6 +276,12 @@
     const configuredDepth = Number(profile?.interactiveMaxDepth);
     return {
       ...(profile || {}),
+      // Firework A.I.C is a manual search; automatic AIC phases must not inherit its toggle.
+      includeFirework: false,
+      includeAlmostMultiFish: profile?.interactiveIncludeAlmostMultiFish === true,
+      includeAlmostMsls: profile?.interactiveIncludeAlmostMsls === true,
+      includeParity: profile?.interactiveIncludeParity === true,
+      includeLargeParity: profile?.interactiveIncludeLargeParity === true,
       includeAlsRcc: phase.dedicatedSearch === 'als-xz'
         || phase.dedicatedSearch === 'aic-als'
         || (phase.includeAls === true && profile?.interactiveIncludeAls !== false),

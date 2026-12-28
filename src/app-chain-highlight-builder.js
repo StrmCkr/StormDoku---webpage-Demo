@@ -140,6 +140,26 @@
               }
             }
     
+            if (step.groupedFirework) {
+              const gateSets = step.groupedFirework.sets || [];
+              for (const [i, set] of gateSets.entries()) {
+                const color = ahsColorForSide(step, {
+                  cells:set.cells, digits:set.digits
+                }, i ? 'exit' : 'entry', ahsColors);
+                for (const cell of set.cells || []) {
+                  ahsCells.add(cell);
+                  ahsStyleByCell.set(cell, color);
+                }
+                for (const atom of set.atoms || []) {
+                  const key = atomKey(atom.cell, atom.digit);
+                  ahsMarks.add(key);
+                  ahsStyleByAtom.set(key, color);
+                  marks.add(key);
+                  cells.add(atom.cell);
+                }
+              }
+            }
+
             if (isAhsVisualStep(step)) {
               const moduleSides = moduleVisualSides(step);
               for (const [role, side] of [['entry', moduleSides.entry], ['exit', moduleSides.exit]]) {

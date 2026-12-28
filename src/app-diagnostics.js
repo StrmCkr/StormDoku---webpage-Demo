@@ -44,7 +44,8 @@
       ['brutal', 'Brutal'], ['fiendish', 'Fiendish'], ['nightmare', 'Nightmare'],
       ['abyssal', 'Abyssal'], ['ascendant', 'Ascendant'],
       ['transcendent', 'Transcendent'],
-      ['singularity', 'Singularity'], ['unfathomable', 'Unfathomable'],
+      ['singularity', 'Singularity'], ['unfathomable', 'Unfathomable'], ['forcing', 'Mental Force Awakened'],
+      ['dynamic-forcing', 'Mental Force Awakened'],
     ];
     return labels.find(([prefix]) => text.startsWith(prefix))?.[1]
       || value || 'starting';

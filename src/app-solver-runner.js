@@ -14,7 +14,9 @@
     findSolverAlsDofChainMove, findSolverAlsDofChainMoveInWorker,
     findSolverAhsDofChainMove, findSolverAhsDofChainMoveInWorker,
     findSolverMslsMove, findSolverMslsMoveInWorker,
-    findAdvancedMove,
+    findAdvancedMove, findFireworksMove,
+    findForcingMove,
+    findMemoryMove,
     directSolverPhaseStep, directSolverPhaseStepInWorker,
     runSearchWorker, getAlsDofMaxDigits, getAlsDofMaxAuxiliary,
   }) {
@@ -29,6 +31,18 @@
       const enabledTypes = currentSolverMoveTypes(profile?.moveTypes);
       for (const phase of phases) {
         setActiveHierarchyPhase(phase.name);
+        if (phase.kind === 'memory') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = findMemoryMove(candidateGrid, fixedGrid, phase.mode, false);
+          if (move?.step) return move;
+          continue;
+        }
+        if (phase.kind === 'forcing') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = findForcingMove(candidateGrid, fixedGrid, phase.mode, false);
+          if (move?.step) return move;
+          continue;
+        }
         if (phase.kind === 'chromatic') {
           if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
           const chromatic = findSolverChromaticMove(candidateGrid, phase, profile);
@@ -97,7 +111,13 @@
           if (ahsDofChain?.step) return ahsDofChain;
           continue;
         }
-        if (phase.kind === 'exocet' || phase.kind === 'uniqueness') {
+        if (phase.kind === 'fireworks') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = findFireworksMove(candidateGrid, phase, profile, false);
+          if (move?.step) return move;
+          continue;
+        }
+        if (phase.kind === 'exocet' || phase.kind === 'uniqueness' || phase.kind === 'parity' || phase.kind === 'multi-fish') {
           if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
           const move = findAdvancedMove(phase, candidateGrid, fixedGrid, profile, false, expectedSolution);
           if (move?.step) return move;
@@ -141,6 +161,18 @@
       const enabledTypes = currentSolverMoveTypes(profile?.moveTypes);
       for (const phase of phases) {
         setActiveHierarchyPhase(phase.name);
+        if (phase.kind === 'memory') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = await findMemoryMove(candidateGrid, fixedGrid, phase.mode, true);
+          if (move?.step) return move;
+          continue;
+        }
+        if (phase.kind === 'forcing') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = await findForcingMove(candidateGrid, fixedGrid, phase.mode, true);
+          if (move?.step) return move;
+          continue;
+        }
         if (phase.kind === 'chromatic') {
           if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
           const chromatic = await findSolverChromaticMoveInWorker(candidateGrid, phase, profile);
@@ -223,7 +255,13 @@
           if (ahsDofChain?.step) return ahsDofChain;
           continue;
         }
-        if (phase.kind === 'exocet' || phase.kind === 'uniqueness') {
+        if (phase.kind === 'fireworks') {
+          if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
+          const move = await findFireworksMove(candidateGrid, phase, profile, true);
+          if (move?.step) return move;
+          continue;
+        }
+        if (phase.kind === 'exocet' || phase.kind === 'uniqueness' || phase.kind === 'parity' || phase.kind === 'multi-fish') {
           if (!solverPhaseAllowsType(phase, enabledTypes)) continue;
           const move = await findAdvancedMove(phase, candidateGrid, fixedGrid, profile, true, expectedSolution);
           if (move?.step) return move;

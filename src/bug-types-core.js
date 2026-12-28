@@ -222,7 +222,13 @@
     const unique = new Map();
     const grouped = externalSearch ? core.groupGuardianAssumptions(results.filter(record => record.tech === 'bug-type-8'))
       .concat(results.filter(record => record.tech !== 'bug-type-8')) : results;
-    for (const result of grouped) {
+    for (let result of grouped) {
+      if (core.bugSingleConsequences && result.eliminations?.length) {
+        const primaryEliminations = result.eliminations;
+        const consequences = core.bugSingleConsequences(candidates, primaryEliminations);
+        result = { ...result, primaryEliminations, eliminations: consequences.eliminations,
+          resolvedSingles: consequences.singles };
+      }
       const signature = result.basePairs.map(item => item.cell + ':' + item.digits.join('')).join(',')
         + ':' + (result.alsRecords || []).map(item => item.uniqueID).sort().join(',')
         + ':' + result.eliminations.map(key).sort().join(',');
@@ -292,7 +298,9 @@
             }
             for (const record of report.results || []) {
               if (!floor.every(cell => record.cells?.includes(cell)) || record.cells.some(cell => original.has(cell))) continue;
-              const eliminations = (record.eliminations || []).filter(({ cell, digit }) =>
+              // Restored cells exist only in the virtual grid. Recompute
+              // single consequences on the live grid after filtering the proof.
+              const eliminations = (record.primaryEliminations || record.eliminations || []).filter(({ cell, digit }) =>
                 !grid[cell] && !original.has(cell) && baseCandidates[cell].includes(digit));
               if (!eliminations.length) continue;
               const key = JSON.stringify([
@@ -301,7 +309,7 @@
               ]);
               if (seen.has(key)) continue;
               seen.add(key);
-              results.push({ ...record, eliminations,
+              results.push({ ...record, primaryEliminations: eliminations, eliminations, resolvedSingles: [],
                 tech: 'bug-avoidable-' + (record.tech || 'type'),
                 name: 'Avoidable ' + (record.name || 'B.U.G'),
                 classification: 'Avoidable Bivalve Universal Grave', avoidable: true,

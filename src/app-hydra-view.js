@@ -18,8 +18,9 @@
       const results = report.results || [];
       const summary = documentRef.createElement('p');
       summary.textContent = `${results.length} ${family}-Hydra result${results.length === 1 ? '' : 's'}. `
-        + `${report.stats?.aicChainsChecked || 0} verified AIC chain${(report.stats?.aicChainsChecked || 0) === 1 ? '' : 's'} checked; `
-        + `${report.stats?.hydraParticipants || 0} ${family}-chain participant${(report.stats?.hydraParticipants || 0) === 1 ? '' : 's'} tested.`;
+        + `${report.stats?.aicChainsChecked || 0} AIC walk${(report.stats?.aicChainsChecked || 0) === 1 ? '' : 's'} checked; `
+        + `${report.stats?.hydraParticipants || 0} set-boundary participant${(report.stats?.hydraParticipants || 0) === 1 ? '' : 's'} tested.`
+        + (report.stats?.truncated ? ' Search limits reached.' : '');
       container.appendChild(summary);
       if (!results.length) {
         const empty = documentRef.createElement('p');

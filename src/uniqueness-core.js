@@ -7096,7 +7096,8 @@
         for (const cases of ringPathOptions) {
           const branches = cases.flat();
           const offSets = branches.map(path => new Set(path.filter(item => !item.on)
-            .flatMap(item => (item.cells || [item.cell]).map(cell => atom(cell, item.digit)))));
+            .flatMap(item => item.atoms ? item.atoms.map(a => atom(a.cell, a.digit))
+              : (item.cells || [item.cell]).map(cell => atom(cell, item.digit)))));
           for (const target of offSets[0]) {
             if (known.has(target) || !offSets.every(off => off.has(target))) continue;
             const cell = Math.floor(target / 10);

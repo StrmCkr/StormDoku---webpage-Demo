@@ -58,9 +58,9 @@
         variables.push((cand[cell] || []).map(digit => ({ cell, digit })));
       }
     }
-    if (ahs) {
-      for (const digit of ahs.ahsDigits || []) {
-        variables.push((ahs.ahsAllCells || [])
+    for (const hidden of (Array.isArray(ahs) ? ahs : ahs ? [ahs] : [])) {
+      for (const digit of hidden.ahsDigits || []) {
+        variables.push((hidden.ahsAllCells || [])
           .filter(cell => (cand[cell] || []).includes(digit))
           .map(cell => ({ cell, digit })));
       }
@@ -183,6 +183,7 @@
     const rccDigits = [...new Set(displayContacts.map(contact => Number(contact.digit)))]
       .filter(Number.isInteger)
       .sort((left, right) => left - right);
+    const sharedCells = chain.alcXz.sharedCells || [];
     const alsRccCells = [...new Set(displayContacts.flatMap(contact =>
       (contact.pairs || []).map(pair => pair[0])))].sort((left, right) => left - right);
     const ahsRccCells = [...new Set(displayContacts.flatMap(contact =>
@@ -192,8 +193,10 @@
     // the AHS degree of freedom by a cell; it does not remove the RCC digit
     // from the AHS digit label as it would from an ALS digit expression.
     const ahsSide = `(${ahs.digits.join('')})${core.cellGroupName(ahs.cells)}`;
-    const leftRcc = `(${rccDigits.join('') || '?'})${core.cellGroupName(alsRccCells)}`;
-    const rightRcc = `(${rccDigits.join('') || '?'})${core.cellGroupName(ahsRccCells)}`;
+    const leftRcc = sharedCells.length && !rccDigits.length ? core.cellGroupName(sharedCells)
+      : `(${rccDigits.join('') || '?'})${core.cellGroupName(alsRccCells)}`;
+    const rightRcc = sharedCells.length && !rccDigits.length ? core.cellGroupName(sharedCells)
+      : `(${rccDigits.join('') || '?'})${core.cellGroupName(ahsRccCells)}`;
     const name = chain.isRing ? 'ALC - XZ Ring' : 'ALC - XZ';
     const closure = chain.isRing ? ' - ring' : '';
     return `${name}: ${alsSide} = ${leftRcc} - ${rightRcc} = ${ahsSide}${closure} => ${core.formatRemovals(chain.eliminations)}`;
@@ -204,6 +207,7 @@
       || typeof core.buildAhsLinks !== 'function') return { chains: [], stats: {} };
     const strongLinkSet = core.buildStrongLinks(cand);
     const ahsList = options.ahsList || core.ahsConstructor(cand, {
+      includeComposite: true,
       maxSize: options.maxAhsDigits ?? 4,
       maxSizeFox: options.maxAhsCells ?? 4,
       searchLimit: true,
@@ -274,6 +278,7 @@
       .sort((left, right) => left.alsAllCells.length - right.alsAllCells.length
         || left.alsDigits.length - right.alsDigits.length);
     const allAhs = (options.ahsList || core.ahsConstructor(cand, {
+      includeComposite: true,
       maxSize: ahsMaxSize, maxSizeFox: ahsMaxFox,
       searchLimit: false,
     })).filter(ahs => ahs.ahsDOF >= 1 && ahs.ahsDOF <= maxAhsDof
@@ -301,14 +306,18 @@
           break outer;
         }
         work.statesVisited += 1;
-        if ((als.alsAllCells || []).some(cell => (ahs.ahsAllCells || []).includes(cell))) continue;
+        const sharedCells = (als.alsAllCells || []).filter(cell => (ahs.ahsAllCells || []).includes(cell));
         const contacts = sharedDigitContacts(cand, als, ahs);
         const commonDigits = sharedDigits(cand, als, ahs);
+        for (const digit of als.alsDigits || []) {
+          if ((ahs.ahsDigits || []).includes(digit) && sharedCells.some(c => cand[c]?.includes(digit))
+            && !commonDigits.includes(digit)) commonDigits.push(digit);
+        }
         // A direct ring needs a contact and a second shared digit. The contact
         // may be witnessed in either traversal direction; do not require the
         // stricter all-to-all RCC test here because the placement proof below
         // is the authority for this ALC ring form.
-        if (!contacts.length || commonDigits.length < 2) continue;
+        if ((!contacts.length && !sharedCells.length) || commonDigits.length < 2) continue;
         pairsChecked += 1;
         const both = placementEliminations(cand, als, ahs, work);
         if (work.exhausted) break outer;
@@ -327,6 +336,7 @@
           return { cell, digit };
         }).filter(item => (cand[item.cell] || []).includes(item.digit));
         if (!eliminations.length) continue;
+        const isRing = !sharedCells.length || contacts.filter(contact => contact.restricted).length >= 2;
         const key = `${als.alsAllCells.join(',')}|${als.alsDigits.join('')}|${ahs.ahsSector}|${ahs.ahsDigits.join('')}|${eliminations.map(item => `${item.cell}:${item.digit}`).join(',')}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -336,15 +346,15 @@
           // proof closes back through the second contact, so it is a ring;
           // leaving this open made Eureka render each module as a self-edge
           // such as (459=459) and omitted the closure marker.
-          structureName: 'ALC - XZ Ring',
+          structureName: isRing ? 'ALC - XZ Ring' : 'ALC - XZ',
           structureFamily: 'ALC',
-          isRing: true,
+          isRing,
           eliminations,
           steps: directAlcSteps(cand, als, ahs),
           alcXz: {
             als: { cells: [...als.alsAllCells], digits: [...als.alsDigits], sector: als.alsSector },
             ahs: { cells: [...ahs.ahsAllCells], digits: [...ahs.ahsDigits], sector: ahs.ahsSector },
-            contacts,
+            contacts, sharedCells,
           },
         });
         if (chains.length >= maxChains) break outer;
@@ -380,6 +390,7 @@
       searchLimit: true,
     });
     const ahsList = options.ahsList || core.ahsConstructor(cand, {
+      includeComposite: true,
       maxSize: options.ahsMaxSize ?? options.maxAhsDigits ?? 4,
       maxSizeFox: options.ahsMaxFox ?? options.maxAhsCells ?? 5,
       searchLimit: true,
@@ -438,6 +449,36 @@
           .filter(Boolean))],
       },
     }));
+    if (core.findPairedAhsFireworks) {
+      const maxPairs = Math.min(30, options.maxPairedAhs ?? 12);
+      const paired = core.findPairedAhsFireworks(cand, ahsList, {maxAssignmentStates:50000,includeStructuralPairs:true});
+      const work = {statesVisited:0,maxStates:options.maxPairedAlcStates ?? 50000,exhausted:false};
+      for (const pair of paired.records.slice(0,maxPairs)) {
+        const hidden = pair.ahsRecords.map(s => ahsList.find(a => a.ahsSector === s.ahsSector
+          && a.ahsDigits.join('') === s.ahsDigits.join('')
+          && a.ahsAllCells.join(',') === s.ahsAllCells.join(',')));
+        if (!hidden.every(Boolean)) continue;
+        for (const als of alsList) {
+          if (work.exhausted || chains.length >= (options.maxChains ?? 500)) break;
+          if (!hidden.some(h => sharedDigits(cand, als, h).length
+            || h.ahsAllCells.some(c => als.alsAllCells.includes(c)))) continue;
+          const joint = placementEliminations(cand, als, hidden, work);
+          if (!joint) continue;
+          const pairOnly = placementEliminations(cand, null, hidden, work);
+          const alsOnly = placementEliminations(cand, als, null, work);
+          if (!pairOnly || !alsOnly) continue;
+          const eliminations = [...joint].filter(k => !pairOnly.has(k) && !alsOnly.has(k))
+            .map(k => {const [cell,digit] = k.split(':').map(Number);return {cell,digit};});
+          if (!eliminations.length) continue;
+          chains.push({length:3,structureName:chainMode ? 'ALC - Chain' : 'ALC - XY',structureFamily:'ALC',
+            isRing:false,eliminations,steps:hidden.flatMap(h => directAlcSteps(cand,als,h).slice(1))
+              .concat(directAlcSteps(cand,als,hidden[0]).slice(0,1)),
+            pairedAhsProof:{sets:pair.ahsRecords,digits:pair.digits},
+            alcXy:{mode:chainMode ? 'chain' : 'xy',nodeFamilies:['ALS','AHS']}});
+        }
+        if (work.exhausted) break;
+      }
+    }
     return {
       ...report,
       chains,
@@ -490,6 +531,7 @@
       maxResults: options.maxDofRoots ?? 500,
     });
     const ahsDof = core.findAhsDofNets(cand, {
+      ahsList: options.ahsList,
       minDof: 2,
       maxDof: options.maxAhsDof ?? 3,
       maxCells: options.maxAhsCells ?? 7,
@@ -515,7 +557,11 @@
       includeAhs: true,
       includeAlc: true,
       alsList: options.alsList,
-      ahsList: options.ahsList,
+      ahsList: options.ahsList || core.ahsConstructor(cand, {
+        includeComposite: true,
+        maxSize: Math.max(1, (options.maxAhsCells ?? 7) - 1),
+        maxSizeFox: Math.max(1, (options.maxAhsCells ?? 7) - 1),
+      }),
       maxDepth: Math.max(3, options.maxDepth ?? 8),
       maxChains: options.maxSearchChains ?? 1000,
       maxResultAttempts: options.maxResultAttempts ?? 30000,

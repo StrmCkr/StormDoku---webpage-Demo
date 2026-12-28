@@ -239,7 +239,22 @@
     }
     return { tech: 'non-colourable-chromatic-graph', results, stats: { tested, truncated } };
   }
+  // A certificate can be reused by ORk searches. Every live candidate outside
+  // the selected colours is a guardian, including extras in core cells.
+  function certifyOr(cand, cells, digits) {
+    syncVariantUnits();
+    cells = [...new Set(cells || [])];
+    digits = [...new Set(digits || [])];
+    if (!cells.length || digits.length < 2 || digits.some(d => d < 1 || d > 9)
+      || cells.some(c => !Number.isInteger(c) || c < 0 || c >= 81
+        || !(cand[c] || []).some(d => digits.includes(d)))) return null;
+    if (graphIsKColorable(cells, digits, cand)) return null;
+    const values = cells.flatMap(c => (cand[c] || []).filter(d => !digits.includes(d))
+      .map(d => c * 10 + d)).sort((a,b) => a-b);
+    return values.length ? { name: 'Chromatic graph ' + digits.join(''), kind: 'chromatic',
+      cells, digits, values } : null;
+  }
   global.StormChromaticCore = {
-    find, units, unitNames, peers, buildChromaticType3Links,
+    find, units, unitNames, peers, buildChromaticType3Links, graphIsKColorable, certifyOr,
   };
 }(typeof window !== 'undefined' ? window : globalThis));

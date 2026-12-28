@@ -275,7 +275,8 @@
       if (report) return report;
     }
 
-    if (typeof core.omissionFishStep === 'function') {
+    const fishEnabled = !enabled || [...enabled].some(type => /(?:fish|x-wing|swordfish|jellyfish)$/.test(type));
+    if (fishEnabled && typeof core.omissionFishStep === 'function') {
       const fishSizes = options.fishSizes || [2, 3, 4];
       const fish = core.omissionFishStep(cand, fishSizes, options);
       if (fish) return fish;

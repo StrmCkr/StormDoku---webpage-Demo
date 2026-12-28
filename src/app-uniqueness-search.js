@@ -101,13 +101,19 @@
         leftCells: [witness.cell], rightCells: witness.directGuardians, digit: witness.digit,
       });
     }
-    const label = item => '(' + item.digit + ')' + core.cellGroupName(item.cells || [item.cell]);
+    const label = item => '(' + (item.digits || [item.digit]).join('') + ')' + core.cellGroupName(item.cells || [item.cell]);
+    const constructionLabel = construction => construction?.kind === 'almost-fish'
+      ? '[' + core.sectorGroupName(construction.fish?.baseSectors || []) + '/'
+        + core.sectorGroupName(construction.fish?.coverSectors || []) + ']'
+      : construction?.kind === 'chromatic-type-3' ? 'Chromatic T3' : null;
     const formatPath = ([first, ...rest]) => {
       let chain = label(first);
       for (let index = 0; index < rest.length; index += 1) {
         const item = rest[index];
         const als = rest[index + 1]?.als;
-        if (als) {
+        if (item.on && constructionLabel(item.xorConstruction)) {
+          chain += ' = ' + constructionLabel(item.xorConstruction) + ' ' + label(item);
+        } else if (als) {
           const locked = als.digits.filter(digit => digit !== item.digit);
           chain += ' - (' + item.digit + '=' + locked.join('') + ')' + core.cellGroupName(als.cells);
           index += 1;
@@ -862,7 +868,24 @@
       hiddenRectangleReports.clear();
       avoidableRectangleReports.clear();
       proofSnapshots = new WeakMap();
-      for (const key of [...ordinaryReportKeys, ...extendedReportKeys]) state[key] = null;
+      // These are state accessors, whose names differ from the local report keys.
+      for (const key of [...ordinaryReportKeys, ...extendedReportKeys,
+        'doubleGuardianReport', 'selectedDoubleGuardianIndex', 'selectedIndex',
+        'selectedType2Index', 'selectedType5Index', 'selectedType3Index',
+        'selectedType4Index', 'selectedType6Index', 'selectedType7Index', 'selectedType8Index',
+        'selectedType9Index', 'selectedType3Family', 'selectedExtendedType1Index',
+        'selectedExtendedType2Index', 'selectedExtendedType4Index', 'selectedExtendedType6Index',
+        'selectedExtendedType7Index', 'selectedExtendedType8Index', 'selectedExtendedType9Index',
+      ]) state[key] = null;
+      state.activeType = null;
+      for (const [element, label] of [
+        [elements.results, 'Unique Rectangle'], [elements.extendedResults, 'Extended Unique Rectangle'],
+        [elements.hiddenRectangleResults, 'Hidden Unique Rectangle'],
+        [elements.avoidableUrResults, 'Avoidable Unique Rectangle'],
+        [elements.avoidableEurResults, 'Avoidable Extended Unique Rectangle'],
+        [elements.avoidableHiddenResults, 'Avoidable Hidden Rectangle'],
+        [elements.doubleGuardianResults, 'Double Guardian'],
+      ]) if (element) element.textContent = `No ${label} search has been run.`;
     }
 
     function rememberProofs(records, candidateGrid, fixedGrid) {
@@ -896,7 +919,8 @@
       }
       const panels = [...body.children].filter(child => child.matches('details.uniqueness-family'));
       const names = new Map(panels.map(panel => [
-        panel.querySelector(':scope > summary span')?.textContent.trim(), panel,
+        panel.id === 'symmetricalPlacementPanel' ? 'Symmetrical Placement'
+          : panel.querySelector(':scope > summary span')?.textContent.trim(), panel,
       ]));
       const folderIds = {
         'Unique Rectangle': 'uniquenessFolderUnique',
@@ -912,6 +936,7 @@
         'Multivalve Universal Grave': 'uniquenessFolderMug',
         'Permeable Universal Grave': 'uniquenessFolderPermeable',
         'Symmetrical Placement': 'uniquenessFolderSymmetrical',
+        'Anti-Symmetrical Placement': 'antiSymPanel',
         'Strmckr’s Double Guardian': 'uniquenessFolderDoubleGuardian',
         'Q.D.P.': 'uniquenessFolderQiu',
         'Uniqueness Clue Cover: “Yuck”': 'uniquenessFolderUcc',
@@ -929,7 +954,7 @@
           'Bivalve Universal Grave', 'Avoidable Bivalve Universal Grave',
           'B.U.G.-Lite', 'Reverse B.U.G.', 'Multivalve Universal Grave', 'Permeable Universal Grave',
         ]],
-        ['Symmetrical', ['Symmetrical Placement']],
+        ['Symmetrical', ['Symmetrical Placement', 'Anti-Symmetrical Placement']],
         ['Exotic', ['Strmckr’s Double Guardian', 'Q.D.P.', 'Uniqueness Clue Cover: “Yuck”']],
       ];
       for (const [title, members] of categories) {
@@ -1071,7 +1096,7 @@
           bug: 'uniquenessFolderBug', 'avoidable-bug': 'uniquenessFolderAvoidableBug',
           'bug-lite': 'uniquenessFolderBugLite',
           'reverse-bug': 'uniquenessFolderReverseBug', mug: 'uniquenessFolderMug',
-          permeable: 'uniquenessFolderPermeable', symmetrical: 'uniquenessFolderSymmetrical',
+          permeable: 'uniquenessFolderPermeable', antiSym: 'antiSymPanel', symmetrical: 'uniquenessFolderSymmetrical',
           'double-guardian': 'uniquenessFolderDoubleGuardian', qiu: 'uniquenessFolderQiu',
           ucc: 'uniquenessFolderUcc',
         }[button.dataset.uniquenessFolderOpen];
